@@ -28,6 +28,7 @@ import json
 import os
 import pickle
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 from typing import Iterator
@@ -40,7 +41,7 @@ import pyarrow.parquet as pq
 import yaml
 from modules.dask_utils import close_dask_client, get_dask_client
 from modules.git_utils import get_git_commit, get_git_state
-from modules.selection import applyRegionCatCuts
+from modules.selection import applyRegionCatCuts, applyRegionCatCutsByScore, transformer_cutoff, transformer_score_field
 from modules.systematics import (
     VARIATION_COL_SEP,
     VARIATION_SETS,
@@ -51,8 +52,7 @@ from modules.systematics import (
     stage2_shape_variations,
     variation_column_name,
 )
-from modules.utils import logger
-from MVA_training.VBF_run3.utils.pre_scale_cleaning import pre_scaling_clean
+from modules.utils import clean_and_fill_missing, logger, pre_scaling_clean
 
 # Optional: keep your existing diagnostic plots (safe to disable from CLI)
 try:
@@ -106,6 +106,10 @@ class PreprocessConfig:
 
     training_features: List[str]
     do_not_scale_features: List[str]
+
+    # VBF/ggH category from the binary transformer score (--use-transformer-vbf-channel)
+    use_transformer_vbf_channel: bool = False
+    transformer_cutoff: float | None = None  # --transformer-cutoff; None = the yaml cutoff of each year
 
 # --------------------------------------------------------------------------------------
 # YAML + sample resolution helpers
@@ -458,7 +462,12 @@ def events_to_dataframe(
     """
     Apply selection, convert to pandas, attach label + group + process (+ year if requested).
     """
-    events = applyRegionCatCuts(
+    apply_category_cuts = (
+        partial(applyRegionCatCutsByScore, cutoff=cfg.transformer_cutoff)
+        if cfg.use_transformer_vbf_channel
+        else applyRegionCatCuts
+    )
+    events = apply_category_cuts(
         events,
         category=cfg.category,
         region_name=cfg.region,
@@ -467,6 +476,7 @@ def events_to_dataframe(
         do_vbf_filter_study=False,
         do_VH_veto=False,
         jj_eta_region=cfg.jj_eta_region,
+        year=year,
     )
 
     arr = events.compute()
@@ -647,6 +657,8 @@ def preprocess(
         f for f in cfg.training_features if not f.startswith("year_")
     ]
     features2load = physical_training_features + ["event", cfg.weight_col]
+    if cfg.use_transformer_vbf_channel:
+        features2load.append(transformer_score_field())
 
     logger.info("[preprocess] years: %s", years_list)
     logger.info("[preprocess] base_path: %s", base_path)
@@ -812,6 +824,10 @@ def preprocess(
         raise KeyError(
             f"Weight column '{cfg.weight_col}' not found in merged dataframe."
         )
+
+    # missing/undefined inputs (absent jets of 0/1-jet transformer-channel events, rare non-finite values):
+    # the convention run_stage2_vbf.py applies again at inference
+    df_total = clean_and_fill_missing(df_total, cfg.training_features)
 
     # numeric coercion check (training features only)
     # print("df_total[year].head():")
@@ -1119,6 +1135,14 @@ def preprocess(
         },
         "base_path": str(base_path),
         "category": cfg.category,
+        "use_transformer_vbf_channel": cfg.use_transformer_vbf_channel,
+        # missing-value convention of the inputs (modules.utils), applied again by run_stage2_vbf.py
+        "missing_jet_rule": "clean_and_fill_missing",
+        # VBF = score < cutoff per year; run_stage2_vbf.py refuses a different cutoff
+        "transformer_cutoff": (
+            {y: transformer_cutoff(y) if cfg.transformer_cutoff is None else cfg.transformer_cutoff for y in years_list}
+            if cfg.use_transformer_vbf_channel else None
+        ),
         "region": cfg.region,
         "jj_eta_region": cfg.jj_eta_region,
         "years": years_list,
@@ -1275,6 +1299,25 @@ def build_argparser() -> argparse.ArgumentParser:
         ),
     )
     p.add_argument(
+        "--use-transformer-vbf-channel",
+        action="store_true",
+        help=(
+            "Select the VBF/ggH category with the binary transformer score "
+            "(modules.selection.applyRegionCatCutsByScore) instead of the jj_mass/jj_dEta/"
+            "jet1_pt cuts. Needs stage1 parquet scored by "
+            "MVA_training/transformer_binary/score.py; --base-path points at that copy."
+        ),
+    )
+    p.add_argument(
+        "--transformer-cutoff",
+        type=float,
+        default=None,
+        help=(
+            "With --use-transformer-vbf-channel: VBF = score < this cutoff, for every year. "
+            "Default: the cutoff of each year's run period in configs/MVA/transformer_categorizer.yaml."
+        ),
+    )
+    p.add_argument(
         "--force",
         action="store_true",
         help=(
@@ -1302,6 +1345,12 @@ def main() -> None:
         object.__setattr__(
             cfg, "jj_eta_region", str(args.jj_eta_region)
         )  # pylint: disable=protected-access
+    if args.use_transformer_vbf_channel:
+        object.__setattr__(cfg, "use_transformer_vbf_channel", True)  # pylint: disable=protected-access
+    if args.transformer_cutoff is not None:
+        if not cfg.use_transformer_vbf_channel:
+            raise SystemExit("--transformer-cutoff needs --use-transformer-vbf-channel")
+        object.__setattr__(cfg, "transformer_cutoff", args.transformer_cutoff)  # pylint: disable=protected-access
 
     out_dir = make_output_dir(
         out_root=args.out_root,

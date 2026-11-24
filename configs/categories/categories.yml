@@ -5,3 +5,4 @@ vbf:
 - Jet1PtCut
 ggh:
 - InvVbfCut
+ggh_transformer: [] # empty list since ggH transformer category doesn't apply any additional cuts beyond "baseline".
