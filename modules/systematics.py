@@ -78,6 +78,7 @@ def feature_name_for_variation(
     fields,
     allow_nominal_fallback=False,
     nominal_only_features=None,
+    warn=True,
 ):
     """Resolve DNN inputs; default caller passes nominal to match sideHustle5."""
     # training_features often already carry a literal "_nominal" suffix
@@ -137,10 +138,39 @@ def stage2_shape_variations(fields, prefixes=None) -> List[str]:
     ``discover_shape_systs(fields)`` filtered by ``not syst.startswith("log_")``
     (run_stage2_vbf.py, the ``syst_variations`` block).  The ``log_`` filter drops
     the spurious suffixes produced when a ``*_log_<syst>_up`` branch is matched by
-    the shorter ``jj_mass_``/``dimuon_pt_`` prefix.  Training must use the same
+    the shorter ``jj_mass_``/``dimuon_pt_`` prefix; then only suffixes that a core branch
+    (SHAPE_SYST_ANCHOR_PREFIXES) also carries are kept.  Training must use the same
     list or it would decorrelate against variations Stage-2 never evaluates.
     """
-    return [s for s in discover_shape_systs(fields, prefixes=prefixes) if not s.startswith("log_")]
+    systs = [s for s in discover_shape_systs(fields, prefixes=prefixes) if not s.startswith("log_")]
+    # A real shape variation shifts a core object branch. Study columns such as
+    # njets_fwd25_Absolute_up / jj_mass_maxAllPairs_jer1_up (save_alt_vbf_pairs) match the
+    # njets_/jj_mass_ prefixes and would otherwise become bogus "variations".
+    anchors = [a for a in SHAPE_SYST_ANCHOR_PREFIXES if any(f.startswith(a) for f in fields)]
+    if not anchors:
+        return systs
+    fields = set(fields)
+    return [s for s in systs if any(f"{a}{s}" in fields for a in anchors)]
+
+
+#: Branches every genuine jet (jet1_pt_) or muon (mu1_pt_, dimuon_mass_) shape variation shifts.
+SHAPE_SYST_ANCHOR_PREFIXES = ("jet1_pt_", "mu1_pt_", "dimuon_mass_")
+
+
+def stage2_weight_variations(fields) -> List[str]:
+    """Exactly the MC weight-variation list Stage-2 histograms (``wgt_nominal`` first).
+
+    The Run-2 shape b-tag weights (``wgt_btag_*``) are dropped until validated; the
+    Run-3 fixedWP ones (``wgt_btagWP_*``) are kept.
+    """
+    return ["wgt_nominal"] + sorted(
+        w
+        for w in fields
+        if w.startswith("wgt_")
+        and (w.endswith("_up") or w.endswith("_down"))
+        and ("separate" not in w)
+        and not w.startswith("wgt_btag_")
+    )
 
 
 # --------------------------------------------------------------------------
@@ -291,10 +321,11 @@ def assert_matches_stage2(
         for feat in features:
             if feat.startswith("year_"):
                 continue
-            stage2_col = feature_name_for_variation(feat, variation, fields)
+            # warn=False: the expected fallbacks would log once per feature x variation x sample
+            stage2_col = feature_name_for_variation(feat, variation, fields, warn=False)
             ours = resolved[variation].get(feat)
             if ours is None:
-                nominal_col = feature_name_for_variation(feat, "nominal", fields)
+                nominal_col = feature_name_for_variation(feat, "nominal", fields, warn=False)
                 assert stage2_col == nominal_col, (
                     f"variation={variation} feature={feat}: helper says 'falls back to "
                     f"nominal' ({nominal_col}) but stage2 resolves {stage2_col}"

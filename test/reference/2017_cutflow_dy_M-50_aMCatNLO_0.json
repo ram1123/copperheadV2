@@ -15,10 +15,6 @@
         "cumulative": 173,
         "individual": 899
     },
-    "PV_npvsGood": {
-        "cumulative": 173,
-        "individual": 900
-    },
     "muon_pT_roch": {
         "cumulative": 173,
         "individual": 239
@@ -43,25 +39,29 @@
         "cumulative": 172,
         "individual": 319
     },
+    "trigger_match": {
+        "cumulative": 167,
+        "individual": 168
+    },
+    "electron_veto": {
+        "cumulative": 167,
+        "individual": 700
+    },
+    "HemVeto": {
+        "cumulative": 167,
+        "individual": 900
+    },
+    "PV_npvsGood": {
+        "cumulative": 167,
+        "individual": 900
+    },
     "nmuons": {
-        "cumulative": 106,
+        "cumulative": 105,
         "individual": 108
     },
     "mm_charge": {
-        "cumulative": 106,
+        "cumulative": 105,
         "individual": 155
-    },
-    "electron_veto": {
-        "cumulative": 106,
-        "individual": 700
-    },
-    "trigger_match": {
-        "cumulative": 105,
-        "individual": 168
-    },
-    "HemVeto": {
-        "cumulative": 105,
-        "individual": 900
     },
     "dimuon_mass_window_76_106": {
         "cumulative": 98,
