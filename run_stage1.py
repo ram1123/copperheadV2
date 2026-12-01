@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import time
+import uuid
 import warnings
 from contextlib import contextmanager, nullcontext
 from datetime import datetime
@@ -154,6 +155,32 @@ def getSavePath(start_path: str, dataset_dict: dict, file_idx: int):
     return save_path
 
 
+def _prestage_metadata_cache(dataset_name, files, user_metadata):
+    """
+    Runner metadata cache filled from the prestage JSON (num_entries, uuid), so coffea skips its
+    per-file preprocessing (re-opening every file over XRootD; up to ~1400 s per sample when the
+    cluster is shared). Returns {} (coffea preprocesses as before) if any file lacks the fields,
+    or if STAGE1_PREPROCESS_FROM_PRESTAGE=0.
+    """
+    if os.environ.get("STAGE1_PREPROCESS_FROM_PRESTAGE", "1") != "1":
+        return {}
+    cache = {}
+    for fpath, finfo in files.items():
+        n, file_uuid = finfo.get("num_entries"), finfo.get("uuid")
+        if not isinstance(n, int) or not file_uuid:
+            logger.info(f"{dataset_name}: {fpath} has no prestage num_entries/uuid; using coffea preprocessing")
+            return {}
+        # coffea replaces the file's metadata with this entry, so it must carry the user metadata too;
+        # prestage_numentries is not a coffea-reserved key, so it reaches each chunk's events.metadata
+        cache[coffea_processor_module.executor.FileMeta(dataset_name, fpath, "Events")] = {
+            **user_metadata,
+            "prestage_numentries": n,
+            "numentries": n,
+            "uuid": uuid.UUID(file_uuid).bytes,  # coffea stores the raw 16-byte fUUID
+        }
+    return cache
+
+
 def dataset_loop(processor, dataset_dict, file_idx=0, test=False, save_path=None,  isCutflow=False, dataset_yaml_file="configs/datasets/dataset.yaml", client=None):
     if save_path is None:
         username = os.environ.get("USER") or os.environ.get("USERNAME")
@@ -192,6 +219,8 @@ def dataset_loop(processor, dataset_dict, file_idx=0, test=False, save_path=None
         isCutflow=processor.isCutflow,
     )
 
+    metadata_cache = _prestage_metadata_cache(dataset_name, dataset_dict["files"], user_metadata)
+
     runner = coffea_processor_module.Runner(
         # status=False: coffea's RichProgressBar (coffea/processor/_dask.py:_draw_stop)
         # crashes with AttributeError: 'NoneType' object has no attribute '__traceback__'
@@ -202,6 +231,7 @@ def dataset_loop(processor, dataset_dict, file_idx=0, test=False, save_path=None
         schema=NanoAODSchema,
         chunksize=CHUNK_SIZE,
         skipbadfiles=False,
+        metadata_cache=metadata_cache,
     )
 
     fileset = {

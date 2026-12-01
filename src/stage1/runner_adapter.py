@@ -58,6 +58,8 @@ class CopperheadRunnerAdapter(ProcessorABC):
         if self._log_level is not None:
             logger.setLevel(self._log_level)
 
+        self._check_prestage_metadata(events, logger)
+
         processor = EventProcessor(
             self._config,
             test_mode=self._test_mode,
@@ -106,6 +108,30 @@ class CopperheadRunnerAdapter(ProcessorABC):
             "__written_files__": 1,
         }
         return result
+
+    @staticmethod
+    def _check_prestage_metadata(events, logger):
+        """
+        When chunk ranges come from the prestage JSON instead of coffea opening each file, a stale
+        entry count would silently drop events. Compare against the file this chunk already has open.
+        """
+        metadata = getattr(events, "metadata", {}) or {}
+        expected = metadata.get("prestage_numentries")
+        if expected is None:
+            return
+        try:
+            fhandle = events.attrs["@events_factory"].file_handle
+            actual = fhandle[metadata["treename"]].num_entries
+            actual_uuid = str(fhandle.file.uuid)
+        except Exception as exc:  # coffea internals changed: skip the check, don't fail the chunk
+            logger.warning(f"prestage metadata check skipped ({exc!r})")
+            return
+        if actual != expected or actual_uuid != metadata.get("fileuuid"):
+            raise RuntimeError(
+                f"Prestage metadata is stale for {metadata.get('filename')}: num_entries "
+                f"{expected} (prestage) vs {actual} (file), uuid {metadata.get('fileuuid')} vs {actual_uuid}. "
+                "Re-run prestage, or set STAGE1_PREPROCESS_FROM_PRESTAGE=0."
+            )
 
     def postprocess(self, accumulator):
         return accumulator
