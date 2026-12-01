@@ -62,22 +62,12 @@ Run3_nanoAODv<version>_<date>_<additional_info>
 for example `Run3_nanoAODv12_10Feb_FilterJetsHorn30GeV`. The label becomes the output directory
 name, and every later stage (compact, stage-2/3, plots) finds the ntuples through it.
 
-??? note "Legacy: `stage1_loop_Improved.sh`"
-    ```bash
-    bash stage1_loop_Improved.sh -v 12 -c configs/datasets/dataset_nanoAODv12.yaml -l label_for_ntuple -y 2018 -m 0
-    ```
-
 
 Run the stage1 to skim the data. It also saves the weight for Z-pT reweighting, and and all other necessary weights for the analysis.
 
 ```bash
 bash run_analysis_pipeline.sh -v 12 -c configs/datasets/dataset_nanoAODv12.yaml -l label_for_ntuple -y 2018 -m 1
 ```
-
-??? note "Legacy: `stage1_loop_Improved.sh`"
-    ```bash
-    bash stage1_loop_Improved.sh -v 12 -c configs/datasets/dataset_nanoAODv12.yaml -l label_for_ntuple -y 2018 -m 1
-    ```
 
 ### Run the VBF stats pipeline
 

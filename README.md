@@ -70,14 +70,6 @@ The sync txt output includes the nominal event weight plus selected partial-weig
 [scripts/sync_parquet_dimuon.py](scripts/sync_parquet_dimuon.py), regenerate the reference txt
 files so CI compares the updated schema.
 
-### Legacy script
-
-The old all-in-one driver is still available for transition:
-
-- [stage1_loop_Improved.sh](stage1_loop_Improved.sh)
-
-We are keeping it documented for now, but new usage should prefer the split scripts above.
-
 ### Run the pre-stage
 Pre-stage reads the dataset information from the YAML file and saves the root files to read in next step with its metadata in a JSON file.
 
@@ -282,12 +274,6 @@ Example:
 bash run_stats_pipeline_VBF.sh -m 9 -y Run3 -l label_for_ntuple
 ```
 
-Legacy note:
-
-```bash
-bash stage1_loop_Improved.sh -m 9 -y Run3 -l label_for_ntuple
-```
-
 
 ## Step - 1:
 
@@ -305,12 +291,6 @@ For example:
 bash run_analysis_pipeline.sh -m 0 -y 2022preEE
 bash run_analysis_pipeline.sh -m 1 -y 2022preEE
 bash run_stats_pipeline_VBF.sh -m combine_vbf_all -y Run3
-```
-
-Legacy equivalent during the transition period:
-
-```bash
-bash stage1_loop_Improved.sh -m 0 -y 2022preEE
 ```
 
 ### Improvements
