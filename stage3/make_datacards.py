@@ -247,9 +247,11 @@ def build_datacards(var_name, yield_df, parameters):
                 if parameters.get("divide_dy_into_matched_jets", False):
                     # one free normalisation per DY component, per year, shared by SR and SB
                     datacard.write("\n")
-                    for dy_process in parameters.get(
-                        "dy_matched_processes", ["DY_matched01J", "DY_matched2J"]
-                    ):
+                    dy_processes = parameters.get("dy_matched_processes", ["DY_matched01J", "DY_matched2J"])
+                    if not set(dy_processes) & set(yield_df.group.unique()):
+                        # no DY at all = wrong SAMPLE_CONFIG or a failed matched-jet split, not a 0J/1J card
+                        raise ValueError(f"none of {dy_processes} in the yields for {datacard_name}: DY missing")
+                    for dy_process in dy_processes:
                         # absent from the card (e.g. DY 2-matched-jet in 0J/1J): combine rejects an unmatched rateParam
                         if dy_process not in yield_df.group.unique():
                             logger.warning(f"{dy_process} not in yields: no rateParam written")
@@ -265,6 +267,8 @@ def build_datacards(var_name, yield_df, parameters):
                 if parameters.get("dy_separate_rate_params", False):
                     # one free normalisation per DY sample, like the two matched-jet ones
                     datacard.write("\n")
+                    if not {"DY", "DYVBF"} & set(yield_df.group.unique()):
+                        raise ValueError(f"neither DY nor DYVBF in the yields for {datacard_name}: DY missing")
                     for dy_group in ("DY", "DYVBF"):
                         if dy_group not in yield_df.group.unique():
                             continue
