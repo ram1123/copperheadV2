@@ -155,6 +155,39 @@ def getSavePath(start_path: str, dataset_dict: dict, file_idx: int):
     return save_path
 
 
+STAGE1_PROGRESS = os.environ.get("STAGE1_PROGRESS", "1") == "1"
+
+
+def _enable_safe_dask_progress():
+    """
+    coffea's RichProgressBar._draw_stop reads exception.__traceback__, but a task lost with its
+    worker reports no exception object, so the bar raised AttributeError and aborted the sample
+    instead of letting Dask retry (why stage-1 ran with status=False). Print a warning instead;
+    the result (or the real error) still comes from the future.
+    """
+    from coffea.processor import _dask
+    from distributed.core import clean_exception
+
+    if getattr(_dask.RichProgressBar, "_copperhead_safe", False):
+        return
+    original = _dask.RichProgressBar._draw_stop
+
+    def _draw_stop(self, remaining, all, status, exception=None, **kwargs):
+        if status == "error" and clean_exception(exception)[1] is None:
+            self.pbar.console.print("[yellow]A Dask task failed without an exception (lost worker?); "
+                                    "waiting for Dask's retries and the result.")
+            self.pbar.stop()
+            return
+        original(self, remaining, all, status, exception=exception, **kwargs)
+
+    _dask.RichProgressBar._draw_stop = _draw_stop
+    _dask.RichProgressBar._copperhead_safe = True
+
+
+if STAGE1_PROGRESS:
+    _enable_safe_dask_progress()
+
+
 PRELOAD_COLUMNS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "configs", "stage1_preload_columns.yaml")
 
 
@@ -236,12 +269,14 @@ def dataset_loop(processor, dataset_dict, file_idx=0, test=False, save_path=None
     metadata_cache = _prestage_metadata_cache(dataset_name, dataset_dict["files"], user_metadata)
 
     runner = coffea_processor_module.Runner(
-        # status=False: coffea's RichProgressBar (coffea/processor/_dask.py:_draw_stop)
-        # crashes with AttributeError: 'NoneType' object has no attribute '__traceback__'
-        # when a task fails from a lost/killed worker (no real exception object attached),
-        # masking the real error and aborting the whole chunk instead of letting Dask's
-        # own worker-loss retry recover transparently.
-        executor=coffea_processor_module.DaskExecutor(client=client, status=False),  # reuse existing client
+        # coffea's rich progress bar, one per sample, counting Dask tasks (chunks + reduce steps); its
+        # lost-worker crash is patched in _enable_safe_dask_progress. In a log file it prints one final line.
+        executor=coffea_processor_module.DaskExecutor(
+            client=client,  # reuse existing client
+            status=STAGE1_PROGRESS,
+            desc=dataset_name,
+            unit="task",
+        ),
         schema=NanoAODSchema,
         chunksize=CHUNK_SIZE,
         skipbadfiles=False,
