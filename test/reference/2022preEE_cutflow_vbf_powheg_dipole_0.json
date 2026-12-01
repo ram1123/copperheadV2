@@ -44,23 +44,23 @@
         "individual": 616
     },
     "electron_veto": {
-        "cumulative": 614,
-        "individual": 683
+        "cumulative": 613,
+        "individual": 682
     },
     "HemVeto": {
-        "cumulative": 614,
+        "cumulative": 613,
         "individual": 684
     },
     "PV_npvsGood": {
-        "cumulative": 614,
+        "cumulative": 613,
         "individual": 684
     },
     "nmuons": {
-        "cumulative": 445,
+        "cumulative": 444,
         "individual": 450
     },
     "mm_charge": {
-        "cumulative": 445,
+        "cumulative": 444,
         "individual": 560
     },
     "dimuon_mass_window_76_106": {
