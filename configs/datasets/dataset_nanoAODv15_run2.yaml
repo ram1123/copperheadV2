@@ -2,7 +2,7 @@ years:
     "2017":
         Data:
             total_lumi_pb: 41480.0
-            golden_json: data/lumimasks/Cert_294927-306462_13TeV_UL2017_Collisions17_GoldenJSON.txt
+            golden_json: /cvmfs/cms-griddata.cern.ch/cat/metadata/DC/Collisions17/2026-05-28/13TeV/Legacy_2017/Cert_294927-306462_13TeV_UL2017_Collisions17_GoldenJSON.txt
             data_B:
                 skip_sample: False
                 datasets:
@@ -658,7 +658,7 @@ years:
     "2018":
       Data:
         total_lumi_pb: 59830.0
-        golden_json: data/lumimasks/Cert_314472-325175_13TeV_Legacy2018_Collisions18_JSON.txt
+        golden_json: /cvmfs/cms-griddata.cern.ch/cat/metadata/DC/Collisions18/2026-05-28/13TeV/Legacy_2018/Cert_314472-325175_13TeV_Legacy2018_Collisions18_JSON.txt
         data_A:
           skip_sample: False
           datasets:
@@ -1137,7 +1137,7 @@ years:
     "2016postVFP":
       Data:
         total_lumi_pb: 16810.0
-        golden_json: data/lumimasks/Cert_271036-284044_13TeV_Legacy2016_Collisions16_JSON.txt
+        golden_json: /cvmfs/cms-griddata.cern.ch/cat/metadata/DC/Collisions16/2026-05-28/13TeV/Legacy_2016/Cert_271036-284044_13TeV_Legacy2016_Collisions16_JSON.txt
         data_F:
           skip_sample: False
           datasets:
@@ -1515,7 +1515,7 @@ years:
     "2016preVFP":
       Data:
         total_lumi_pb: 19500.0
-        golden_json: data/lumimasks/Cert_271036-284044_13TeV_Legacy2016_Collisions16_JSON.txt
+        golden_json: /cvmfs/cms-griddata.cern.ch/cat/metadata/DC/Collisions16/2026-05-28/13TeV/Legacy_2016/Cert_271036-284044_13TeV_Legacy2016_Collisions16_JSON.txt
         data_B:
           skip_sample: False
           datasets:
