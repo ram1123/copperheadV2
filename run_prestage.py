@@ -38,6 +38,7 @@ from omegaconf import OmegaConf
 from cli.common_argparser import build_common_parser, resolve_dataset_yaml_file
 from modules.dask_utils import close_dask_client, get_dask_client
 from modules.git_utils import get_git_state
+from modules.prestage_json import samples_only, with_run_provenance
 from modules.utils import logger
 from modules.xrootd_utils import AAA_ERROR_FRAGMENTS, AAA_REDIRECTORS, normalize_paths
 
@@ -114,7 +115,7 @@ def merge_with_existing_json_dict(filename, updates):
     logger.info(
         f"[prestage] merging {len(updates)} updated samples into existing JSON: {filename}"
     )
-    existing.update(updates)
+    existing.update(updates)  # keeps the existing "_provenance" block; with_run_provenance updates it
     return existing
 
 
@@ -826,7 +827,6 @@ if __name__ == "__main__":
                 "n_files_requested" : n_files_requested,
                 "n_files_used" : len(fnames),
                 "bad_files" : bad_files,
-                "provenance" : run_provenance,
             }
             if is_data:  # data sample
                 def _read_data_entries(host_prefix, attempt):
@@ -904,7 +904,10 @@ if __name__ == "__main__":
             filename = filename.replace(".json", "_sync.json") # INFO: Hardcoded filename
         if not os.path.exists(directory):
             os.makedirs(directory)
+        new_samples = list(big_sample_info)
         big_sample_info = merge_with_existing_json_dict(filename, big_sample_info)
+        # run info once per file (top-level "_provenance"), not repeated in every sample's metadata
+        big_sample_info = with_run_provenance(big_sample_info, run_provenance, new_samples)
         with open(filename, "w") as file:
             json.dump(big_sample_info, file, indent=2, sort_keys=True)
 
@@ -919,8 +922,9 @@ if __name__ == "__main__":
         directory = args.prestage_output
         sample_path = directory+"/processor_samples_"+year+"_NanoAODv"+str(args.NanoAODv)+".json" # INFO: Hardcoded filename
         with open(sample_path) as file:
-            samples = json.loads(file.read())
-        new_samples = copy.deepcopy(samples) # copy old sample, overwrite it later
+            prestage = json.loads(file.read())
+        samples = samples_only(prestage)
+        new_samples = copy.deepcopy(prestage) # copy old sample (and its "_provenance"), overwrite it later
         if fraction < 1.0: # else, just save the original samples and new samples
             for sample_name, sample in tqdm.tqdm(samples.items()):
                 is_data = "data" in sample_name
