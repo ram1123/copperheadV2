@@ -146,6 +146,33 @@ Use [get_yields.py](../scripts/get_yields.py) on the `stage1_output` directory o
     (matching whatever value reproduces the pre-change behavior) or this command will fail with a
     `KeyError`.
 
+5. **Correction payloads come from CVMFS.** The Run-2 and Run-3 POG payloads (muon, jet, b-tag,
+   pileup) and the golden JSONs are referenced in `configs/parameters/*.yaml` and
+   `configs/datasets/*.yaml` by their absolute `/cvmfs/cms-griddata.cern.ch/cat/metadata/...` or
+   `/cvmfs/cms.cern.ch/rsync/cms-nanoAOD/jsonpog-integration/...` path. `cms-griddata` paths always
+   use a dated directory, never `latest`, so those payloads can't change underneath the analysis.
+   The older `jsonpog-integration` paths (Run-2 UL b-tag/JERC/jmar, 2022–2023 b-tag, `jer_smear`)
+   are not dated, so they can be updated in place; the stage-1 sync test would then show an
+   unexplained difference. There are no local copies under `data/`; only analysis-specific inputs
+   (e.g. `data/res_calib/`, `data/zpt_rewgt/`, Run-2 Rochester `.txt` and ROOT files) stay in the
+   repository.
+
+    - **Locally** (Purdue AF, lxplus, any node with CVMFS) nothing extra is needed.
+    - **In CI**, `.github/workflows/sync-stage1.yml` mounts the two repositories with the
+      [`cvmfs-contrib/github-action-cvmfs`](https://github.com/cvmfs-contrib/github-action-cvmfs)
+      action, then checks they are readable before running stage-1:
+
+        ```yaml
+        - name: Mount CVMFS
+          uses: cvmfs-contrib/github-action-cvmfs@v5
+          with:
+            cvmfs_repositories: 'cms.cern.ch,cms-griddata.cern.ch'
+        ```
+
+        Both repositories are public and read-only, so no certificate, proxy or secret is needed;
+        the CVMFS client verifies the repository signatures. If the mount fails, the job stops at
+        that step with a clear error instead of producing different numbers.
+
 ### Control Plots
 
 Data/MC control plots are made with [validation_plotter_unified.py](../plotter/validation_plotter_unified.py),

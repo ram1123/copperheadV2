@@ -55,7 +55,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      # Run-3 POG payloads and golden JSONs are read from /cvmfs (configs/parameters/*.yaml)
+      # Run-2/Run-3 POG payloads and golden JSONs are read from /cvmfs (configs/parameters, configs/datasets)
+      # Action docs: https://github.com/cvmfs-contrib/github-action-cvmfs
       - name: Mount CVMFS
         uses: cvmfs-contrib/github-action-cvmfs@v5
         with:
