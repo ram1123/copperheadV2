@@ -65,9 +65,8 @@ components share one `DY` nuisance, EWK is excluded because its nominal sample i
    tree read as `sumGenWgts` (MiNNLO: sign(genWeight)-weighted, from `Events`). It is `None` for
    samples without a 4-entry PSWeight (e.g. the Herwig7 dummy).
 
-    Prestage JSONs made before this change don't have it. Ready-made copies that do are in
-    `prestage_output/`: prestage tag `PS` for 2022preEE–2023BPix (NanoAODv12, same samples and files
-    as the untagged JSONs) and `LumiSplitNov14PS` for 2024–2026 (NanoAODv15, lumi-split MC).
+    Prestage JSONs made before this change don't have it: rerun the prestage for the year (and the
+    lumi split for 2024–2026) to add it.
 
 2. Stage-1 with such a prestage JSON and a switches profile with `do_ps_wgt` on for the year
    (`configs/switches/switches_final.yaml` has it on for Run 3). Stage-1 then writes the ratio columns
