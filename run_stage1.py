@@ -269,13 +269,13 @@ def dataset_loop(processor, dataset_dict, file_idx=0, test=False, save_path=None
     metadata_cache = _prestage_metadata_cache(dataset_name, dataset_dict["files"], user_metadata)
 
     runner = coffea_processor_module.Runner(
-        # coffea's rich progress bar, one per sample, counting Dask tasks (chunks + reduce steps); its
-        # lost-worker crash is patched in _enable_safe_dask_progress. In a log file it prints one final line.
+        # coffea's rich progress bar, one per sample (Runner labels it "chunk" but it counts Dask tasks:
+        # chunks + reduce steps); its lost-worker crash is patched in _enable_safe_dask_progress.
+        # In a log file it prints one final line.
         executor=coffea_processor_module.DaskExecutor(
             client=client,  # reuse existing client
             status=STAGE1_PROGRESS,
             desc=dataset_name,
-            unit="task",
         ),
         schema=NanoAODSchema,
         chunksize=CHUNK_SIZE,
