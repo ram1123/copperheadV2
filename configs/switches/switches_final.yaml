@@ -1,7 +1,7 @@
 # FINAL-RESULTS stage-1 switches: switches_official_systematics_FatJet.yaml plus
 #  - do_ps_wgt on for Run 3 (needs psSumwRatio in the prestage JSON: written by run_prestage.py)
 #  - do_getFatJet_vars also on for Run 2
-#  - do_lepton_ip_veto on: selected-muon IP + exactly-2 loose muons + iso/IP electron veto, veto leptons pT > 10 GeV
+#  - do_lepton_ip_veto on: selected-muon IP + exactly-2 loose muons (the electron veto is always on in every profile)
 switches:
     save_full_muon_detail:
         '2016preVFP': false
@@ -15,7 +15,7 @@ switches:
         "2024": false
         "2025": false
         "2026": false
-    do_lepton_ip_veto: # muon IP + loose-muon veto + iso/IP electron veto (configs/parameters/{muon,electron}.yaml)
+    do_lepton_ip_veto: # muon IP cut + exactly-2-loose-muons veto (configs/parameters/muon.yaml); electron veto is always on, independent of this switch
         '2016preVFP': true
         '2016postVFP': true
         '2017': true
