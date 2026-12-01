@@ -120,6 +120,8 @@ use_gateway: true
 cluster_index: 0
 # Gateway units a stage1Compact job takes (each compact also takes resource "compact"): with
 # --resources gateway=2 compact=1 and compact_gateway_units: 2, no stage-1 runs while a compact does.
+# The compact / combine_parallel limits only apply when passed to --resources (unlisted = unlimited), and
+# --resources gateway must be >= compact_gateway_units or compact jobs can never start.
 # compact_gateway_units: 1
 
 # Delete the raw stage-1 f1_0 output for a year once its compacted output has
