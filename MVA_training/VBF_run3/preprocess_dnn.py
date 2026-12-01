@@ -356,6 +356,10 @@ def plan_variations(
             load_columns.append(col)
             rename[col] = aug
             nominal_of[aug] = feat
+        # varied njets gates the sentinels only (_clean_variation_columns); not in nominal_of = not a feature
+        if f"njets_{variation}" in fields:
+            load_columns.append(f"njets_{variation}")
+            rename[f"njets_{variation}"] = variation_column_name("njets_nominal", canon)
 
     return VariationPlan(
         variations=tuple(variations),
@@ -379,8 +383,8 @@ def _clean_variation_columns(
     variation shifts a feature, nominal values elsewhere), run the untouched
     cleaning function on it, and write the result back.  Reusing the function
     rather than reimplementing its sentinels is what keeps varied and nominal
-    inputs on the same footing -- a varied jet feature for an event with
-    ``njets_nominal < 2`` gets the identical sentinel its nominal sibling gets.
+    inputs on the same footing.  The sentinels are gated on the *varied* njets
+    (``njets_<variation>``), as stage-2 inference does, falling back to nominal njets.
     """
     for canon in canonical_variations:
         # Group by an EXACT separator split, matching
@@ -400,7 +404,13 @@ def _clean_variation_columns(
             {feat: df[feat].to_numpy(copy=True) for feat in physical_features},
             index=df.index,
         )
-        view["njets_nominal"] = df["njets_nominal"].to_numpy(copy=False)
+        # njets of this variation (rows/inputs without it keep nominal njets)
+        nj = df["njets_nominal"].to_numpy(dtype=np.float64, copy=True)
+        nj_aug = variation_column_name("njets_nominal", canon)
+        if nj_aug in df.columns:
+            nj_var = df[nj_aug].to_numpy(dtype=np.float64, copy=False)
+            nj = np.where(np.isfinite(nj_var), nj_var, nj)
+        view["njets_nominal"] = nj
         for aug, feat in cols_for_var.items():
             view[feat] = df[aug].to_numpy(copy=True)
         view = pre_scaling_clean(view)

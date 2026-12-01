@@ -346,3 +346,22 @@ The Ray HPO workers died one after the other (`6 hpo worker(s) failed`, 15/50 tr
 batch in the shuffled training loader. Validation and evaluation loaders are unchanged, and nothing
 else changes for any other fold. To rerun a failed region, move its `hpo_optuna/<hpo label>` (and
 `trained_best_optuna_<hpo label>`, if present) aside first: otherwise the stored study resumes.
+
+
+## VBF DNN missing-jet sentinels used nominal njets for JES/JER variations (fixed 2026-11-25)
+
+**Symptom.** `run_stage2_vbf.py::evaluate_scores` applied the `pre_scaling_clean` sentinels (jet1/jet2/dijet/rpt/zstar/
+mmj/pt_centrality placeholders for njets < 1 or < 2) keyed on `njets_nominal` for every shape variation, while the inputs
+and the selection used `*_<variation>`. Under JES Total, 2.7-3.5 % of events change njets class. In the kinematic VBF
+categories, the events affected are those with njets_nominal < 2 and njets_<var> >= 2, i.e. events migrating INTO VBF:
+their real varied jet2/dijet inputs were overwritten with 1-jet sentinels. The bias is one-sided (mostly JES up, JER).
+The same keying existed in `MVA_training/VBF_run3/preprocess_dnn.py::_clean_variation_columns` (systematic-aware training).
+
+**Fix.** Both places now gate on `njets_<variation>`. Weight and muon-only variations keep nominal njets. Stage 2
+raises if a jet variation has no `njets_<var>`. Nominal is unchanged. Templates with systematics made before the fix
+are affected.
+
+**Result (2024, 2026-11-25).** Nominal templates are bit-identical and yields unchanged. The old JES/JER templates had a
+one-sided artificial spike in the low-score bins (VBF h-peak bin 1: +20 to +57 % for every JES source and both JER
+directions); with the fix it is gone. High-score bins move by < 0.2 % absolute. Remake stage-2 templates with
+systematics made before 2026-11-25.
