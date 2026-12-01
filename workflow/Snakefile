@@ -90,7 +90,8 @@ PRESTAGE_TAG = config.get("prestage_tag") or ""
 
 
 def prestage_env(year):
-    tag = PRESTAGE_TAG.get(year, "") if isinstance(PRESTAGE_TAG, dict) else PRESTAGE_TAG
+    # keys as str: an unquoted YAML/--config year (2024:) is an int and would silently miss
+    tag = {str(k): v for k, v in PRESTAGE_TAG.items()}.get(str(year), "") if isinstance(PRESTAGE_TAG, dict) else PRESTAGE_TAG
     return f"PRESTAGE_TAG={tag} " if tag else ""
 
 YEARS = config["years"]
