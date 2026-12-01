@@ -60,6 +60,19 @@ DY_SCHEME_TAGS = {"matched": "", "separate": "_DYsep", "merge01": "_DY01"}
 if DY_SCHEME not in DY_SCHEME_TAGS:
     raise ValueError(f"dy_scheme must be one of {sorted(DY_SCHEME_TAGS)}, got {DY_SCHEME!r}")
 DY_SCHEME_ENV = f"DY_SCHEME={DY_SCHEME} " if DY_SCHEME != "matched" else ""
+# Generator-model systematics (common_workflow.sh): ps_weights -> stage-2 wgt_ps_* (needs stage-1 do_ps_wgt);
+# alt_samples (list) -> stage-2 alternate-sample histograms; alt_sample_systs -> stage-3 two-point nuisances.
+if config.get("ps_weights", False):
+    os.environ["STAGE2_PS_WEIGHTS"] = "1"
+if config.get("alt_samples"):
+    # --config alt_samples=a,b arrives as a str; ",".join(str) would split it into letters
+    _alt = config["alt_samples"]
+    _alt = [s.strip() for s in (_alt.split(",") if isinstance(_alt, str) else _alt) if str(s).strip()]
+    if any(len(s) < 3 for s in _alt):
+        raise ValueError(f"alt_samples looks malformed: {_alt}")
+    os.environ["STAGE2_ALT_SAMPLES"] = ",".join(_alt)
+if config.get("alt_sample_systs", False):
+    os.environ["ALT_SAMPLE_SYSTS"] = "1"
 # Interim signal BR fix for stage-1 made with BR(H->mumu) = 2.6e-4 (run_stage3_vbf.py --signal_xsec_rescale):
 # stage3 writes to <save_postfix>_SigXS, so validate/stats read from there too.
 SIGXS_ENV = "SIGNAL_XSEC_RESCALE=1 " if config.get("signal_xsec_rescale", False) else ""
