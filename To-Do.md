@@ -171,8 +171,6 @@ Details: `.claude/reports/investigations/2026-10-08_final-datacard-missing-syste
 
 ## 8. Missing systematics from the 2026-10-24 review (user: keep as To-Do)
 
-Details: `.claude/reports/investigations/2026-10-24_systematics-completeness-review.md`.
-
 1. **Parton shower ISR/FSR (`PSWeight`).** Not used anywhere in the repo, so signal, EWK and TT+ST have no PS uncertainty.
    The HERWIG skip does not cover this. The 2024 ggH v15 NanoAOD has `PSWeight[4]`
    (isr x2, fsr x2, isr x0.5, fsr x0.5).

@@ -75,7 +75,7 @@ Output location:
 Important details:
 
 1. The script looks in `stage1_output/<year>/compacted` first, then `stage1_output/<year>/f1_0`.
-2. It should divide out `separate_wgt_zpt` before deriving new weights, so the fit starts from the unweighted DY shape. **Check the log:** until 2026-11-03 the script looked for the pre-July-2026 column name `separate_wgt_zpt_wgt` and silently skipped this (fixed so far only in the `copperhead_test` worktree). Pitfalls and lessons: `.claude/skills/zpt-reweighting/references/lessons-learned.md`.
+2. It should divide out the already-applied Z-pT weight before deriving new weights, so the fit starts from the unweighted DY shape. **Known bug:** `zipAndCompute` in `src/copperhead/zpt_rewgt/derive/save_SF_rootFiles.py` looks for the old column name `separate_wgt_zpt_wgt`, but stage-1 now writes `separate_wgt_zpt`, so the division is silently skipped and the fit starts from the already-reweighted DY.
 3. It loops over `njet = 0, 1, >=2` internally.
 
 ## Step 1: Run The F-test
