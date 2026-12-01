@@ -1,3 +1,5 @@
+import copy
+import functools
 import logging
 import json
 import os
@@ -275,10 +277,16 @@ def build_muon_kinematic_variation_block(
     }
 
 
+@functools.lru_cache(maxsize=8)
+def _load_zpt_config_file(config_path: str):
+    # Parsing the Z-pT YAML cost ~2 s per call and ran 6x per DY chunk; parse once per worker process.
+    return OmegaConf.to_container(OmegaConf.load(config_path), resolve=True)
+
+
 def _load_zpt_config_section(year: str, config_path: str, NanoAODv: int):
     logger.debug(f"zpt config file: {config_path} (year={year}, nanoAODv{NanoAODv})")
-    wgt_config = OmegaConf.load(config_path)
-    wgt_config = wgt_config[str(year)]
+    # deepcopy so a caller can never mutate the cached, process-wide config
+    wgt_config = copy.deepcopy(_load_zpt_config_file(str(config_path))[str(year)])
     if ("nanoAODv12" in wgt_config.keys()) or ("nanoAODv15" in wgt_config.keys()):
         try:
             wgt_config = wgt_config[f"nanoAODv{NanoAODv}"]
