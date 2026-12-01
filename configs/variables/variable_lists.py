@@ -414,6 +414,12 @@ VAR_SETS: Dict[str, List[str]] = {
     "muon_ip": muon_ip_vars + mu12_ip_comb_vars,
     # "vbf_additional": VBF_ADDITIONAL_VARS,
     "jet_id": JET_ID_VARIABLES,
+    # opt-in: leading-pT pair vs max-m_jj pair (needs save_alt_vbf_pairs ntuples, configs/switches/switches_vbf_pair_study.yaml)
+    "vbf_pair_maxmjj": [
+        "jj_mass_nominal", "jj_dEta_nominal", "jet1_pt_nominal", "jet2_pt_nominal", "jet1_eta_nominal", "jet2_eta_nominal",
+        "vbf_maxmjj_mjj_nominal", "vbf_maxmjj_deta_nominal", "vbf_maxmjj_jet1_pt_nominal", "vbf_maxmjj_jet2_pt_nominal",
+        "vbf_maxmjj_jet1_eta_nominal", "vbf_maxmjj_jet2_eta_nominal",
+    ],
 }
 
 # VAR_SETS keys included by get_all_vars() when no explicit group selection is
