@@ -155,6 +155,20 @@ def getSavePath(start_path: str, dataset_dict: dict, file_idx: int):
     return save_path
 
 
+PRELOAD_COLUMNS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "configs", "stage1_preload_columns.yaml")
+
+
+def _preload_columns():
+    """
+    Branches to read in one bulk request per chunk instead of lazily, one XRootD round trip per
+    branch (2024 profile: data chunk 120 -> 26 s, DY 127 -> 57 s on a Gateway worker). Unlisted
+    branches still load lazily. STAGE1_PRELOAD=0 disables it, e.g. if EOS can't keep up.
+    """
+    if os.environ.get("STAGE1_PRELOAD", "1") != "1" or not os.path.exists(PRELOAD_COLUMNS_FILE):
+        return None
+    return list(OmegaConf.load(PRELOAD_COLUMNS_FILE).columns)
+
+
 def _prestage_metadata_cache(dataset_name, files, user_metadata):
     """
     Runner metadata cache filled from the prestage JSON (num_entries, uuid), so coffea skips its
@@ -241,6 +255,9 @@ def dataset_loop(processor, dataset_dict, file_idx=0, test=False, save_path=None
             "metadata": user_metadata,
         }
     }
+    preload = _preload_columns()
+    if preload:
+        fileset[dataset_name]["preload"] = preload
 
     result = runner(fileset, processor_instance=adapter)
     total_processed = int(result["__n_processed__"])
