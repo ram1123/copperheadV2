@@ -106,6 +106,16 @@ def delta_r_V1(eta1, eta2, phi1, phi2):
     return deta, dphi, dr
 
 
+def _split_by_charge(mu1, mu2):
+    # ak.where on whole muon records reads every Muon branch (77 in v15); keep only the kinematic fields used here
+    # (rebuilt as PtEtaPhiMCandidate, the class Muon inherits px/delta_phi from; a field projection drops behaviour)
+    def slim(mu):
+        return ak.zip({f: mu[f] for f in ("pt", "eta", "phi", "mass", "charge")},
+                      with_name="PtEtaPhiMCandidate", behavior=mu.behavior)
+    mu1, mu2 = slim(mu1), slim(mu2)
+    return ak.where((mu1.charge < 0), mu1, mu2), ak.where((mu1.charge > 0), mu1, mu2)
+
+
 def etaFrame_variables(mu1: coffea_nanoevent, mu2: coffea_nanoevent) -> Tuple[ak_array]:
     """
     Obtain eta frame cos(theta) and phi as specified in:
@@ -115,8 +125,7 @@ def etaFrame_variables(mu1: coffea_nanoevent, mu2: coffea_nanoevent) -> Tuple[ak
     however.
     """
     # divide muons in terms of negative and positive charges instead of leading pT
-    mu_neg = ak.where((mu1.charge < 0), mu1, mu2)
-    mu_pos = ak.where((mu1.charge > 0), mu1, mu2)
+    mu_neg, mu_pos = _split_by_charge(mu1, mu2)
     dphi = abs(mu_neg.delta_phi(mu_pos))
     theta_eta = np.arccos(np.tanh((mu_neg.eta - mu_pos.eta) / 2))
     phi_eta = np.tan((np.pi - np.abs(dphi)) / 2) * np.sin(theta_eta)
@@ -162,8 +171,7 @@ def getPhiCS(
     the formula for phi is given in Eqn F.8 of https://people.na.infn.it/~elly/TesiAtlas/SpinCP/TestIpotesi/CollinSoperDefinition.pdf
     the implementation is heavily inspired from https://github.com/JanFSchulte/SUSYBSMAnalysis-Zprime2muAnalysis/blob/mini-AOD-2018/src/AsymFunctions.C#L1549-L1603
     """
-    mu_neg = ak.where((mu1.charge < 0), mu1, mu2)
-    mu_pos = ak.where((mu1.charge > 0), mu1, mu2)
+    mu_neg, mu_pos = _split_by_charge(mu1, mu2)
     dimuon_pz = dimuon.pz
     dimuon_pt = dimuon.pt
     dimuon_mass = dimuon.mass

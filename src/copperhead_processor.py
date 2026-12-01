@@ -2993,7 +2993,10 @@ class EventProcessor(processor.ProcessorABC):
         Reference: https://btv-wiki.docs.cern.ch/ScaleFactors/#important-notes
         """
         btag_selection = btag_jet_selection(jets, self.config, year, clean=clean)
-        btag_jets = ak.to_packed(jets[btag_selection])
+        # pack only the fields the b-tag weights/WPs read; packing the whole record reads every Jet branch
+        btag_fields = [f for f in ("pt", "eta", "phi", "mass", "hadronFlavour", "btagDeepB", "btagDeepFlavB",
+                                   "btagPNetB", "btagUParTAK4B") if f in jets.fields]
+        btag_jets = ak.to_packed(jets[btag_selection][btag_fields])
 
         # Select particular JEC variation
         if is_mc and (variation != "nominal"):
