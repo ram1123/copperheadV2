@@ -105,11 +105,22 @@ run_lhscan: true
 # "LumiSplit" = the Summer24 MC split disjointly across 2024/2025/2026 by lumi (PC guideline: 2025+2026
 # are one year sharing Summer24 MC with 2024) -- produced by scripts/split_prestage_by_year_lumi.py.
 # prestage_tag: "LumiSplit"
+# A {year: tag} mapping sets it per year; years not listed get the plain JSON, e.g.
+# prestage_tag: {"2024": "LumiSplit", "2025": "LumiSplit", "2026": "LumiSplit"}
 prestage_tag: ""
+
+# Sample-group YAML for stage-2/stage2_plot/stage-3 (passed as SAMPLE_CONFIG), e.g.
+# configs/samples/samples_DY105.yaml for DY = dyTo2Mu_M-105To160; use a new run_tag and save_postfix with it.
+# sample_config: "configs/samples/samples_DY105.yaml"
+# One stage-1 output label for every year (v12 and v15 years in one dir); "" = Run3_nanoAODv<12|15>_<run_tag>.
+# stage1_label: ""
 
 # dask gateway
 use_gateway: true
 cluster_index: 0
+# Gateway units a stage1Compact job takes (each compact also takes resource "compact"): with
+# --resources gateway=2 compact=1 and compact_gateway_units: 2, no stage-1 runs while a compact does.
+# compact_gateway_units: 1
 
 # Delete the raw stage-1 f1_0 output for a year once its compacted output has
 # been written AND validated by scripts/compact_sanity_check.py (row/size

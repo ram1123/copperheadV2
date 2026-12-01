@@ -76,6 +76,9 @@ Env vars:
                 merge01 (reco_012 only: DY_recoMatched01J + DY_recoMatched2J, cards in
                 <-o>_DY01) or separate (DY + DYVBF, cards in <-o>_DYsep). Pass the same
                 suffixed -o to run_stats_pipeline_VBF.sh.
+  SAMPLE_CONFIG Sample-group YAML for stage2 / stage2_plot / stage3 (--sample-config), default
+                configs/samples/samples.yaml; e.g. configs/samples/samples_DY105.yaml for
+                DY = dyTo2Mu_M-105To160. Use a new -o postfix.
 
   pu_dnn_train mode (all optional, sensible defaults shown):
   PU_DNN_DY_GLOB       Compacted sample-name glob for the HS-jet proxy (default: dyTo2Mu_M-50_aMCatNLO)

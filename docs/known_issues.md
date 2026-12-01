@@ -283,3 +283,34 @@ integer nulls with the dtype max so the buffer stays int; the plotter then drops
 `jetN_pt_<variation>` is NaN. Checked on one DY and one data compacted file: all 18 / 14 nullable int columns match
 pyarrow, no other column changes. `hfHEF` binning widened to `[0, 1.05]` (22 edges) so hfHEF = 1.0 (~55 % of HF jets)
 is in range. Plots made before 2026-10-31 have wrong strip-size and jet-ID multiplicity distributions.
+
+
+## Parallel `run_analysis_pipeline.sh` calls race on `log_*.txt` (fixed 2026-11-14)
+
+**Symptom.** With several Snakemake runs (different `run_tag`s) on one session, a stage-2/stage2_plot/stage-3
+job sometimes exits with status 1 and no Python traceback; its log is then overwritten by the retry. One
+retry log began with `mv: cannot stat 'log_20261030_125729.txt': No such file or directory`. Seen 6 times
+in the 4 parallel fixed-DNN runs of 2026-10-30; every retry (`--restart-times 3`) passed.
+
+**Cause (likely, not fully proven).** `setup_logging` (`common_workflow.sh`) moves every `log_*.txt` in the
+repo root to `log_old/`, and names its own log with 1 s resolution. Two calls starting together move the same
+file (the loser's `mv` fails under `set -e`), or share one log name.
+
+**Fix.** `setup_logging` names each log `log_<date>_<time>_<PID>.txt` and ignores a log that another job
+moved first (`mv ... || true`). Keep `--restart-times 3` for other transient failures.
+
+
+## Combine `Significance` with the default minimizer can stop at a wrong minimum (fixed 2026-10-30)
+
+**Symptom.** `vbf_significance_summary_<postfix>.csv` gave 1.666 sigma with systematics but 0.810 stat-only
+(2024, `jj_one_fwd25_one_central`, ntuples `..._FilterEvents_Oct29_..._PUDNNTrain1Oct29_JERStrat4_JetIDVars_LumiSplit`,
+postfix `Oct30_2026_Syst_FixDNNoff_DY105`). No warning in the log; limit and likelihood scan were normal.
+
+**Check.** `combine -d <card dir>/HMuMu_13TeV_<year>.root -M Significance -m 125 --expectSignal=1 -t -1
+--rMin -2 --rMax 5 --cminDefaultMinimizerStrategy 0` (and 2) both gave 0.720. A recheck of 28 cards
+(`validation/lhscan_comparison/2024_PUDNN_FixedDNN_Oct30_DY105/significance_minimizer_check.{sh,txt}`) found
+only this one; all others agree within 0.002. Any significance above its stat-only value is a sign of it.
+**Fix.** `run_vbf_significance` (`common_workflow.sh`) passes `--cminDefaultMinimizerStrategy 0` to both
+Significance calls (with syst and StatOnly), as the impacts did since 2026-09-22; tested on the card above
+(0.719 / 0.810). Outputs made before the fix keep the old values; rerun stats mode 9/11 to refresh them.
+`scripts/produce_significance.sh` (old standalone Run-2 helper, not called by the pipeline) is unchanged.
