@@ -26,7 +26,7 @@ title: Run-3 Selection, Corrections and Samples
 | Filters/Corrections   | Correction order: Beam-spot → Scale & resolution → FSR                            |
 | -                     | Run 3: muon selection, trigger matching, loose-muon veto, jet cleaning and muon SFs use the corrected (scale & resolution + FSR) kinematics (`muon_sel_corrected_kinematics`) |
 
-*IP cuts and the loose-lepton veto (muon above, electron below) are enabled with `do_lepton_ip_veto: true`
+*Muon IP cuts and the loose-muon veto are enabled with `do_lepton_ip_veto: true`
 (`configs/switches/switches_official_lepton_ip_veto.yaml`); cut values are in `configs/parameters/muon.yaml`.
 No MUO scale factor covers the IP cuts yet.*
 
@@ -38,9 +38,12 @@ No MUO scale factor covers the IP cuts yet.*
 | **Electron** | $p_T >$ 10 GeV and $\lvert\eta\rvert < 2.5$                                  |
 | -     | Ignore electrons in 1.44 < $\lvert\eta\rvert$ < 1.57                                 |
 | -     | Pass WP90 MVA-based ID (`mvaIso_WP90`)                                               |
-| -     | Isolation: `pfRelIso03_all` < 0.25                                                   |
+| -     | Loose isolation: `miniPFRelIso_all` < 0.4                                            |
 | -     | Impact parameter: barrel ($\lvert\eta + \Delta\eta_{SC}\rvert < 1.479$) $\lvert d_{xy}\rvert < 0.05$ cm, $\lvert d_{z}\rvert < 0.10$ cm; endcap $\lvert d_{xy}\rvert < 0.10$ cm, $\lvert d_{z}\rvert < 0.20$ cm |
 | -     | Veto events with electrons passing this pre-selection                                |
+
+*The electron veto is always applied and identical for every switches profile (independent of
+`do_lepton_ip_veto`); cut values are in `configs/parameters/electron.yaml`.*
 
 
 ### Jet Selection & Corrections

@@ -16,7 +16,7 @@ switches:
         "2024": false
         "2025": false
         "2026": false
-    do_lepton_ip_veto: # muon IP + loose-muon veto + iso/IP electron veto (configs/parameters/{muon,electron}.yaml)
+    do_lepton_ip_veto: # muon IP cut + exactly-2-loose-muons veto (configs/parameters/muon.yaml); electron veto is always on, independent of this switch
         '2016preVFP': false
         '2016postVFP': false
         '2017': false

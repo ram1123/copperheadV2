@@ -1242,8 +1242,8 @@ class EventProcessor(processor.ProcessorABC):
             events["Muon", "pt_roch"] = events.Muon.pt
 
         # Optional lepton/IP veto (switch do_lepton_ip_veto, default off = official selection):
-        # muon IP cuts, exactly-2-loose-muons veto, and an iso+IP-qualified electron veto down to
-        # electron_pt_cut_lepton_ip_veto. Cut values: configs/parameters/{muon,electron}.yaml.
+        # muon IP cuts + exactly-2-loose-muons veto. The electron veto is independent of this switch.
+        # Cut values: configs/parameters/muon.yaml.
         do_lepton_ip_veto = self.config["switches"].get("do_lepton_ip_veto", False)
         # do_muon_ip_cut: muon IP cuts alone (no extra lepton vetoes), to separate the two effects
         do_muon_ip_cut = do_lepton_ip_veto or self.config["switches"].get("do_muon_ip_cut", False)
@@ -1431,26 +1431,22 @@ class EventProcessor(processor.ProcessorABC):
         logger.debug(f"electron_id: {electron_id}")
         # Veto events with good quality electrons; VBF and ggH categories need zero electrons
         ecal_gap = (1.44 < abs(events.Electron.eta)) & (1.57 > abs(events.Electron.eta)) # Source: line 460 of https://cms.cern.ch/iCMS/analysisadmin/cadilines?id=1973&ancode=EGM-17-001&tp=an&line=EGM-17-001
-        electron_pt_cut = self.config["electron_pt_cut_lepton_ip_veto"] if do_lepton_ip_veto else self.config["electron_pt_cut"]
+        # Always-on electron veto (same for every switch profile): WP90 ID, pT/eta, ECAL gap removed,
+        # loose miniIso and EGM-style IP cuts split barrel/endcap on supercluster eta
+        ele_is_barrel = abs(events.Electron.eta + events.Electron.deltaEtaSC) < 1.479
+        electron_ip = ak.where(
+            ele_is_barrel,
+            (abs(events.Electron.dxy) < self.config["electron_dxy_cut_barrel"]) & (abs(events.Electron.dz) < self.config["electron_dz_cut_barrel"]),
+            (abs(events.Electron.dxy) < self.config["electron_dxy_cut_endcap"]) & (abs(events.Electron.dz) < self.config["electron_dz_cut_endcap"]),
+        )
         electron_selection = (
-            (events.Electron.pt > electron_pt_cut)
+            (events.Electron.pt > self.config["electron_pt_cut"])
             & (abs(events.Electron.eta) < self.config["electron_eta_cut"])
             & events.Electron[electron_id]
             & ~ecal_gap # reject electrons in ecal gap region, as specified in table 3.5 of AN-19-124
+            & (events.Electron.miniPFRelIso_all < self.config["electron_miniiso_cut"])
+            & electron_ip
         )
-        if do_lepton_ip_veto:
-            # EGM-style IP cuts, split barrel/endcap on supercluster eta
-            ele_is_barrel = abs(events.Electron.eta + events.Electron.deltaEtaSC) < 1.479
-            electron_ip = ak.where(
-                ele_is_barrel,
-                (abs(events.Electron.dxy) < self.config["electron_dxy_cut_barrel"]) & (abs(events.Electron.dz) < self.config["electron_dz_cut_barrel"]),
-                (abs(events.Electron.dxy) < self.config["electron_dxy_cut_endcap"]) & (abs(events.Electron.dz) < self.config["electron_dz_cut_endcap"]),
-            )
-            electron_selection = (
-                electron_selection
-                & (events.Electron.pfRelIso03_all < self.config["electron_iso_cut"])
-                & electron_ip
-            )
         nelectrons = ak.sum(electron_selection, axis=1)
         electron_veto = (nelectrons == 0)
         self.selection.add("electron_veto", electron_veto)
