@@ -15,7 +15,7 @@ for vbf_aMCatNLO/vbf_powheg this session).
 Usage:
     python scripts/verify_lumi_coverage.py \\
         --prestage-json prestage_output/processor_samples_2025_NanoAODv15.json \\
-        --golden-json data/lumimasks/Cert_Collisions2025_391658_398903_Golden.json \\
+        --golden-json /cvmfs/cms-griddata.cern.ch/cat/metadata/DC/Collisions25/2026-05-27/Cert_Collisions2025_391658_398903_Golden.json \\
         [--sample data_B data_C ...]   # default: every data_* sample in the prestage JSON
 """
 import argparse
