@@ -141,7 +141,7 @@ the exponent is huge and ordinary `u` values explode (n = 1.004 gives an exponen
 `filter_boundaries` only resets pT when the *input* pT is outside [26, 200] GeV or the output is
 NaN. It never checks that the output is finite and sensible, so huge or negative values pass through.
 
-**Scale per payload** (`data/roch_corr/`: repo `invcdf` over |eta| 0–2.4 x nTrackerLayers 6–18,
+**Scale per payload** (MUO `muon_scalesmearing*.json.gz` on `/cvmfs`, formerly copied to `data/roch_corr/`: repo `invcdf` over |eta| 0–2.4 x nTrackerLayers 6–18,
 312 bins; "bad" = |rndm| > 100 or non-finite for u down to 1e-12):
 
 | Payload | Bad bins | Worst |
