@@ -123,9 +123,11 @@ class CopperheadRunnerAdapter(ProcessorABC):
             fhandle = events.attrs["@events_factory"].file_handle
             actual = fhandle[metadata["treename"]].num_entries
             actual_uuid = str(fhandle.file.uuid)
-        except Exception as exc:  # coffea internals changed: skip the check, don't fail the chunk
-            logger.warning(f"prestage metadata check skipped ({exc!r})")
-            return
+        except Exception as exc:
+            raise RuntimeError(
+                    f"Cannot validate prestage metadata for {metadata.get('filename')}. "
+                    "Set STAGE1_PREPROCESS_FROM_PRESTAGE=0 to use coffea preprocessing."
+            ) from exc
         if actual != expected or actual_uuid != metadata.get("fileuuid"):
             raise RuntimeError(
                 f"Prestage metadata is stale for {metadata.get('filename')}: num_entries "
