@@ -14,9 +14,9 @@ How to run (repo root; needs a valid VOMS proxy for remote files):
       --switches <switches.yaml>[,<switches2.yaml>] --scratch <dir> [--entries N] [--merge]
 
 Example:
-  ./run_in_pixi.sh ci python scripts/record_stage1_preload_columns.py --year 2024 --nanoaodv 15 \
-      --prestage-json prestage_output/processor_samples_2024_NanoAODv15_LumiSplitNov14PS.json \
-      --samples data_C,dyTo2Mu_M-50_aMCatNLO,vbf_powheg,ttjets_dl \
+  ./run_in_pixi.sh ci python scripts/record_stage1_preload_columns.py --year 2022postEE --nanoaodv 12 \
+      --prestage-json prestage_output/processor_samples_2022postEE_NanoAODv12.json \
+      --samples data_E,dy_M-50_aMCatNLO,vbf_powheg_dipole,ttjets_dl \
       --switches configs/switches/switches_official_systematics.yaml,configs/switches/switches_official_lepton_ip_veto_systematics.yaml \
       --scratch /tmp/preload_record
 """
