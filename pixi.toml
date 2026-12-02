@@ -59,8 +59,7 @@ pytz = "*"
 # Coffea version selectors
 # ----------------------------------------------------------------------
 [feature.coffea_legacy.dependencies]
-coffea = "==2024.11.0"
-dask-awkward = "==2025.5.0"
+coffea = "==2026.5.0"
 
 [feature.coffea_latest.dependencies]
 coffea = "==2026.11.0"
