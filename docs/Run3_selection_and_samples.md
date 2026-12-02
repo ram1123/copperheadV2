@@ -78,8 +78,7 @@ Forward (HE/HF) jet treatment and jet-veto-map (JVM) mode — variants:
 
 ### Correction files
 
-Each payload below is byte-identical (md5) to the listed `/cvmfs` file (2022–2024 are read from local copies under `data/`;
-2025/2026 mostly straight from `/cvmfs`, the 2025 muon scale & resolution from `data/roch_corr/`). 2025 and 2026 use Summer24 MC.
+All payloads below are read directly from the listed `/cvmfs` files (no local copies under `data/`). 2025 and 2026 use Summer24 MC.
 Source configs: `configs/parameters/{correction_filelist,SF_filelist,jec,jet,lumi}.yaml`.
 
 | Correction | Year | `/cvmfs` path |
@@ -134,11 +133,11 @@ Source configs: `configs/parameters/{correction_filelist,SF_filelist,jec,jet,lum
 | - | 2024 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/BTV/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/2025-08-19/btagging.json.gz` |
 | - | 2025 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/BTV/Run3-25Prompt-Summer24-NanoAODv15/2026-06-26/btagging.json.gz` |
 | - | 2026 | same as 2025 *(placeholder: no 2026 BTV payload yet)* |
-| Golden JSON | 2022 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/DC/Collisions22/latest/Cert_Collisions2022_355100_362760_Golden.json` |
-| - | 2023 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/DC/Collisions23/latest/Cert_Collisions2023_366442_370790_Golden.json` |
-| - | 2024 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/DC/Collisions24/2026-05-27/Cert_Collisions2024_378981_386951_Golden.json` |
-| - | 2025 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/DC/Collisions25/2026-05-27/Cert_Collisions2025_391658_398903_Golden.json` |
-| - | 2026 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/DC/Collisions26/latest/Cert_Collisions2026_401624_403937_golden.json` |
+| Golden JSON | 2022 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/DC/Collisions22/2026-05-28/Cert_Collisions2022_355100_362760_Golden.json` |
+| - | 2023 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/DC/Collisions23/2026-05-28/Cert_Collisions2023_366442_370790_Golden.json` |
+| - | 2024 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/DC/Collisions24/2026-08-04/Cert_Collisions2024_378981_386951_Golden.json` |
+| - | 2025 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/DC/Collisions25/2026-07-30/Cert_Collisions2025_391658_398903_Golden.json` |
+| - | 2026 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/DC/Collisions26/2026-08-31/Cert_Collisions2026_401624_403937_golden.json` |
 
 Not on `/cvmfs` (analysis-specific): beam-spot resolution calibration (`data/res_calib/`), Z-$p_T$ reweighting
 (`data/zpt_rewgt/`), NNLOPS (`data/NNLOPS_reweight.root`), PU-DNN models (`validation/pu_dnn/`).

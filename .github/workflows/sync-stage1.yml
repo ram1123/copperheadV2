@@ -55,6 +55,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
+      # Run-2/Run-3 POG payloads and golden JSONs are read from /cvmfs (configs/parameters, configs/datasets)
+      # Action docs: https://github.com/cvmfs-contrib/github-action-cvmfs
+      - name: Mount CVMFS
+        uses: cvmfs-contrib/github-action-cvmfs@v5
+        with:
+          cvmfs_repositories: 'cms.cern.ch,cms-griddata.cern.ch'
+
+      - name: Check CVMFS payloads are readable
+        run: |
+          ls /cvmfs/cms-griddata.cern.ch/cat/metadata/ >/dev/null
+          ls /cvmfs/cms.cern.ch/rsync/cms-nanoAOD/jsonpog-integration/POG/ >/dev/null
+
       - name: Install pixi
         uses: prefix-dev/setup-pixi@v0.9.0
         with:
