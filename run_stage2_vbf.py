@@ -248,7 +248,8 @@ def resolve_variation_field(base, variation, fields):
         for idx, candidate in enumerate(candidates):
             if candidate in fields:
                 if idx > 0:
-                    logger.warning(
+                    # the field's own nominal column (variation does not shift it): expected, and this runs per chunk
+                    logger.debug(
                         f"[stage2] Selection field '{base}_{use_var}' unavailable for "
                         f"variation '{variation}'; falling back to '{candidate}'."
                     )

@@ -68,6 +68,10 @@ def discover_shape_systs(fields, prefixes=None):
     return sorted(suffixes)
 
 
+# Inputs already reported as missing even their nominal column; resolution runs per chunk, so warn once per process.
+_WARNED_MISSING_FEATURES: Set[str] = set()
+
+
 def feature_name_for_variation(
     feat,
     variation,
@@ -93,7 +97,9 @@ def feature_name_for_variation(
     for idx, c in enumerate(candidates):
         if c in fields:
             if idx > 0:
-                logger.warning(
+                # c is the input's own nominal column: a variation that does not shift it (e.g. JES on dimuon_*) or an
+                # unvaried input stored under its bare name. Expected (see resolve_variation_columns), so debug only.
+                logger.debug(
                     f"[stage2] DNN feature '{base}_{use_var}' unavailable for "
                     f"variation '{variation}'; falling back to '{c}'."
                 )
@@ -103,10 +109,12 @@ def feature_name_for_variation(
             )
             return c
     if allow_nominal_fallback:
-        logger.warning(
-            f"[stage2] DNN feature '{base}_{use_var}' (and nominal/base) unavailable "
-            f"for variation '{variation}'; falling back to unverified '{feat}'."
-        )
+        if feat not in _WARNED_MISSING_FEATURES:
+            _WARNED_MISSING_FEATURES.add(feat)
+            logger.warning(
+                f"[stage2] DNN feature '{base}_{use_var}' (and nominal/base) unavailable "
+                f"for variation '{variation}'; falling back to unverified '{feat}' (reported once per process)."
+            )
         logger.debug(
             f"[stage2][field-resolve] kind=dnn variation={variation} "
             f"var={feat} resolved={feat} fallback=True"
