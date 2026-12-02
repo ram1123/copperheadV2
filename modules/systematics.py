@@ -68,14 +68,8 @@ def discover_shape_systs(fields, prefixes=None):
     return sorted(suffixes)
 
 
-# Stage-2 resolves every DNN input once per chunk, so each fallback warning is emitted once per process, not per chunk.
-_WARNED_FEATURE_FALLBACKS: Set[Tuple[str, str, str]] = set()
-
-
-def _warn_once(key: Tuple[str, str, str], message: str) -> None:
-    if key not in _WARNED_FEATURE_FALLBACKS:
-        _WARNED_FEATURE_FALLBACKS.add(key)
-        logger.warning(f"{message} (reported once per process)")
+# Inputs already reported as missing even their nominal column; resolution runs per chunk, so warn once per process.
+_WARNED_MISSING_FEATURES: Set[str] = set()
 
 
 def feature_name_for_variation(
@@ -103,26 +97,24 @@ def feature_name_for_variation(
     for idx, c in enumerate(candidates):
         if c in fields:
             if idx > 0:
-                message = (
+                # c is the input's own nominal column: a variation that does not shift it (e.g. JES on dimuon_*) or an
+                # unvaried input stored under its bare name. Expected (see resolve_variation_columns), so debug only.
+                logger.debug(
                     f"[stage2] DNN feature '{base}_{use_var}' unavailable for "
                     f"variation '{variation}'; falling back to '{c}'."
                 )
-                if use_var == "nominal":
-                    # unvaried features (dimuon_*, CS angles) keep their nominal under the bare name: expected
-                    logger.debug(message)
-                else:
-                    _warn_once((feat, variation, c), message)
             logger.debug(
                 f"[stage2][field-resolve] kind=dnn variation={variation} "
                 f"var={feat} resolved={c} fallback={idx > 0}"
             )
             return c
     if allow_nominal_fallback:
-        _warn_once(
-            (feat, variation, "<unverified>"),
-            f"[stage2] DNN feature '{base}_{use_var}' (and nominal/base) unavailable "
-            f"for variation '{variation}'; falling back to unverified '{feat}'.",
-        )
+        if feat not in _WARNED_MISSING_FEATURES:
+            _WARNED_MISSING_FEATURES.add(feat)
+            logger.warning(
+                f"[stage2] DNN feature '{base}_{use_var}' (and nominal/base) unavailable "
+                f"for variation '{variation}'; falling back to unverified '{feat}' (reported once per process)."
+            )
         logger.debug(
             f"[stage2][field-resolve] kind=dnn variation={variation} "
             f"var={feat} resolved={feat} fallback=True"
