@@ -68,6 +68,16 @@ def discover_shape_systs(fields, prefixes=None):
     return sorted(suffixes)
 
 
+# Stage-2 resolves every DNN input once per chunk, so each fallback warning is emitted once per process, not per chunk.
+_WARNED_FEATURE_FALLBACKS: Set[Tuple[str, str, str]] = set()
+
+
+def _warn_once(key: Tuple[str, str, str], message: str) -> None:
+    if key not in _WARNED_FEATURE_FALLBACKS:
+        _WARNED_FEATURE_FALLBACKS.add(key)
+        logger.warning(f"{message} (reported once per process)")
+
+
 def feature_name_for_variation(
     feat,
     variation,
@@ -93,19 +103,25 @@ def feature_name_for_variation(
     for idx, c in enumerate(candidates):
         if c in fields:
             if idx > 0:
-                logger.warning(
+                message = (
                     f"[stage2] DNN feature '{base}_{use_var}' unavailable for "
                     f"variation '{variation}'; falling back to '{c}'."
                 )
+                if use_var == "nominal":
+                    # unvaried features (dimuon_*, CS angles) keep their nominal under the bare name: expected
+                    logger.debug(message)
+                else:
+                    _warn_once((feat, variation, c), message)
             logger.debug(
                 f"[stage2][field-resolve] kind=dnn variation={variation} "
                 f"var={feat} resolved={c} fallback={idx > 0}"
             )
             return c
     if allow_nominal_fallback:
-        logger.warning(
+        _warn_once(
+            (feat, variation, "<unverified>"),
             f"[stage2] DNN feature '{base}_{use_var}' (and nominal/base) unavailable "
-            f"for variation '{variation}'; falling back to unverified '{feat}'."
+            f"for variation '{variation}'; falling back to unverified '{feat}'.",
         )
         logger.debug(
             f"[stage2][field-resolve] kind=dnn variation={variation} "
