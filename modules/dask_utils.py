@@ -60,3 +60,28 @@ def close_dask_client():
         logger.info("Closed Dask client")
     except ValueError:
         logger.info("No Dask client to close")
+
+
+def enable_safe_coffea_progress():
+    """
+    Work around a coffea bug (2026.5, 2026.11): Dask reports a cancelled task (e.g. its cluster went away) as an
+    error with exception=None, and RichProgressBar._draw_stop then raises AttributeError on
+    exception.__traceback__, hiding the real error. Print a warning instead and let the task result raise it.
+    """
+    from coffea.processor import _dask
+    from distributed.core import clean_exception
+
+    if getattr(_dask.RichProgressBar, "_copperhead_safe", False):
+        return
+    original = _dask.RichProgressBar._draw_stop
+
+    def _draw_stop(self, remaining, all, status, exception=None, **kwargs):
+        if status == "error" and clean_exception(exception)[1] is None:
+            self.pbar.console.print("[yellow]A Dask task ended without an exception (cancelled, or the cluster "
+                                    "went away?); the real error comes from the task result.")
+            self.pbar.stop()
+            return
+        original(self, remaining, all, status, exception=exception, **kwargs)
+
+    _dask.RichProgressBar._draw_stop = _draw_stop
+    _dask.RichProgressBar._copperhead_safe = True

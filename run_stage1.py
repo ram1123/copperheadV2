@@ -27,7 +27,7 @@ from omegaconf import DictConfig, ListConfig, OmegaConf
 from cli.common_argparser import build_common_parser, resolve_dataset_yaml_file
 from configs.skip_stage1_run import samples_to_run, samples_to_skip
 from src.stage1.runner_adapter import CopperheadRunnerAdapter
-from modules.dask_utils import close_dask_client, get_dask_client
+from modules.dask_utils import close_dask_client, enable_safe_coffea_progress, get_dask_client
 from modules.get_sample_info import get_golden_json
 from modules.job_status import JobStatus, write_stage1_summary
 from modules.utils import absolutize_config, get_git_info, logger
@@ -157,35 +157,8 @@ def getSavePath(start_path: str, dataset_dict: dict, file_idx: int):
 
 STAGE1_PROGRESS = os.environ.get("STAGE1_PROGRESS", "1") == "1"
 
-
-def _enable_safe_dask_progress():
-    """
-    coffea's RichProgressBar._draw_stop reads exception.__traceback__, but a task lost with its
-    worker reports no exception object, so the bar raised AttributeError and aborted the sample
-    instead of letting Dask retry (why stage-1 ran with status=False). Print a warning instead;
-    the result (or the real error) still comes from the future.
-    """
-    from coffea.processor import _dask
-    from distributed.core import clean_exception
-
-    if getattr(_dask.RichProgressBar, "_copperhead_safe", False):
-        return
-    original = _dask.RichProgressBar._draw_stop
-
-    def _draw_stop(self, remaining, all, status, exception=None, **kwargs):
-        if status == "error" and clean_exception(exception)[1] is None:
-            self.pbar.console.print("[yellow]A Dask task failed without an exception (lost worker?); "
-                                    "waiting for Dask's retries and the result.")
-            self.pbar.stop()
-            return
-        original(self, remaining, all, status, exception=exception, **kwargs)
-
-    _dask.RichProgressBar._draw_stop = _draw_stop
-    _dask.RichProgressBar._copperhead_safe = True
-
-
 if STAGE1_PROGRESS:
-    _enable_safe_dask_progress()
+    enable_safe_coffea_progress()
 
 
 PRELOAD_COLUMNS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "configs", "stage1_preload_columns.yaml")
@@ -270,7 +243,7 @@ def dataset_loop(processor, dataset_dict, file_idx=0, test=False, save_path=None
 
     runner = coffea_processor_module.Runner(
         # coffea's rich progress bar, one per sample (Runner labels it "chunk" but it counts Dask tasks:
-        # chunks + reduce steps); its lost-worker crash is patched in _enable_safe_dask_progress.
+        # chunks + reduce steps); its crash on cancelled tasks is patched by enable_safe_coffea_progress.
         # In a log file it prints one final line.
         executor=coffea_processor_module.DaskExecutor(
             client=client,  # reuse existing client
