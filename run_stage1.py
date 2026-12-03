@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import time
+import uuid
 import warnings
 from contextlib import contextmanager, nullcontext
 from datetime import datetime
@@ -26,7 +27,7 @@ from omegaconf import DictConfig, ListConfig, OmegaConf
 from cli.common_argparser import build_common_parser, resolve_dataset_yaml_file
 from configs.skip_stage1_run import samples_to_run, samples_to_skip
 from src.stage1.runner_adapter import CopperheadRunnerAdapter
-from modules.dask_utils import close_dask_client, get_dask_client
+from modules.dask_utils import close_dask_client, enable_safe_coffea_progress, get_dask_client
 from modules.get_sample_info import get_golden_json
 from modules.job_status import JobStatus, write_stage1_summary
 from modules.utils import absolutize_config, get_git_info, logger
@@ -154,6 +155,52 @@ def getSavePath(start_path: str, dataset_dict: dict, file_idx: int):
     return save_path
 
 
+STAGE1_PROGRESS = os.environ.get("STAGE1_PROGRESS", "1") == "1"
+
+if STAGE1_PROGRESS:
+    enable_safe_coffea_progress()
+
+
+PRELOAD_COLUMNS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "configs", "stage1_preload_columns.yaml")
+
+
+def _preload_columns():
+    """
+    Branches to read in one bulk request per chunk instead of lazily, one XRootD round trip per
+    branch (2024 profile: data chunk 120 -> 26 s, DY 127 -> 57 s on a Gateway worker). Unlisted
+    branches still load lazily. STAGE1_PRELOAD=0 disables it, e.g. if EOS can't keep up.
+    """
+    if os.environ.get("STAGE1_PRELOAD", "1") != "1" or not os.path.exists(PRELOAD_COLUMNS_FILE):
+        return None
+    return list(OmegaConf.load(PRELOAD_COLUMNS_FILE).columns)
+
+
+def _prestage_metadata_cache(dataset_name, files, user_metadata):
+    """
+    Runner metadata cache filled from the prestage JSON (num_entries, uuid), so coffea skips its
+    per-file preprocessing (re-opening every file over XRootD; up to ~1400 s per sample when the
+    cluster is shared). Returns {} (coffea preprocesses as before) if any file lacks the fields,
+    or if STAGE1_PREPROCESS_FROM_PRESTAGE=0.
+    """
+    if os.environ.get("STAGE1_PREPROCESS_FROM_PRESTAGE", "1") != "1":
+        return {}
+    cache = {}
+    for fpath, finfo in files.items():
+        n, file_uuid = finfo.get("num_entries"), finfo.get("uuid")
+        if not isinstance(n, int) or not file_uuid:
+            logger.info(f"{dataset_name}: {fpath} has no prestage num_entries/uuid; using coffea preprocessing")
+            return {}
+        # coffea replaces the file's metadata with this entry, so it must carry the user metadata too;
+        # prestage_numentries is not a coffea-reserved key, so it reaches each chunk's events.metadata
+        cache[coffea_processor_module.executor.FileMeta(dataset_name, fpath, "Events")] = {
+            **user_metadata,
+            "prestage_numentries": n,
+            "numentries": n,
+            "uuid": uuid.UUID(file_uuid).bytes,  # coffea stores the raw 16-byte fUUID
+        }
+    return cache
+
+
 def dataset_loop(processor, dataset_dict, file_idx=0, test=False, save_path=None,  isCutflow=False, dataset_yaml_file="configs/datasets/dataset.yaml", client=None):
     if save_path is None:
         username = os.environ.get("USER") or os.environ.get("USERNAME")
@@ -192,16 +239,21 @@ def dataset_loop(processor, dataset_dict, file_idx=0, test=False, save_path=None
         isCutflow=processor.isCutflow,
     )
 
+    metadata_cache = _prestage_metadata_cache(dataset_name, dataset_dict["files"], user_metadata)
+
     runner = coffea_processor_module.Runner(
-        # status=False: coffea's RichProgressBar (coffea/processor/_dask.py:_draw_stop)
-        # crashes with AttributeError: 'NoneType' object has no attribute '__traceback__'
-        # when a task fails from a lost/killed worker (no real exception object attached),
-        # masking the real error and aborting the whole chunk instead of letting Dask's
-        # own worker-loss retry recover transparently.
-        executor=coffea_processor_module.DaskExecutor(client=client, status=False),  # reuse existing client
+        # coffea's rich progress bar, one per sample (Runner labels it "chunk" but it counts Dask tasks:
+        # chunks + reduce steps); its crash on cancelled tasks is patched by enable_safe_coffea_progress.
+        # In a log file it prints one final line.
+        executor=coffea_processor_module.DaskExecutor(
+            client=client,  # reuse existing client
+            status=STAGE1_PROGRESS,
+            desc=dataset_name,
+        ),
         schema=NanoAODSchema,
         chunksize=CHUNK_SIZE,
         skipbadfiles=False,
+        metadata_cache=metadata_cache,
     )
 
     fileset = {
@@ -211,6 +263,9 @@ def dataset_loop(processor, dataset_dict, file_idx=0, test=False, save_path=None
             "metadata": user_metadata,
         }
     }
+    preload = _preload_columns()
+    if preload:
+        fileset[dataset_name]["preload"] = preload
 
     result = runner(fileset, processor_instance=adapter)
     total_processed = int(result["__n_processed__"])

@@ -37,7 +37,7 @@ from coffea import processor
 from coffea.ml_tools.torch_wrapper import torch_wrapper
 from coffea.nanoevents import BaseSchema
 from modules import selection
-from modules.dask_utils import get_dask_client
+from modules.dask_utils import enable_safe_coffea_progress, get_dask_client
 from modules.utils import get_compacted_path, logger, fillEventNans
 from modules.sample_config import get_bkg_sig_dicts
 from modules.systematics import (  # noqa: F401
@@ -248,7 +248,8 @@ def resolve_variation_field(base, variation, fields):
         for idx, candidate in enumerate(candidates):
             if candidate in fields:
                 if idx > 0:
-                    logger.warning(
+                    # the field's own nominal column (variation does not shift it): expected, and this runs per chunk
+                    logger.debug(
                         f"[stage2] Selection field '{base}_{use_var}' unavailable for "
                         f"variation '{variation}'; falling back to '{candidate}'."
                     )
@@ -1285,6 +1286,7 @@ if __name__ == "__main__":
 
     logger.info(f"Samples skipped because outputs exist: {skipped_existing}")
     if fileset:
+        enable_safe_coffea_progress()  # DaskExecutor's default progress bar crashes on cancelled tasks
         runner = processor.Runner(
             executor=processor.DaskExecutor(client=client),
             schema=BaseSchema,
