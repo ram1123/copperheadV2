@@ -1432,7 +1432,13 @@ class EventProcessor(processor.ProcessorABC):
         # Veto events with good quality electrons; VBF and ggH categories need zero electrons
         ecal_gap = (1.44 < abs(events.Electron.eta)) & (1.57 > abs(events.Electron.eta)) # Source: line 460 of https://cms.cern.ch/iCMS/analysisadmin/cadilines?id=1973&ancode=EGM-17-001&tp=an&line=EGM-17-001
         # Always-on electron veto (same for every switch profile): WP90 ID, pT/eta, ECAL gap removed,
-        # loose miniIso and EGM-style IP cuts split barrel/endcap on supercluster eta
+        # loose isolation and EGM-style IP cuts split barrel/endcap on supercluster eta
+        # Isolation: Run-2 keeps pfRelIso03_all < electron_iso_cut; Run-3 uses miniPFRelIso_all < electron_miniiso_cut
+        # (is_run2 is False for "2017_RERECO"/"2018_RERECO", hence the explicit RERECO check)
+        if is_run2(year) or "RERECO" in year:
+            electron_iso = events.Electron.pfRelIso03_all < self.config["electron_iso_cut"]
+        else:
+            electron_iso = events.Electron.miniPFRelIso_all < self.config["electron_miniiso_cut"]
         ele_is_barrel = abs(events.Electron.eta + events.Electron.deltaEtaSC) < 1.479
         electron_ip = ak.where(
             ele_is_barrel,
@@ -1444,7 +1450,7 @@ class EventProcessor(processor.ProcessorABC):
             & (abs(events.Electron.eta) < self.config["electron_eta_cut"])
             & events.Electron[electron_id]
             & ~ecal_gap # reject electrons in ecal gap region, as specified in table 3.5 of AN-19-124
-            & (events.Electron.miniPFRelIso_all < self.config["electron_miniiso_cut"])
+            & electron_iso
             & electron_ip
         )
         nelectrons = ak.sum(electron_selection, axis=1)
