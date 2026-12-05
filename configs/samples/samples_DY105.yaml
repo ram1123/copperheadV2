@@ -182,7 +182,7 @@ signal:
         # Systematic-variation samples (alternate templates only; never add them to a group above,
         # that would double-count the signal):
         #   vbf_powheg_herwig                                  - VBF parton shower (vs vbf_powheg / vbf_powheg_dipole)
-        #   vbf_aMCatNLO_TuneCP5Up / vbf_aMCatNLO_TuneCP5Down  - VBF UE tune (vs vbf_aMCatNLO; 2022-2023 only)
+        #   vbf_aMCatNLO_TuneCP5Up / vbf_aMCatNLO_TuneCP5Down  - VBF UE tune (vs vbf_aMCatNLO; 2022-2024)
         #   ggh_amcatnlo_TuneCP5Up / ggh_amcatnlo_TuneCP5Down  - ggH UE tune (vs ggh_amcatnlo)
 
         # HIGGS:
