@@ -521,6 +521,16 @@ build_stage2_cmd() {
     if [[ "${DUMP_SCORES:-0}" == "1" ]]; then
         cmd+=(--dump_scores)
     fi
+    # STAGE2_PS_WEIGHTS=1: PS ISR/FSR ratio columns -> wgt_ps_* variations (needs stage-1 do_ps_wgt)
+    if [[ "${STAGE2_PS_WEIGHTS:-0}" == "1" ]]; then
+        cmd+=(--ps_weights)
+    fi
+    # STAGE2_ALT_SAMPLES=a,b,...: alternate-model samples for stage-3 two-point systs (not in score dumps)
+    if [[ -n "${STAGE2_ALT_SAMPLES:-}" && "${DUMP_SCORES:-0}" != "1" ]]; then
+        local -a alt_samples=()
+        IFS=',' read -r -a alt_samples <<< "${STAGE2_ALT_SAMPLES}"
+        cmd+=(--alt_samples "${alt_samples[@]}")
+    fi
     # ALLOW_DEFAULT_DNN_BINNING=1: use the default binning when there is no model/region entry
     if [[ "${ALLOW_DEFAULT_DNN_BINNING:-0}" == "1" ]]; then
         cmd+=(--allow_default_dnn_binning)
@@ -582,6 +592,10 @@ build_stage3_cmd() {
     # SIGNAL_XSEC_RESCALE=1: interim signal BR fix for pre-fix stage-1; cards land under <postfix>_SigXS
     if [[ "${SIGNAL_XSEC_RESCALE:-0}" == "1" ]]; then
         cmd+=(--signal_xsec_rescale)
+    fi
+    # ALT_SAMPLE_SYSTS=1: Herwig/Pythia + CP5-tune two-point nuisances (stage-2 STAGE2_ALT_SAMPLES)
+    if [[ "${ALT_SAMPLE_SYSTS:-0}" == "1" ]]; then
+        cmd+=(--alt_sample_systs)
     fi
     if [[ "${jj_eta_region}" != "all" ]]; then
         cmd+=(--jj_eta_region "${jj_eta_region}")

@@ -51,3 +51,49 @@ one pseudo-year to get a single combined result.
 To compute χ²/NDF when fitting only the sideband regions of a blinded analysis, use
 `chi2_ndf_manual()` in [docs/demo/blindedChi2NDF/chi2Ndf.py](../docs/demo/blindedChi2NDF/chi2Ndf.py), which also
 demonstrates how to call it.
+
+## Generator-model systematics (parton shower, alternative samples)
+
+Both are off by default. They need extra inputs at every stage, so they are switched on explicitly.
+
+**Parton-shower ISR/FSR weights** (`ps_isr`, `ps_fsr`; one nuisance per process, the matched DY
+components share one `DY` nuisance, EWK is excluded because its nominal sample is Herwig7):
+
+1. The prestage JSON must carry `psSumwRatio`, the whole-sample mean of each PSWeight entry, so the
+   weights only change acceptance and shape, not the normalization. `run_prestage.py` (mode `-m 0`)
+   and `scripts/split_prestage_by_year_lumi.py` write it for every MC sample, from the same `Runs`
+   tree read as `sumGenWgts` (MiNNLO: sign(genWeight)-weighted, from `Events`). It is `None` for
+   samples without a 4-entry PSWeight (e.g. the Herwig7 dummy).
+
+    Prestage JSONs made before this change don't have it: rerun the prestage for the year (and the
+    lumi split for 2024–2026) to add it.
+
+2. Stage-1 with such a prestage JSON and a switches profile with `do_ps_wgt` on for the year
+   (`configs/switches/switches_final.yaml` has it on for Run 3). Stage-1 then writes the ratio columns
+   `ps_{isr,fsr}_{up,down}`; samples with a dummy or absent PSWeight (e.g. Herwig7) get unity ratios,
+   and a sample with a real PSWeight but no `psSumwRatio` stops stage-1 with an error.
+3. Stage-2 with `--ps_weights` (Snakemake `ps_weights=True`, or `STAGE2_PS_WEIGHTS=1`) turns them
+   into `wgt_ps_*` variations; stage-3 then adds the nuisances by itself.
+
+**Alternative-sample two-point systematics** (`run_stage3_vbf.py --alt_sample_systs`):
+
+| Nuisance | Group | Nominal vs alternative | Mode |
+| --- | --- | --- | --- |
+| `ps_herwig_VBF` | qqH | `vbf_powheg` vs `vbf_powheg_herwig` | shape (Down mirrors Up) |
+| `tune_CP5_VBF` | qqH | `vbf_aMCatNLO` vs `vbf_aMCatNLO_TuneCP5Up/Down` | normalization |
+| `tune_CP5_ggH` | ggH | `ggh_amcatnlo` vs `ggh_amcatnlo_TuneCP5Up/Down` | normalization |
+| `ps_pythia_EWK` | EWK | `ewk_mmjj_mll_105_160` (Herwig7) vs `ewk_mmjj_mll_105_160_mjj120` (Pythia8) | shape (Down mirrors Up) |
+
+Stage-2 must histogram the alternative samples (nominal only) with `--alt_samples <samples>`
+(Snakemake `alt_samples=...`, or `STAGE2_ALT_SAMPLES=a,b`); stage-3 needs `--alt_sample_systs`
+(Snakemake `alt_sample_systs=True`, or `ALT_SAMPLE_SYSTS=1`). A nuisance whose input histograms are
+missing is skipped with a warning.
+
+```bash
+snakemake -s workflow/Snakefile stage23_all -j 2 --resources gateway=1 --rerun-incomplete --restart-times 3 --latency-wait 60 \
+  --config ps_weights=True alt_sample_systs=True \
+  alt_samples=vbf_powheg_herwig,vbf_aMCatNLO,vbf_aMCatNLO_TuneCP5Up,vbf_aMCatNLO_TuneCP5Down,ggh_amcatnlo,ggh_amcatnlo_TuneCP5Up,ggh_amcatnlo_TuneCP5Down,ewk_mmjj_mll_105_160_mjj120 \
+  run_tag=<stage-1 label> 'years=["2024"]'
+```
+
+Check the new templates with `scripts/plot_template_systematics.py` before any significance or limit.
