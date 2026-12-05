@@ -151,7 +151,7 @@ Use [get_yields.py](../scripts/get_yields.py) on the `stage1_output` directory o
    `configs/datasets/*.yaml` by their absolute `/cvmfs/cms-griddata.cern.ch/cat/metadata/...` or
    `/cvmfs/cms.cern.ch/rsync/cms-nanoAOD/jsonpog-integration/...` path. `cms-griddata` paths always
    use a dated directory, never `latest`, so those payloads can't change underneath the analysis.
-   The older `jsonpog-integration` paths (Run-2 UL b-tag/JERC/jmar, 2022–2023 b-tag, `jer_smear`)
+   The older `jsonpog-integration` paths (Run-2 UL b-tag/JERC/jmar and the Run-2 `jer_smear`)
    are not dated, so they can be updated in place; the stage-1 sync test would then show an
    unexplained difference. There are no local copies under `data/`; only analysis-specific inputs
    (e.g. `data/res_calib/`, `data/zpt_rewgt/`, Run-2 Rochester `.txt` and ROOT files) stay in the

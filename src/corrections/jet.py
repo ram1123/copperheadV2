@@ -16,6 +16,20 @@ def printCorrObjInputs(corr_obj):
     input_names = [inp.name for inp in corr_obj.inputs]
     logger.debug(f"printCorrObjInputs names: \n {input_names}")
 
+def correctionlib_jet_id(jets, config, wp):
+    """Run-3 jet ID from the JME jetid.json (config["jet_id_json_files"]) for AK4 or AK8 jets, used for
+    NanoAOD without a jetId branch (v15). wp: correction name, e.g. "AK4PUPPI_Tight",
+    "AK4PUPPI_TightLeptonVeto", "AK8PUPPI_Tight". Returns a bool mask (correction value == 1)."""
+    corr = get_corrset(config["jet_id_json_files"])[wp]
+    inputs = {
+        "eta": jets.eta, "chHEF": jets.chHEF, "neHEF": jets.neHEF,
+        "chEmEF": jets.chEmEF, "neEmEF": jets.neEmEF, "muEF": jets.muEF,
+        "chMultiplicity": jets.chMultiplicity, "neMultiplicity": jets.neMultiplicity,
+        "multiplicity": jets.chMultiplicity + jets.neMultiplicity,
+    }
+    return corr.evaluate(*[inputs[i.name] for i in corr.inputs]) == 1
+
+
 def custom_jet_id(jets, year, jet_type="AK4PUPPI"):
     """
     https://twiki.cern.ch/twiki/bin/view/CMS/JetID13TeVUL#Preliminary_Recommendations_for
@@ -100,109 +114,63 @@ def custom_jet_id(jets, year, jet_type="AK4PUPPI"):
     return pass_tight, pass_tight_lepveto
 
 
-def jet_id(jets, config, year=None, jet_id_key="jet_id"):
-    """https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookNanoAOD#NanoAOD_format , jet Id is same for UL 2016,2017 and 2018
+JET_ID_WPS = ("tight", "tightFailLepVeto", "tightPassLepVeto")
 
-    If "jetId" is in the fields of jets, use that. Else, use custom_jet_id function as mentioned in the link:
-    https://twiki.cern.ch/twiki/bin/view/CMS/JetID13p6TeV#nanoAOD_Flags
+
+def jet_id_mask(jets, config, year, wp, jet_type="AK4"):
+    """
+    Single jet-ID dispatcher for AK4 and AK8 (FatJet) jets; returns the mask for `wp` (JET_ID_WPS).
+      - jetId branch, Run 2 (AK4) or any run (AK8): tight = jetId>=2, tightFailLepVeto = jetId==2,
+        tightPassLepVeto = jetId==6
+      - jetId branch, Run 3 AK4 (NanoAOD v12): tight bit + JME HE/HF fix
+        (https://twiki.cern.ch/twiki/bin/view/CMS/JetID13p6TeV#nanoAOD_Flags)
+      - no jetId, Run 2: custom_jet_id (UL tight WP formula)
+      - no jetId, Run 3 (NanoAOD v15): JME jetid.json via correctionlib_jet_id (AK4PUPPI_* / AK8PUPPI_*)
     """
     if year is None:
         raise ValueError("Year must be specified for jet ID determination.")
+    if wp not in JET_ID_WPS:
+        raise ValueError(f"Unknown jet ID working point {wp!r}; expected one of {JET_ID_WPS}")
+    if jet_type not in ("AK4", "AK8"):
+        raise ValueError(f"Unsupported jet type: {jet_type}")
 
-    pass_jet_id = ak.ones_like(jets.pt, dtype=bool)
-    jet_id2use = config.get(jet_id_key, config["jet_id"])
-    if hasattr(jets, "jetId") and is_run2(year):
-        logger.debug("Using Run2 official jet-id for the custom nanoAODv12")
-        jet_id_wps = {
+    has_jet_id_branch = hasattr(jets, "jetId")
+    if has_jet_id_branch and (is_run2(year) or jet_type == "AK8"):
+        return {
             "tight": jets.jetId >= 2,
             "tightFailLepVeto": jets.jetId == 2,
             "tightPassLepVeto": jets.jetId == 6,
-        }
-        pass_jet_id = jet_id_wps[jet_id2use]
-    elif hasattr(jets, "jetId") and is_run3(year):
-        # Reference: https://twiki.cern.ch/twiki/bin/view/CMS/JetID13p6TeV#nanoAOD_Flags
-        logger.debug("Using Run3 official jet-id for the nanoAODv12")
+        }[wp]
 
+    if has_jet_id_branch:  # Run 3 AK4
         abs_eta = abs(jets.eta)
-
-        # Tight jet ID
-        passJetIdTight = ak.zeros_like(jets.pt, dtype=bool)
-
-        mask_barrel_endcap = abs_eta <= 2.7
-        mask_he = (abs_eta > 2.7) & (abs_eta <= 3.0)
-        mask_hf = abs_eta > 3.0
-
         pass_tight_bit = (jets.jetId & (1 << 1)) != 0
-
-        passJetIdTight = (
-            (mask_barrel_endcap & pass_tight_bit)
-            | (mask_he & pass_tight_bit & (jets.neHEF < 0.99))
-            | (mask_hf & pass_tight_bit & (jets.neEmEF < 0.4))
+        tight = (
+            ((abs_eta <= 2.7) & pass_tight_bit)
+            | ((abs_eta > 2.7) & (abs_eta <= 3.0) & pass_tight_bit & (jets.neHEF < 0.99))
+            | ((abs_eta > 3.0) & pass_tight_bit & (jets.neEmEF < 0.4))
         )
-
-        # TightLepVeto jet ID
-        passJetIdTightLepVeto = ak.where(
-            abs_eta <= 2.7,
-            passJetIdTight & (jets.muEF < 0.8) & (jets.chEmEF < 0.8),
-            passJetIdTight,
-        )
-        jet_id_wps = {
-            "tight": passJetIdTight,
-            "tightFailLepVeto": passJetIdTight & ~passJetIdTightLepVeto,
-            "tightPassLepVeto": passJetIdTight & passJetIdTightLepVeto,
-        }
-        pass_jet_id = jet_id_wps[jet_id2use]
+        lepveto = ak.where(abs_eta <= 2.7, tight & (jets.muEF < 0.8) & (jets.chEmEF < 0.8), tight)
     elif is_run2(year):
-        """For Run 2, use the custom jet ID based on the official tight WP definition."""
-        logger.debug("Using custom jet ID for Run 2!")
-        pass_jetid_tight, pass_jetid_tight_lepveto = custom_jet_id(
-            jets, year, jet_type="AK4PUPPI"
-        )
-        jet_id_wps = {
-            "tight": pass_jetid_tight,
-            "tightFailLepVeto": pass_jetid_tight & ~pass_jetid_tight_lepveto,
-            "tightPassLepVeto": pass_jetid_tight & pass_jetid_tight_lepveto,
-        }
-        pass_jet_id = jet_id_wps[jet_id2use]
-    elif is_run3(year):
-        """For Run 3, use the correctionlib based jetID."""
-        logger.debug("Using correctionlib-based jet ID for Run 3!")
-        jet_id_json_files = config["jet_id_json_files"]
-        cset = get_corrset(jet_id_json_files)
-        eval_dict = {
-            "eta": jets.eta,
-            "chHEF": jets.chHEF,
-            "neHEF": jets.neHEF,
-            "chEmEF": jets.chEmEF,
-            "neEmEF": jets.neEmEF,
-            "muEF": jets.muEF,
-            "chMultiplicity": jets.chMultiplicity,
-            "neMultiplicity": jets.neMultiplicity,
-            "multiplicity": jets.chMultiplicity + jets.neMultiplicity
-        }
-
-        # Default tight for NanoAOD version 12 and above
-        idTight = cset["AK4PUPPI_Tight"]
-        inputsTight = [eval_dict[input.name] for input in idTight.inputs]
-        idTight_value = idTight.evaluate(*inputsTight)
-
-        # Default tight lepton veto
-        idTightLepVeto = cset["AK4PUPPI_TightLeptonVeto"]
-        inputsTightLepVeto = [eval_dict[input.name] for input in idTightLepVeto.inputs]
-        idTightLepVeto_value = idTightLepVeto.evaluate(*inputsTightLepVeto)
-
-        jet_id_wps = {
-            "tight": idTight_value == 1,
-            "tightFailLepVeto": (idTight_value == 1) & (idTightLepVeto_value == 0),
-            "tightPassLepVeto": (idTight_value == 1) & (idTightLepVeto_value == 1),
-        }
-
-        pass_jet_id = jet_id_wps[jet_id2use]
-
+        tight, lepveto = custom_jet_id(jets, year)
     else:
-        raise ValueError("Jet collection has no 'jetId' branch and is not Run 3 for correctionlib-based jet ID. Cannot determine jet ID.")
+        prefix = "AK4PUPPI" if jet_type == "AK4" else "AK8PUPPI"
+        tight = correctionlib_jet_id(jets, config, f"{prefix}_Tight")
+        if wp == "tight":  # skip the lepton-veto evaluation when it is not needed
+            return tight
+        lepveto = correctionlib_jet_id(jets, config, f"{prefix}_TightLeptonVeto")
 
-    return pass_jet_id
+    return {
+        "tight": tight,
+        "tightFailLepVeto": tight & ~lepveto,
+        "tightPassLepVeto": tight & lepveto,
+    }[wp]
+
+
+def jet_id(jets, config, year=None, jet_id_key="jet_id"):
+    """AK4 jet ID with the working point from config[jet_id_key] (configs/parameters/jet.yaml;
+    falls back to config["jet_id"]). See jet_id_mask for the per-NanoAOD definitions."""
+    return jet_id_mask(jets, config, year, config.get(jet_id_key, config["jet_id"]), jet_type="AK4")
 
 
 def btag_jet_selection(jets, config, year, clean=None):
@@ -463,16 +431,11 @@ def applyHemVeto(jets, run, event_num, config, is_mc: bool, NanoAODv: int):
     """
     Apply HEM veto for 2018 UL as recommended on https://cms-talk.web.cern.ch/t/question-about-hem15-16-issue-in-2018-ultra-legacy/38654/5
     """
-    if hasattr(jets, "jetId") and is_run2(config["year"]):
-        jetId_bits = jets.jetId
-    else:
-        # synthesize bit-coded jetId from custom_jet_id
-        # FIXME: Do we really this this? As HEM veto is there only for 2018 UL
-        #               Even if we need it, we should fetch it from the function jet_id.
-        tight, tightLepVeto = custom_jet_id(jets, config["year"], jet_type="AK4PUPPI")
-        jetId_bits = ak.zeros_like(jets.pt, dtype=np.int8)
-        jetId_bits = ak.where(tight, jetId_bits | 2, jetId_bits)
-        jetId_bits = ak.where(tightLepVeto, jetId_bits | 4, jetId_bits)
+    year = config["year"]
+    if not is_run2(year):
+        raise ValueError(f"HEM veto is defined only for Run 2 (2018 UL); got year {year!r}")
+    pass_tight = jet_id_mask(jets, config, year, "tight")
+    pass_tight_lepveto = jet_id_mask(jets, config, year, "tightPassLepVeto")
 
     puId = get_puId(jets)
     # jet puid selection
@@ -489,9 +452,9 @@ def applyHemVeto(jets, run, event_num, config, is_mc: bool, NanoAODv: int):
     # jets that don’t overlap with PF muon (dR < 0.2)
     jet_muon_iso_cut = (jets.muonIdx1 == -1) & (jets.muonIdx2 == -1) # Source: https://cms-talk.web.cern.ch/t/jetvetomaps-usage-for-2018ul/61981/2
     jet_em_frac_cut  = (jets.chEmEF + jets.neEmEF) < 0.9 # EM fraction cut
-    pass_jet_tightID = (jetId_bits >= 2) & jet_em_frac_cut & jet_muon_iso_cut
+    pass_jet_tightID = pass_tight & jet_em_frac_cut & jet_muon_iso_cut
 
-    pass_jet_tightLepVetoID = jetId_bits ==6 # Source: https://twiki.cern.ch/twiki/bin/view/CMS/JetID13TeVUL
+    pass_jet_tightLepVetoID = pass_tight_lepveto # Source: https://twiki.cern.ch/twiki/bin/view/CMS/JetID13TeVUL
 
     pass_jet_id_total = pass_jet_tightLepVetoID | pass_jet_tightID # Source: https://cms-talk.web.cern.ch/t/question-about-hem15-16-issue-in-2018-ultra-legacy/38654/2
 
@@ -604,8 +567,33 @@ def get_jec_sources(cset, jec_tag, jet_type="AK4PFPuppi"):
 
     return sorted(sources)
 
+def data_jec_with_residual_freeze(cset, jec_tag, algo, input_map, abseta_min=2.0, abseta_max=2.5, pt_freeze=30.0):
+    """
+    Data L1FastJet x L2Relative x L3Absolute x L2L3Residual factor with the JME 2024 mitigation:
+    in abseta_min < |eta| < abseta_max, a jet whose MC-truth-corrected pT (L1L2L3, before the residual)
+    is below pt_freeze gets the L2L3Residual evaluated at pt_freeze.
+    Returns (factor, freeze); the caller keeps the compound L1L2L3Res value for jets with freeze False.
+    """
+    pt = input_map["JetPt"]
+    factor = 1.0
+    for level in ("L1FastJet", "L2Relative", "L3Absolute"):
+        corr = cset[f"{jec_tag}_{level}_{algo}"]
+        scale = corr.evaluate(*[{**input_map, "JetPt": pt}[inp.name] for inp in corr.inputs])
+        factor = factor * scale
+        pt = pt * scale
+    abseta = abs(input_map["JetEta"])
+    freeze = (abseta > abseta_min) & (abseta < abseta_max) & (pt < pt_freeze)
+    corr = cset[f"{jec_tag}_L2L3Residual_{algo}"]
+    pt_res = ak.where(freeze, pt_freeze, pt)
+    return factor * corr.evaluate(*[{**input_map, "JetPt": pt_res}[inp.name] for inp in corr.inputs]), freeze
+
+
 def do_jec_scale(jets, events, config, is_mc, dataset, uncs=["nominal"]):
     jec_parameters = config["jec_parameters"]
+    # required in every switches profile, so none silently skips the 2024 data freeze
+    if "do_jec_residual_freeze" not in config["switches"]:
+        raise KeyError("switches profile has no 'do_jec_residual_freeze' block (add it, see switches_official.yaml)")
+    do_residual_freeze = config["switches"]["do_jec_residual_freeze"]
 
     jerc_load_path = jec_parameters["jerc_load_path"]
     logger.debug(f"jerc_load_path: {jerc_load_path}")
@@ -663,11 +651,13 @@ def do_jec_scale(jets, events, config, is_mc, dataset, uncs=["nominal"]):
         else:
             sf = cset[key]
 
+        # JES uncertainties are evaluated at the JEC-corrected pT (nominal is processed first)
+        arg_map = input_map if unc == "nominal" else {**input_map, "JetPt": jets.pt_jec}
         inputs = []
         for inp in sf.inputs:
-            if inp.name not in input_map:
+            if inp.name not in arg_map:
                 raise ValueError(f"JEC input {inp.name} not found in input_map!")
-            arr = input_map.get(inp.name, None)
+            arr = arg_map.get(inp.name, None)
             if arr is None:
                 raise ValueError(f"Missing required JEC input: {inp.name} for key: {key}")
             inputs.append(arr)
@@ -678,6 +668,11 @@ def do_jec_scale(jets, events, config, is_mc, dataset, uncs=["nominal"]):
         # inputs = get_corr_inputs(example_value_dict, sf)
         printCorrObjInputs(sf) # for debugging
         new_jec_scale = sf.evaluate(*inputs)
+        if unc == "nominal" and (not is_mc) and do_residual_freeze:
+            # only frozen jets change, so every other jet keeps the exact compound value
+            frozen_scale, freeze = data_jec_with_residual_freeze(cset, jec_tag, algo, input_map)
+            new_jec_scale = ak.where(freeze, frozen_scale, new_jec_scale)
+            jets["jec_residual_frozen"] = freeze
         # logger.debug(f"new_jec_scale: {new_jec_scale}")
         # logger.debug(f"new_jec_scale {unc}: {new_jec_scale.compute()}")
 
@@ -753,29 +748,25 @@ def applyStrat1n2Revised(apply_scaling, jer_smearing, jet_puId, jet_pt, jet_eta,
     return ak.where(apply_stat2, jer_smearing2, jer_smearing1)
 
 
-def applyStrat4(apply_scaling, jer_smearing):
-    """Official JME ad hoc mitigation ("option b") for the poor Run3
-    2.5 < |eta| < 3.0 data/MC agreement, per
-    https://cms-jme-jerc.docs.cern.ch/recommendations/jer/ : the jet is
-    corrected only when a matched gen-jet is found (scaling method); if no
-    match is available, no stochastic smearing is applied. Unlike
-    applyStrat1/applyStrat2, this drops the stochastic component
-    UNCONDITIONALLY for every unmatched jet -- no PUID/pT/eta gating. The
-    doc names this exact approach for H->WW, H->mumu, and VBF SUSY.
+def applyStrat4(apply_scaling, jer_smearing, jet_eta):
+    """JME Run-3 forward mitigation ("Mitigation techniques" slide, 2022-2024): in HE
+    (2.5 < |eta| <= 3.0, same region as the HE pT cut) JER only for gen-matched jets, so
+    unmatched HE jets get no stochastic smearing. Everywhere else (|eta| < 2.5 and HF) the
+    standard hybrid method applies (scaling for matched, stochastic for unmatched).
     """
     no_smearing = ak.ones_like(jer_smearing)
-    return ak.where(apply_scaling, jer_smearing, no_smearing)
+    in_he = (abs(jet_eta) > 2.5) & (abs(jet_eta) <= 3.0)
+    return ak.where(in_he & ~apply_scaling, no_smearing, jer_smearing)
 
 
 def apply_jer_unc(jets):
     """
     we assume do_jer_smear has been applied
+    JME JER uncertainty "Case I: split treatment": 6 NPs per year; jets inside a bin get the up/down
+    JER (pT and mass), all other jets stay nominal; no gen-match restriction in the recipe.
     Taken from Dmitry's commented out code, with eta bins updates from https://cms-jerc.web.cern.ch/Recommendations/#run-2_1
     source:  https://github.com/green-cabbage/copperhead_fork2/blob/97a0fcd7668927b46931e6334de4bbf25d3d2031/stage1/corrections/jec.py#L212C14-L242C69
     """
-    has_matchedGenJet = jets.genJetIdx != -1
-    # logger.debug(f"has_matchedGenJet: {has_matchedGenJet.compute()}")
-    # logger.debug(f"jets.genJetIdx: {jets.genJetIdx[:100].compute()}")
     jer_categories = {
        'jer1': (abs(jets.eta) < 1.93),
        'jer2': (abs(jets.eta) > 1.93) & (abs(jets.eta) < 2.5),
@@ -789,14 +780,10 @@ def apply_jer_unc(jets):
        'jer6': (abs(jets.eta) > 3.0) & (abs(jets.eta) < 5.0) & (jets.pt > 50),
     }
     for jer_unc_name, jer_cut in jer_categories.items():
-        jer_cut = jer_cut & (has_matchedGenJet)
-        pt_name_up = f"pt_{jer_unc_name}_up"
-        pt_name_down = f"pt_{jer_unc_name}_down"
-        jer_pt_nom = jets["pt_jer_nom"] # NOTE: if I name this "pt_jer_nominal", sorting jets by jet.pt breaks
-        jer_pt_up = ak.where(jer_cut, jets["pt_jer_up"], jer_pt_nom)
-        jer_pt_down = ak.where(jer_cut, jets["pt_jer_down"], jer_pt_nom)
-        jets[pt_name_up] = jer_pt_up
-        jets[pt_name_down] = jer_pt_down
+        for kin in ("pt", "mass"):
+            jer_nom = jets[f"{kin}_jer_nom"] # NOTE: if I name this "pt_jer_nominal", sorting jets by jet.pt breaks
+            for direction in ("up", "down"):
+                jets[f"{kin}_{jer_unc_name}_{direction}"] = ak.where(jer_cut, jets[f"{kin}_jer_{direction}"], jer_nom)
 
     return jets
 
@@ -866,12 +853,25 @@ def do_jer_smear(jets, config, event_id, syst_l=["nom", "up", "down"]):
     sf_input_names = [inp.name for inp in sf_ptres.inputs]
     logger.debug(f"JER resolution input: {sf_input_names}")
 
+    # JER resolution, SF and SF uncertainty are evaluated at the JEC-corrected pT (JME prescription)
+    pt_jec = jets.pt_jec
+    res_arg_by_name = {"JetEta": jets.eta, "JetPt": pt_jec, "Rho": jets.PU_rho}
+    printCorrObjInputs(sf_ptres)
+    jer_res = sf_ptres.evaluate(*(res_arg_by_name[n] for n in sf_input_names))
+
+    # Gen match (hybrid method): dR(reco, gen) < R/2 = 0.2 and |pT_jec - pT_gen| < 3 sigma_JER pT_jec
+    pt_gen = ak.fill_none(jets.matched_gen.pt, value=-1.0) # if no match, fill with -1.0. Source https://gitlab.cern.ch/cms-nanoAOD/jsonpog-integration/-/blob/master/examples/jercExample.py?ref_type=heads#L45
+    dr_gen = ak.fill_none(jets.delta_r(jets.matched_gen), value=99.0)
+    pt_gen_filter = (dr_gen < 0.2) & (abs(pt_jec - pt_gen) < (3*pt_jec*jer_res)) # Source https://github.com/cms-jet/JECDatabase/blob/4d736bfcc4db71a539f5e31a3b66d014df9add72/scripts/JERC2JSON/minimalDemo.py#L108C1-L108C66
+    pt_gen = ak.where(pt_gen_filter, pt_gen, -1*ak.ones_like(pt_jec))
+    apply_scaling = pt_gen != -1.0
+
     for syst in syst_l:
         # Build ScaleFactor inputs from the payload's declared axes (see schema note
         # above), instead of hardcoding per run era.
         sf_arg_by_name = {
             "JetEta": jets.eta,
-            "JetPt": jets.pt_raw,
+            "JetPt": pt_jec,
             "systematic": syst,
         }
         printCorrObjInputs(sf)
@@ -892,27 +892,10 @@ def do_jer_smear(jets, config, event_id, syst_l=["nom", "up", "down"]):
                 )
         # logger.debug("JER SF : {}".format(jer_sf.compute()))
 
-        inputs = ( # Source: https://github.com/cms-jet/JECDatabase/blob/4d736bfcc4db71a539f5e31a3b66d014df9add72/scripts/JERC2JSON/minimalDemo.py#L107C73-L107C75
-            jets.eta, # == JetEta
-            jets.pt_raw,
-            jets.PU_rho, # == Rho
-        )
-        printCorrObjInputs(sf_ptres)
-        # inputs = get_corr_inputs(example_value_dict, sf)
-        jer_res = sf_ptres.evaluate(*inputs)
-        # logger.debug("JER Res : {}".format(jer_res.compute()))
-
         key_jersmear = "JERSmear"
         sf_jersmear = cset_jersmear[key_jersmear]
-        sf_input_names = [inp.name for inp in sf_jersmear.inputs]
-        logger.debug(f"JER smear input: {sf_input_names}")
+        logger.debug(f"JER smear input: {[inp.name for inp in sf_jersmear.inputs]}")
 
-        pt_gen = ak.fill_none(jets.matched_gen.pt, value=-1.0) # if no match, fill with -1.0. Source https://gitlab.cern.ch/cms-nanoAOD/jsonpog-integration/-/blob/master/examples/jercExample.py?ref_type=heads#L45
-        pt_jec = jets.pt_jec
-        pt_gen_filter  = abs(pt_jec - pt_gen) < (3*pt_jec*jer_res) # Source https://github.com/cms-jet/JECDatabase/blob/4d736bfcc4db71a539f5e31a3b66d014df9add72/scripts/JERC2JSON/minimalDemo.py#L108C1-L108C66
-        false_cond_val = -1*ak.ones_like(jets.pt_jec)
-        pt_gen = ak.where(pt_gen_filter, pt_gen, false_cond_val)
-        apply_scaling = pt_gen != -1.0
         # event_id is per-event (events.event), but every other input here is
         # per-jet. correctionlib's evaluate() only broadcasts a per-event scalar
         # against per-jet arrays via its jagged-awkward fallback path, which is
@@ -952,20 +935,19 @@ def do_jer_smear(jets, config, event_id, syst_l=["nom", "up", "down"]):
         elif jer_strat == 3:
             jer_smearing = applyStrat1n2Revised(apply_scaling, jer_smearing, get_puId(jets), pt_jec, jets.eta, year)
         elif jer_strat == 4:
-            jer_smearing = applyStrat4(apply_scaling, jer_smearing)
+            jer_smearing = applyStrat4(apply_scaling, jer_smearing, jets.eta)
         else:
             raise ValueError(f"jer strategy {jer_strat} is not yet supported!")
         # jets["pt"] = jer_smearing * pt_jec # Source: https://github.com/cms-jet/JECDatabase/blob/4d736bfcc4db71a539f5e31a3b66d014df9add72/scripts/JERC2JSON/minimalDemo.py#L111
         jets[f"pt_jer_{syst}"] = jer_smearing * pt_jec  # Source: https://github.com/cms-jet/JECDatabase/blob/4d736bfcc4db71a539f5e31a3b66d014df9add72/scripts/JERC2JSON/minimalDemo.py#L111
+        jets[f"mass_jer_{syst}"] = jer_smearing * jets.mass_jec # JER scales the full four-momentum
     jets["pt"] = jets[f"pt_jer_nom"]
+    jets["mass"] = jets["mass_jer_nom"]
     # logger.debug(f"jet pt: {jets.pt[:100].compute()}")
     # logger.debug(f"jet pt_jer_up: {jets.pt_jer_up[:100].compute()}")
     # logger.debug(f"jet pt_jer_down: {jets.pt_jer_down[:100].compute()}")
-    # The per-eta-bin JER-uncertainty columns (pt_jer1_up ... pt_jer6_down) are
-    # only consumed when do_jer_unc drives the pt_variations loop. For a
-    # nominal-only run the caller passes syst_l == ["nom"], so pt_jer_up/down
-    # were never built -- skip apply_jer_unc (nothing downstream reads those
-    # columns and they are not written to the skim).
+    # Up/down columns are only built (and consumed) when do_jer_unc is on. apply_jer_unc builds the
+    # JME Case I split (jer1..jer6) from pt/mass_jer_up/down above.
     if "up" in syst_l and "down" in syst_l:
         jets = apply_jer_unc(jets)
     # for i in range(1,7):
@@ -1002,8 +984,8 @@ def get_jet_variation(jets_orig, variation, fields2add):
 
     Notes:
     -----
-    - For 'jer' variations, mass is not modified and taken from original jets
-    - For non-JER variations (e.g., JEC), mass is modified according to the variation
+    - Mass is taken from mass_<variation> when present (JEC sources, jer_up/down); the
+      jer1..jer6 split bins also carry mass columns (apply_jer_unc)
     - Uses PtEtaPhiMCandidate behavior for proper physics vector handling
     - Fields like 'puId' are handled with special fallback logic if missing
     """
@@ -1011,10 +993,10 @@ def get_jet_variation(jets_orig, variation, fields2add):
     logger.debug(f"get_jet_variation variation: {variation}")
     new_jets_pt = jets_orig[f"pt_{variation}"]
     logger.debug(f"{variation} jets_orig.fields: {jets_orig.fields}")
-    if "jer" in variation:
-        new_jets_mass = jets_orig.mass
-    else: # jec unc impacts mass, but jer uncs do not
+    if f"mass_{variation}" in jets_orig.fields:
         new_jets_mass = jets_orig[f"mass_{variation}"]
+    else: # variations without a mass column keep the nominal mass
+        new_jets_mass = jets_orig.mass
 
     new_jets = ak.zip( # bahviour setup source: https://mattermost.web.cern.ch/cms-exp/pl/fu9kemtazi8rznucdf57ug1xac
         {

@@ -12,11 +12,11 @@ title: Run-3 Selection, Corrections and Samples
 | Object                | Selection / Correction Criterion                                                   |
 | --------------------- | ---------------------------------------------------------------------------------- |
 | **Muon**              | Beam-spot constrained muon $p_T$ *(revert to default if beam-spot $\chi^2 \geq 30$)* |
-| -                     | Muon scale & resolution correction (MUO Run-3 correctionlib `muon_scalesmearing`) |
+| -                     | Muon scale & resolution correction (MUO Run-3 correctionlib `muon_scalesmearing`; 2024-2026: VXBS payload for beam-spot-constrained $p_T$, regular payload otherwise) |
 | -                     | Trigger: `HLT_IsoMu24` (all Run-3 eras)                                            |
-| -                     | At least one of the two leading muons matched ($\Delta R < 0.4$) to the HLT muon object, with $p_T > 26$ GeV |
+| -                     | At least one of the two leading muons matched ($\Delta R < 0.1$) to the HLT muon object, with $p_T > 26$ GeV |
 | -                     | $p_T > 20$ GeV, $\lvert\eta\rvert < 2.4$                                           |
-| -                     | Pass Medium ID, global or tracker muon                                             |
+| -                     | Pass Medium ID for $p_T \geq 30$ GeV; Tight ID and tight PF isolation (`pfRelIso04_all` < 0.15) below 30 GeV; global or tracker muon |
 | -                     | Loose PF isolation: `pfRelIso04_all` < 0.25 (FSR photons removed from the isolation sum) |
 | -                     | Impact parameter: $\lvert d_{xy}\rvert < 0.05$ cm and $\lvert d_{z}\rvert < 0.10$ cm |
 | -                     | At least 2 selected muons, leading pair with opposite charge                       |
@@ -24,8 +24,9 @@ title: Run-3 Selection, Corrections and Samples
 | -                     | Number of good primary vertices > 0                                                |
 | -                     | FSR recovery                                                                       |
 | Filters/Corrections   | Correction order: Beam-spot → Scale & resolution → FSR                            |
+| -                     | Run 3: muon selection, trigger matching, loose-muon veto, jet cleaning and muon SFs use the corrected (scale & resolution + FSR) kinematics (`muon_sel_corrected_kinematics`) |
 
-*IP cuts and the loose-lepton veto (muon above, electron below) are enabled with `do_lepton_ip_veto: true`
+*Muon IP cuts and the loose-muon veto are enabled with `do_lepton_ip_veto: true`
 (`configs/switches/switches_official_lepton_ip_veto.yaml`); cut values are in `configs/parameters/muon.yaml`.
 No MUO scale factor covers the IP cuts yet.*
 
@@ -37,9 +38,12 @@ No MUO scale factor covers the IP cuts yet.*
 | **Electron** | $p_T >$ 10 GeV and $\lvert\eta\rvert < 2.5$                                  |
 | -     | Ignore electrons in 1.44 < $\lvert\eta\rvert$ < 1.57                                 |
 | -     | Pass WP90 MVA-based ID (`mvaIso_WP90`)                                               |
-| -     | Isolation: `pfRelIso03_all` < 0.25                                                   |
+| -     | Loose isolation: `miniPFRelIso_all` < 0.4                                            |
 | -     | Impact parameter: barrel ($\lvert\eta + \Delta\eta_{SC}\rvert < 1.479$) $\lvert d_{xy}\rvert < 0.05$ cm, $\lvert d_{z}\rvert < 0.10$ cm; endcap $\lvert d_{xy}\rvert < 0.10$ cm, $\lvert d_{z}\rvert < 0.20$ cm |
 | -     | Veto events with electrons passing this pre-selection                                |
+
+*The electron veto is always applied and identical for every switches profile (independent of
+`do_lepton_ip_veto`); cut values are in `configs/parameters/electron.yaml`.*
 
 
 ### Jet Selection & Corrections
@@ -51,7 +55,7 @@ Common to all jet selections:
 | **Jet**                 | AK4 PUPPI jets with $p_T > 25$ GeV and $\lvert\eta\rvert < 4.7$                                                       |
 | -                       | Tight Lepton Veto jet ID (JME Run-3 recipe)                                                                          |
 | -                       | Clean from selected muons ($\Delta R > 0.4$)                                                                        |
-| Corrections             | JEC applied; JER smearing only for gen-matched jets, unmatched jets not smeared *(except variant 2b given below: no JER smearing)* |
+| Corrections             | JEC applied (2024-2026 data: L2L3Residual evaluated at 30 GeV for jets with $2.0 < \lvert\eta\rvert < 2.5$ and MC-truth-corrected $p_T < 30$ GeV); JER hybrid method (scaling for gen-matched jets, stochastic smearing otherwise), except in HE ($2.5 < \lvert\eta\rvert \leq 3.0$) where unmatched jets are not smeared; JER also scales the jet mass *(variant 2b given below: no JER smearing)* |
 | B-tag                   | B-tag jets: $p_T > 25$ GeV, $\lvert\eta\rvert < 2.5$, Tight jet ID, cleaned from selected muons                     |
 | B-tag                   | B-tag: loose and medium WPs of ParticleNet (2022, 2023; NanoAODv12) or UParT (2024, 2025, 2026; NanoAODv15)                     |
 | Filters/Corrections     | Jet veto maps (JVM): only jets with $p_T > 15$ GeV, Tight Lepton Veto ID and EM fraction < 0.9 are checked; event veto or jet veto depending on the variant (below) |
@@ -83,47 +87,47 @@ Source configs: `configs/parameters/{correction_filelist,SF_filelist,jec,jet,lum
 
 | Correction | Year | `/cvmfs` path |
 | --- | --- | --- |
-| Muon scale & resolution | 2022preEE | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-22CDSep23-Summer22-NanoAODv12/2025-08-14/muon_scalesmearing.json.gz` |
-| - | 2022postEE | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-22EFGSep23-Summer22EE-NanoAODv12/2025-08-14/muon_scalesmearing.json.gz` |
-| - | 2023 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-23CSep23-Summer23-NanoAODv12/2025-08-14/muon_scalesmearing.json.gz` |
-| - | 2023BPix | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-23DSep23-Summer23BPix-NanoAODv12/2025-08-14/muon_scalesmearing.json.gz` |
-| - | 2024 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/2025-11-27/muon_scalesmearing.json.gz` |
-| - | 2025 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-25Prompt-Summer24-NanoAODv15/2026-04-28/muon_scalesmearing_VXBS.json.gz` |
+| Muon scale & resolution | 2022preEE | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-22CDSep23-Summer22-NanoAODv12/2026-06-18/muon_scalesmearing.json.gz` |
+| - | 2022postEE | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-22EFGSep23-Summer22EE-NanoAODv12/2026-06-18/muon_scalesmearing.json.gz` |
+| - | 2023 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-23CSep23-Summer23-NanoAODv12/2026-06-18/muon_scalesmearing.json.gz` |
+| - | 2023BPix | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-23DSep23-Summer23BPix-NanoAODv12/2026-06-18/muon_scalesmearing.json.gz` |
+| - | 2024 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/2026-06-18/muon_scalesmearing.json.gz` |
+| - | 2025 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-25Prompt-Summer24-NanoAODv15/2026-10-27/muon_scalesmearing_VXBS.json.gz` |
 | - | 2026 | same as 2025  |
-| Muon ID / Iso / Trigger SF (`muon_Z`) | 2022preEE | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-22CDSep23-Summer22-NanoAODv12/2025-08-14/muon_Z.json.gz` |
-| - | 2022postEE | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-22EFGSep23-Summer22EE-NanoAODv12/2025-08-14/muon_Z.json.gz` |
-| - | 2023 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-23CSep23-Summer23-NanoAODv12/2025-08-14/muon_Z.json.gz` |
-| - | 2023BPix | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-23DSep23-Summer23BPix-NanoAODv12/2025-08-14/muon_Z.json.gz` |
-| - | 2024 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/2025-11-27/muon_Z.json.gz` |
-| - | 2025 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-25Prompt-Summer24-NanoAODv15/2026-04-28/muon_Z.json.gz` |
+| Muon ID / Iso / Trigger SF (`muon_Z`) | 2022preEE | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-22CDSep23-Summer22-NanoAODv12/2026-06-18/muon_Z.json.gz` |
+| - | 2022postEE | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-22EFGSep23-Summer22EE-NanoAODv12/2026-06-18/muon_Z.json.gz` |
+| - | 2023 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-23CSep23-Summer23-NanoAODv12/2026-06-18/muon_Z.json.gz` |
+| - | 2023BPix | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-23DSep23-Summer23BPix-NanoAODv12/2026-06-18/muon_Z.json.gz` |
+| - | 2024 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/2026-06-18/muon_Z.json.gz` |
+| - | 2025 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-25Prompt-Summer24-NanoAODv15/2026-10-27/muon_Z.json.gz` |
 | - | 2026 | same as 2025  |
 | Pileup weights | 2022preEE | `/cvmfs/cms-griddata.cern.ch/cat/metadata/LUM/Run3-22CDSep23-Summer22-NanoAODv12/2024-01-31/puWeights.json.gz` |
 | - | 2022postEE | `/cvmfs/cms-griddata.cern.ch/cat/metadata/LUM/Run3-22EFGSep23-Summer22EE-NanoAODv12/2024-01-31/puWeights.json.gz` |
 | - | 2023 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/LUM/Run3-23CSep23-Summer23-NanoAODv12/2024-01-31/puWeights.json.gz` |
 | - | 2023BPix | `/cvmfs/cms-griddata.cern.ch/cat/metadata/LUM/Run3-23DSep23-Summer23BPix-NanoAODv12/2024-01-31/puWeights.json.gz` |
-| - | 2024 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/LUM/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/2025-12-02/puWeights_BCDEFGHI.json.gz` |
+| - | 2024 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/LUM/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/2026-04-15/puWeights_BCDEFGHI.json.gz` |
 | - | 2025 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/LUM/Run3-25Prompt-Summer24-NanoAODv15/2026-06-05/puWeights_2025pp_Golden_Summer24_25ns_69200ub.json.gz` |
 | - | 2026 | same as 2025 *(placeholder: no 2026 LUM payload yet)* |
-| JEC / JER (`jet_jerc`) | 2022preEE | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/2025-09-23/jet_jerc.json.gz` |
-| - | 2022postEE | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22EFGSep23-Summer22EE-NanoAODv12/2025-10-07/jet_jerc.json.gz` |
-| - | 2023 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-23CSep23-Summer23-NanoAODv12/2025-10-07/jet_jerc.json.gz` |
-| - | 2023BPix | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-23DSep23-Summer23BPix-NanoAODv12/2025-10-07/jet_jerc.json.gz` |
+| JEC / JER (`jet_jerc`) | 2022preEE | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/2026-06-05/jet_jerc.json.gz` |
+| - | 2022postEE | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22EFGSep23-Summer22EE-NanoAODv12/2026-06-05/jet_jerc.json.gz` |
+| - | 2023 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-23CSep23-Summer23-NanoAODv12/2026-07-15/jet_jerc.json.gz` |
+| - | 2023BPix | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-23DSep23-Summer23BPix-NanoAODv12/2026-07-15/jet_jerc.json.gz` |
 | - | 2024 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/2026-07-16/jet_jerc.json.gz` |
 | - | 2025 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-25Prompt-Summer24-NanoAODv15/2026-07-16/jet_jerc.json.gz` |
 | - | 2026 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-26Prompt-Summer24-NanoAODv15/2026-07-15/jet_jerc.json.gz` |
-| JER smearing formula | all | `/cvmfs/cms.cern.ch/rsync/cms-nanoAOD/jsonpog-integration/POG/JME/jer_smear.json.gz` |
-| Jet ID | 2022preEE | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/2025-09-23/jetid.json.gz` |
-| - | 2022postEE | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22EFGSep23-Summer22EE-NanoAODv12/2025-10-07/jetid.json.gz` |
-| - | 2023 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-23CSep23-Summer23-NanoAODv12/2025-10-07/jetid.json.gz` |
-| - | 2023BPix | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-23DSep23-Summer23BPix-NanoAODv12/2025-10-07/jetid.json.gz` |
-| - | 2024 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/2025-12-02/jetid.json.gz` |
+| JER smearing formula | all Run-3 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/JER-Smearing/2026-09-18/jer_smear.json.gz` |
+| Jet ID | 2022preEE | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/2026-06-05/jetid.json.gz` |
+| - | 2022postEE | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22EFGSep23-Summer22EE-NanoAODv12/2026-06-05/jetid.json.gz` |
+| - | 2023 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-23CSep23-Summer23-NanoAODv12/2026-07-15/jetid.json.gz` |
+| - | 2023BPix | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-23DSep23-Summer23BPix-NanoAODv12/2026-07-15/jetid.json.gz` |
+| - | 2024 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/2026-07-16/jetid.json.gz` |
 | - | 2025 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-25Prompt-Summer24-NanoAODv15/2026-07-16/jetid.json.gz` |
 | - | 2026 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-26Prompt-Summer24-NanoAODv15/2026-07-15/jetid.json.gz` |
-| Jet veto maps | 2022preEE | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/2025-09-23/jetvetomaps.json.gz` (`Summer22_23Sep2023_RunCD_V1`) |
-| - | 2022postEE | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22EFGSep23-Summer22EE-NanoAODv12/2025-10-07/jetvetomaps.json.gz` (`Summer22EE_23Sep2023_RunEFG_V1`) |
-| - | 2023 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-23CSep23-Summer23-NanoAODv12/2025-10-07/jetvetomaps.json.gz` (`Summer23Prompt23_RunC_V1`) |
-| - | 2023BPix | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-23DSep23-Summer23BPix-NanoAODv12/2025-10-07/jetvetomaps.json.gz` (`Summer23BPixPrompt23_RunD_V1`) |
-| - | 2024 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/2025-07-17/jetvetomaps.json.gz` (`Summer24Prompt24_RunBCDEFGHI_V1`) |
+| Jet veto maps | 2022preEE | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/2026-06-05/jetvetomaps.json.gz` (`Summer22_23Sep2023_RunCD_V1`) |
+| - | 2022postEE | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22EFGSep23-Summer22EE-NanoAODv12/2026-06-05/jetvetomaps.json.gz` (`Summer22EE_23Sep2023_RunEFG_V1`) |
+| - | 2023 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-23CSep23-Summer23-NanoAODv12/2026-07-15/jetvetomaps.json.gz` (`Summer23Prompt23_RunC_V1`) |
+| - | 2023BPix | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-23DSep23-Summer23BPix-NanoAODv12/2026-07-15/jetvetomaps.json.gz` (`Summer23BPixPrompt23_RunD_V1`) |
+| - | 2024 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/2026-07-16/jetvetomaps.json.gz` (`Summer24Prompt24_RunBCDEFGHI_V1`) |
 | - | 2025 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-25Prompt-Summer24-NanoAODv15/2026-07-16/jetvetomaps.json.gz` (`Summer24Prompt25_RunCDEFG_V1`) |
 | - | 2026 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-26Prompt-Summer24-NanoAODv15/2026-07-15/jetvetomaps.json.gz` (`Summer24Prompt26_RunBCD_V1`) |
 | B-tag SF (not applied: b-tag weights off) | 2022preEE | `/cvmfs/cms.cern.ch/rsync/cms-nanoAOD/jsonpog-integration/POG/BTV/2022_Summer22EE/btagging.json.gz` |

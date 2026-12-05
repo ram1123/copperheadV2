@@ -2,15 +2,28 @@
 set -euo pipefail
 
 # Usage:
-#   ./enter_pixi.sh combine
-#   ./enter_pixi.sh default
-#   ./enter_pixi.sh ci
+#   ./enter_pixi.sh [combine|default|ci]  # Choose the project interactively
+#   ./enter_pixi.sh --local default
+#   ./enter_pixi.sh --cvmfs default
+#   PIXI_PROJECT=/cvmfs/cms-af.opensciencegrid.org/paf/pixi/copperheadV2 ./enter_pixi.sh default
 
 # ============================================================
 # User working repo
 # ============================================================
 WORKDIR="$(pwd)"
-PIXI_PROJECT="/cvmfs/cms-af.opensciencegrid.org/paf/pixi/copperheadV2"
+LOCAL_PIXI_PROJECT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+CVMFS_PIXI_PROJECT="/cvmfs/cms-af.opensciencegrid.org/paf/pixi/copperheadV2"
+
+case "${1:-}" in
+    --local)
+        PIXI_PROJECT="$LOCAL_PIXI_PROJECT"
+        shift
+        ;;
+    --cvmfs)
+        PIXI_PROJECT="$CVMFS_PIXI_PROJECT"
+        shift
+        ;;
+esac
 
 # Default environment
 PIXI_ENV="${1:-default}"
@@ -33,6 +46,24 @@ case "$PIXI_ENV" in
         ;;
 esac
 
+if [[ -z "${PIXI_PROJECT:-}" ]]; then
+    if [[ -t 0 ]]; then
+        printf 'Choose a Pixi project:\n  1) Local  %s\n  2) CVMFS  %s\n' \
+            "$LOCAL_PIXI_PROJECT" "$CVMFS_PIXI_PROJECT"
+        read -r -p 'Project [1]: ' project_choice
+        case "$project_choice" in
+            1|'') PIXI_PROJECT="$LOCAL_PIXI_PROJECT" ;;
+            2) PIXI_PROJECT="$CVMFS_PIXI_PROJECT" ;;
+            *)
+                printf 'Invalid project choice. Enter 1 or 2.\n' >&2
+                exit 1
+                ;;
+        esac
+    else
+        PIXI_PROJECT="$LOCAL_PIXI_PROJECT"
+    fi
+fi
+
 echo "WORKDIR      : $WORKDIR"
 echo "PIXI_PROJECT : $PIXI_PROJECT"
 echo "PIXI_ENV     : $PIXI_ENV"
@@ -43,7 +74,7 @@ if [[ ! -d "$PIXI_PROJECT" ]]; then
 fi
 
 # ============================================================
-# Enter CVMFS pixi environment, then return to WORKDIR
+# Enter the selected Pixi environment, then return to WORKDIR
 # ============================================================
 # GPU-less sessions lack the __cuda virtual package the cuda feature needs (docs/known_issues.md)
 if ! command -v nvidia-smi >/dev/null 2>&1; then
