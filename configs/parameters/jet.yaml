@@ -156,7 +156,7 @@ min_dr_mu_jet:
     "2025": 0.4
     "2026": 0.4
 btag_score:
-    # NanoAOD AK4 b-tag score branch: Run-3 b-veto and jj_btag VBF-DNN inputs
+    # NanoAOD AK4 b-tag score branch: Run-3 b-veto, fixedWP b-tag SFs and jj_btag VBF-DNN inputs
     # (ParticleNet 2022-23, UParT 2024-26). Run-2 entries feed only the jj_btag DNN inputs; the
     # Run-2 b-veto picks DeepCSV (v12) / UParT (v15) by NanoAOD version in copperhead_processor.py.
     2016preVFP: btagPNetB
