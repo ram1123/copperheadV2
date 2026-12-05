@@ -314,3 +314,54 @@ only this one; all others agree within 0.002. Any significance above its stat-on
 Significance calls (with syst and StatOnly), as the impacts did since 2026-09-22; tested on the card above
 (0.719 / 0.810). Outputs made before the fix keep the old values; rerun stats mode 9/11 to refresh them.
 `scripts/produce_significance.sh` (old standalone Run-2 helper, not called by the pipeline) is unchanged.
+
+
+## `/dev/shm` fills with `__KMP_REGISTERED_LIB_*` files and multiprocessing hangs (open, found 2026-10-30)
+
+**Symptom.** `preprocess_dnn.py` (VBF DNN chain, `dnn_region`) logged
+`OSError: [Errno 28] No space left on device` from `multiprocessing.synchronize.SemLock` and then
+hung with no CPU use: the pool workers died at start and the parent waited forever, so the
+Snakemake job never failed.
+
+**Cause.** The AF session's `/dev/shm` is only 64 MB. Intel OpenMP writes one
+`/dev/shm/__KMP_REGISTERED_LIB_<pid>_<uid>` file per process and removes it only on a clean exit;
+killed or terminated workers (multiprocessing pools, plotter/yield jobs, Ray drivers) leave theirs
+behind. About 14.5k had built up in ~31 h, which fills the tmpfs (4 KB per file).
+
+**Workaround.** Check with `df -h /dev/shm`. Remove only the files whose PID is gone
+(`kill -0 <pid>` fails); they hold no data. `logs/plans/run_oct30_sig2024_3way.sh` runs this as a
+background loop every 10 min. If a DNN preprocess hung this way, stop the job, move the empty
+`dnn/trained_models/<label>/<years>_h-peak_vbf_<region>` aside and rerun (Snakemake reruns only that
+region).
+
+## VBF DNN HPO trials with `batch_norm=True` crash on a 1-row last batch (fixed 2026-10-30)
+
+**Symptom.** In the `dnn_region` HPO, every `batch_norm=True` trial failed with
+`ValueError: Expected more than 1 value per channel when training, got input size torch.Size([1, N])`.
+The Ray HPO workers died one after the other (`6 hpo worker(s) failed`, 15/50 trials) and
+`run_dnn_trainings.sh` logged FAIL. Seen for `Run3_nanoAODv15_FilterJets_Oct29_..._PUDNNTrain1Oct29_Syst_LumiSplit`
+2024 `jj_one_fwd25_one_central`; it depends only on the data, when a fold's training size % batch_size == 1.
+
+**Fix.** `InMemoryBatchLoader.__iter__` (`MVA_training/VBF_run3/train_dnn.py`) skips a trailing 1-row
+batch in the shuffled training loader. Validation and evaluation loaders are unchanged, and nothing
+else changes for any other fold. To rerun a failed region, move its `hpo_optuna/<hpo label>` (and
+`trained_best_optuna_<hpo label>`, if present) aside first: otherwise the stored study resumes.
+
+
+## VBF DNN missing-jet sentinels used nominal njets for JES/JER variations (fixed 2026-11-25)
+
+**Symptom.** `run_stage2_vbf.py::evaluate_scores` applied the `pre_scaling_clean` sentinels (jet1/jet2/dijet/rpt/zstar/
+mmj/pt_centrality placeholders for njets < 1 or < 2) keyed on `njets_nominal` for every shape variation, while the inputs
+and the selection used `*_<variation>`. Under JES Total, 2.7-3.5 % of events change njets class. In the kinematic VBF
+categories, the events affected are those with njets_nominal < 2 and njets_<var> >= 2, i.e. events migrating INTO VBF:
+their real varied jet2/dijet inputs were overwritten with 1-jet sentinels. The bias is one-sided (mostly JES up, JER).
+The same keying existed in `MVA_training/VBF_run3/preprocess_dnn.py::_clean_variation_columns` (systematic-aware training).
+
+**Fix.** Both places now gate on `njets_<variation>`. Weight and muon-only variations keep nominal njets. Stage 2
+raises if a jet variation has no `njets_<var>`. Nominal is unchanged. Templates with systematics made before the fix
+are affected.
+
+**Result (2024, 2026-11-25).** Nominal templates are bit-identical and yields unchanged. The old JES/JER templates had a
+one-sided artificial spike in the low-score bins (VBF h-peak bin 1: +20 to +57 % for every JES source and both JER
+directions); with the fix it is gone. High-score bins move by < 0.2 % absolute. Remake stage-2 templates with
+systematics made before 2026-11-25.
