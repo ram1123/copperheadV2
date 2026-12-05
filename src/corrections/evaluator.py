@@ -6,7 +6,7 @@ import uproot
 from coffea.lookup_tools import dense_lookup
 from omegaconf import OmegaConf
 
-from modules.classify_year import is_run2, run3_btag_score
+from modules.classify_year import is_run2
 from modules.correctionlib_file_cache import get_corrset
 from modules.utils import logger
 
@@ -1510,12 +1510,21 @@ BTAG_FIXEDWP_SYSTS = {
 }
 
 
-def btag_fixedwp_tagger(year):
-    """(BTV payload prefix, NanoAOD score branch, jet.yaml WP suffix) used for the Run3 b-veto of `year`
-    (modules.classify_year.run3_btag_score: ParticleNet for 2022-23, UParT for 2024-26)."""
-    if run3_btag_score(year) == "btagPNetB":
-        return "particleNet", "btagPNetB", "ParticleNet"
-    return "UParTAK4", "btagUParTAK4B", "UParT"
+# NanoAOD score branch -> (BTV payload prefix, jet.yaml WP suffix)
+BTAG_FIXEDWP_TAGGERS = {
+    "btagPNetB": ("particleNet", "ParticleNet"),
+    "btagUParTAK4B": ("UParTAK4", "UParT"),
+}
+
+
+def btag_fixedwp_tagger(config):
+    """(BTV payload prefix, NanoAOD score branch, jet.yaml WP suffix) used for the Run3 b-veto;
+    the score branch is config["btag_score"] (configs/parameters/jet.yaml)."""
+    score_field = config["btag_score"]
+    if score_field not in BTAG_FIXEDWP_TAGGERS:
+        raise ValueError(f"btag_fixedwp_tagger: no BTV fixedWP payload for btag_score={score_field!r}")
+    tagger, wp_suffix = BTAG_FIXEDWP_TAGGERS[score_field]
+    return tagger, score_field, wp_suffix
 
 
 def btag_fixedwp_weights(jets, config, year):
@@ -1529,7 +1538,7 @@ def btag_fixedwp_weights(jets, config, year):
     config["btag_eff_json"] (scripts/derive_btag_efficiencies.py). `jets` must be the jets the
     veto counts (btag_jet_selection). Returns (nominal, {syst: (up, down)}), absolute weights.
     """
-    tagger, score_field, wp_suffix = btag_fixedwp_tagger(year)
+    tagger, score_field, wp_suffix = btag_fixedwp_tagger(config)
     sf_set = get_corrset(config["btag_sf_json"])
     eff_corr = get_corrset(config["btag_eff_json"])["btag_eff"]
     sf_heavy, sf_light = sf_set[f"{tagger}_comb"], sf_set[f"{tagger}_light"]

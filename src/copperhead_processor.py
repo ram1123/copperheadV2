@@ -15,7 +15,7 @@ from coffea.lumi_tools import LumiMask
 from omegaconf import OmegaConf
 
 from modules.awkward_utils import ensure_event_axis
-from modules.classify_year import is_run2, is_run3, run3_btag_score
+from modules.classify_year import is_run2, is_run3
 from modules.correctionlib_file_cache import get_corrset
 from modules.get_sample_info import get_sample_info
 from modules.utils import logger
@@ -776,15 +776,14 @@ def _fill_sentinel(x, fill=VBF_DNN_DERIVED_SENTINEL):
     return ak.where(np.isfinite(x), x, fill)
 
 
-def build_vbf_dnn_derived_vars(dimuon, mu1, mu2, jet1, jet2, suffix, family, year):
+def build_vbf_dnn_derived_vars(dimuon, mu1, mu2, jet1, jet2, suffix, family, btag_score):
     """
     VBF-DNN derived features (VBF_DNN_DERIVED_FEATURES) as {name}_{suffix}.
     family: "nominal" (all), "jet" (JES/JER: jet-dependent only) or "mu" (muon pT
     variation: muon-dependent only; pass the shifted mu1/mu2/dimuon and nominal jets).
-    year: picks the b-score for jj_btag_* (Run 3: ParticleNet 2022-23, UParT 2024-26; Run 2: ParticleNet).
+    btag_score: jet b-score branch for jj_btag_* (config["btag_score"], configs/parameters/jet.yaml).
     Missing jet / non-finite -> -1; njets_fwd25 and ht_jj -> 0.
     """
-    btag_score = run3_btag_score(year) if (is_run3(year) and "RERECO" not in year) else "btagPNetB"
     names = [n for n, fams in VBF_DNN_DERIVED_FEATURES.items() if family == "nominal" or family in fams]
     # float64 like compute_extra_features (NanoAOD float32 loses precision in cos_theta_star)
     dimuon, mu1, mu2, jet1, jet2 = (ak.values_astype(x, np.float64) for x in (dimuon, mu1, mu2, jet1, jet2))
@@ -3191,7 +3190,7 @@ class EventProcessor(processor.ProcessorABC):
         if self.config["switches"].get("save_vbf_dnn_derived_vars", True):
             family = "nominal" if variation == "nominal" else "jet"
             jet_loop_out_dict.update(
-                build_vbf_dnn_derived_vars(dimuon, mu1, mu2, jet1, jet2, variation, family, year)
+                build_vbf_dnn_derived_vars(dimuon, mu1, mu2, jet1, jet2, variation, family, self.config["btag_score"])
             )
             # muon pT variations x nominal jets (same condition as the muon variation block)
             if (variation == "nominal" and is_mc
@@ -3202,7 +3201,7 @@ class EventProcessor(processor.ProcessorABC):
                     mu1_var = ak.with_field(mu1, mu1[field], "pt")
                     mu2_var = ak.with_field(mu2, mu2[field], "pt")
                     jet_loop_out_dict.update(build_vbf_dnn_derived_vars(
-                        mu1_var + mu2_var, mu1_var, mu2_var, jet1, jet2, suffix, "mu", year
+                        mu1_var + mu2_var, mu1_var, mu2_var, jet1, jet2, suffix, "mu", self.config["btag_score"]
                     ))
 
         # ------------------------------------------------------------------
@@ -3347,7 +3346,7 @@ class EventProcessor(processor.ProcessorABC):
 
         if is_run3(year) and "RERECO" not in year:
             # tagger by year (ParticleNet 2022-23, UParT 2024-26), same as the btag SFs above
-            _, score_field, wp_suffix = btag_fixedwp_tagger(year)
+            _, score_field, wp_suffix = btag_fixedwp_tagger(self.config)
             logger.debug(f"Using {score_field} btag!")
             if not hasattr(btag_jets, score_field):
                 # all-False filters would silently disable the b-veto

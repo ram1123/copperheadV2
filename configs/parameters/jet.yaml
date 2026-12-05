@@ -155,6 +155,24 @@ min_dr_mu_jet:
     "2024": 0.4
     "2025": 0.4
     "2026": 0.4
+btag_score:
+    # NanoAOD AK4 b-tag score branch: Run-3 b-veto, fixedWP b-tag SFs and jj_btag VBF-DNN inputs
+    # (ParticleNet 2022-23, UParT 2024-26). Run-2 entries feed only the jj_btag DNN inputs; the
+    # Run-2 b-veto picks DeepCSV (v12) / UParT (v15) by NanoAOD version in copperhead_processor.py.
+    2016preVFP: btagPNetB
+    2016postVFP: btagPNetB
+    "2017": btagPNetB
+    "2018": btagPNetB
+    2016_RERECO: btagPNetB
+    "2017_RERECO": btagPNetB
+    "2018_RERECO": btagPNetB
+    "2022preEE": btagPNetB
+    "2022postEE": btagPNetB
+    "2023": btagPNetB
+    "2023BPix": btagPNetB
+    "2024": btagUParTAK4B
+    "2025": btagUParTAK4B
+    "2026": btagUParTAK4B
 btag_loose_wp_DeepCSV:
     2016preVFP: 0.2027 # DeepCSV
     2016postVFP: 0.1918 # DeepCSV
