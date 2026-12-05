@@ -18,11 +18,14 @@ an approximation for njets >= 3.
 """
 from __future__ import annotations
 
+from functools import lru_cache
+from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Mapping
 
 import numpy as np
+import yaml
 
-from modules.classify_year import is_run2, run3_btag_score
+_JET_YAML = Path(__file__).resolve().parents[1] / "configs" / "parameters" / "jet.yaml"
 
 MUON_MASS = 0.1056583755
 SENTINEL = -1.0
@@ -111,11 +114,19 @@ def is_extra_feature(feature: str) -> bool:
     return bool(_base(feature))
 
 
+@lru_cache(maxsize=1)
+def _btag_score_by_year() -> dict:
+    with open(_JET_YAML) as f:
+        return {str(k): str(v) for k, v in yaml.safe_load(f)["btag_score"].items()}
+
+
 def btag_score_for_year(year) -> str:
-    """b-score used by jj_btag_*: Run 3 per modules.classify_year (ParticleNet 2022-23, UParT 2024-26),
-    Run 2 ParticleNet; same choice as copperhead_processor.build_vbf_dnn_derived_vars."""
-    year = str(year)
-    return "btagPNetB" if (is_run2(year) or "RERECO" in year) else run3_btag_score(year)
+    """b-score used by jj_btag_*: `btag_score` in configs/parameters/jet.yaml, the same key stage-1
+    (copperhead_processor.build_vbf_dnn_derived_vars) reads. Unknown years (e.g. pseudo-year 2025_2026) raise."""
+    scores = _btag_score_by_year()
+    if str(year) not in scores:
+        raise ValueError(f"btag_score_for_year: no btag_score for year {year!r} in {_JET_YAML}")
+    return scores[str(year)]
 
 
 def _btag_years(names: set, years) -> list:
