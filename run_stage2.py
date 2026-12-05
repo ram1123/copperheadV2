@@ -792,7 +792,8 @@ if __name__ == "__main__":
             # full_load_path = load_path+f"/vbf_powheg_dipole/*/*.parquet"
             # full_load_path = load_path+f"/vbf_*/*/*.parquet"
             # full_load_path = load_path+f"/vbf_*NLO/*/*.parquet"
-            full_load_path = load_path+f"/vbf_powheg*/*/*.parquet"
+            # vbf_powheg_herwig (PS-alternative sample) must not be added to the nominal VBF signal
+            full_load_path = [f for f in glob.glob(load_path+f"/vbf_powheg*/*/*.parquet") if "/vbf_powheg_herwig/" not in f]
             is_signal_MC = True
         elif sample.lower() == "dy":
             # full_load_path = load_path+f"/dy_*/*/*.parquet"

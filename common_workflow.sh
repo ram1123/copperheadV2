@@ -5,7 +5,7 @@ set -euo pipefail
 common_defaults() {
     dataset_yaml="configs/datasets/dataset_nanoAODv12.yaml"
     nanoaod_version="12"
-    declare -ga years=("2018PR" "2018" "2017" "2016postVFP" "2016preVFP" "2016" "2022preEE" "2022postEE" "2023" "2023BPix" "2024" "2025" "2026" "Run2" "Run3" "Run2Run3")
+    declare -ga years=("2018" "2017" "2016postVFP" "2016preVFP" "2016" "2022preEE" "2022postEE" "2023" "2023BPix" "2024" "2025" "2026" "Run2" "Run3" "Run2Run3")
     label="Default_nanoAODv9"
     mode="all"
     debug_level="0"
@@ -226,7 +226,6 @@ run_cmd_timed() {
 
 load_year_maps() {
     declare -gA year_data_map=(
-        [2018PR]="A"
         [2016preVFP]="B C D E F"
         [2016postVFP]="F G H"
         [2016]="B C D E F G H"

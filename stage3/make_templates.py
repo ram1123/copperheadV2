@@ -106,13 +106,21 @@ def alt_sample_variations(group, nominal, hist_df, region, channel, var_name):
             continue
         shifted = {}
         for d, alt in alts.items():
-            if e["mode"] == "norm":
+            if not alt.sum() > 0:  # also catches NaN
+                # empty alternate in a low-stat channel carries no information; a zero template makes Combine abort
+                logger.warning(f"alt-sample syst {e['name']} ({group} {region} {channel}): {d} sample empty; ratio set to 1")
+                ratio = 1.0
+            elif e["mode"] == "norm":
                 ratio = alt.sum() / ref.sum() if ref.sum() > 0 else 1.0
             else:
                 ratio = np.divide(alt, ref, out=np.ones_like(ref), where=ref > 0)
             shifted[d] = np.clip(nominal * ratio, 0.0, None)
         if "down" not in shifted:
             shifted["down"] = np.clip(2.0 * nominal - shifted["up"], 0.0, None)
+        for d in ("up", "down"):
+            if nominal.sum() > 0 and not shifted[d].sum() > 0:
+                logger.warning(f"alt-sample syst {e['name']} ({group} {region} {channel}): {d} template empty; set to nominal")
+                shifted[d] = nominal.copy()
         logger.info(
             f"alt-sample syst {e['name']} {group} {region} {channel}: yield up/nom={shifted['up'].sum() / max(nominal.sum(), 1e-12):.4f} "
             f"down/nom={shifted['down'].sum() / max(nominal.sum(), 1e-12):.4f}"

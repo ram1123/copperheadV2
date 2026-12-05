@@ -408,7 +408,7 @@ if __name__ == "__main__":
     """
 
     if "2018" in args.year:
-        yearForConfig = "2018" # use 2018 parameters for 2018PR as well
+        yearForConfig = "2018" # 2018-like years (e.g. 2018_RERECO) use the 2018 parameters
     else:
         yearForConfig = args.year
 

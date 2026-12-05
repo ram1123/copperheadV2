@@ -138,7 +138,6 @@ nav:
                 - Validation Plots: ggH_validation.md
                 - Datacard Generation: ggH_dataCardGeneration.md
     - Validation:
-          - Cut Flow Cross Check Before PR: cut-flow_beforePR.md
           - 2024 Sync Ntuples: sync_2024_ntuples.md
     - Tools:
           - Failed Jobs Check: FailedJobsCheck.md
