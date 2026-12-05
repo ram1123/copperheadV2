@@ -247,3 +247,39 @@ First entries (plain Asimov scan, h-peak, all Run 3 years, model
 (1.649 -> 1.728), `jj_both_fwd25` 18 bins (1.506 -> 1.507, without the fake bin). The scan does
 not yet account for background MC statistics (To-Do.md item 5). The old file's per-bin Run 2 scan
 report is kept in `validation/dnn_binning_scan/default_run2/scan_report_from_config.txt`.
+
+
+## hf* jet-input plots were not HF-only, and hfsigma* plots were truncated (fixed 2026-10-30)
+
+**Symptom.** In `validation_plotter_unified.py` data/MC plots, `jet{1,2}_hfEmEF/hfHEF/hfcentralEtaStripSize/
+hfadjacentEtaStripsSize` had as many entries as `jet1_eta` (all jets, e.g. 20.2M vs 3.66M HF leading jets in the
+2024 nocat Z peak), so most entries were non-HF jets. `hfsigmaEtaEta/hfsigmaPhiPhi` used a 0-0.05 range while
+~88 % of HF-jet values are above 0.05 (median ~0.085, max ~0.24), so those plots showed ~12 % of the distribution.
+
+**Cause.** The plotter only dropped `-1`; in these NanoAODv15 ntuples non-HF jets are not always `-1` for the
+hf* fractions/strip sizes. The 0-0.05 binning was in `src/lib/histogram/plot_settings_{gghCat_BDT,vbfCat_MVA}_input.json`.
+
+**Fix.** The fill loop keeps hf* values only where the same jet's `jetN_eta_<variation>` has |eta| >= 3, and the
+hfsigma* binning is now 0-0.25 in 0.01 steps. Plots made before 2026-10-30 ~17:40 UTC have the old behaviour; the
+PU-DNN 2024 comparisons were replotted (old hf* files in
+`validation/pudnn_2024_retrain/run2024_dy_top_ewk_Train1_Oct29_ray/hf_plots_unmasked_20261030.tar`).
+
+## coffea's parquet reader garbles nullable integer columns (fixed in the plotter 2026-10-31)
+
+**Symptom.** In `validation_plotter_unified.py` data/MC plots, `jet{1,2}_hfcentralEtaStripSize/hfadjacentEtaStripsSize`
+had every entry in the 0 bin, and the jet-ID multiplicities (`chMultiplicity`, `neMultiplicity`, `nConstituents`,
+`nElectrons`, `nMuons`) were wrong too, while the parquet (pyarrow/awkward) holds the right values.
+
+**Cause.** `coffea/nanoevents/mapping/parquet.py` (`processor.Runner(format="parquet")`, coffea 2026.5.0; unchanged in
+2026.9.0) takes the form dtype from the arrow type (e.g. int32) but wraps the data with `NumpyArray(pyarrow_array)`,
+which turns an integer column holding nulls into float64/NaN; the int form then reinterprets that buffer (values
+1072693248 / 1073741824 / 2146959360 = high words of 1.0 / 2.0 / NaN, low words 0). In the compacted ntuples all
+jetN_* integer columns are null when the jet is missing. Nullable float columns come back as NaN (fine); nullable
+bool columns (`jetN_hasMatchedGenJet`) make coffea raise. `run_stage2_vbf.py` also uses this reader but reads none of
+these columns; `MVA_training/pileup_symbolic_regression/pysrpu/io.py` was not checked.
+
+**Fix.** `modules/coffea_parquet_utils.py::patch_parquet_nullable_ints()` (called in the plotter's `process()`) fills
+integer nulls with the dtype max so the buffer stays int; the plotter then drops jetN_* integer values where
+`jetN_pt_<variation>` is NaN. Checked on one DY and one data compacted file: all 18 / 14 nullable int columns match
+pyarrow, no other column changes. `hfHEF` binning widened to `[0, 1.05]` (22 edges) so hfHEF = 1.0 (~55 % of HF jets)
+is in range. Plots made before 2026-10-31 have wrong strip-size and jet-ID multiplicity distributions.
