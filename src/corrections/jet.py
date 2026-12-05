@@ -16,15 +16,16 @@ def printCorrObjInputs(corr_obj):
     input_names = [inp.name for inp in corr_obj.inputs]
     logger.debug(f"printCorrObjInputs names: \n {input_names}")
 
-def fatjet_tight_id_correctionlib(fatjets, config):
-    """Run-3 AK8PUPPI Tight jet ID from the JME jetid.json (config["jet_id_json_files"]), for
-    NanoAOD without FatJet_jetId (v15)."""
-    corr = get_corrset(config["jet_id_json_files"])["AK8PUPPI_Tight"]
+def correctionlib_jet_id(jets, config, wp):
+    """Run-3 jet ID from the JME jetid.json (config["jet_id_json_files"]) for AK4 or AK8 jets, used for
+    NanoAOD without a jetId branch (v15). wp: correction name, e.g. "AK4PUPPI_Tight",
+    "AK4PUPPI_TightLeptonVeto", "AK8PUPPI_Tight". Returns a bool mask (correction value == 1)."""
+    corr = get_corrset(config["jet_id_json_files"])[wp]
     inputs = {
-        "eta": fatjets.eta, "chHEF": fatjets.chHEF, "neHEF": fatjets.neHEF,
-        "chEmEF": fatjets.chEmEF, "neEmEF": fatjets.neEmEF, "muEF": fatjets.muEF,
-        "chMultiplicity": fatjets.chMultiplicity, "neMultiplicity": fatjets.neMultiplicity,
-        "multiplicity": fatjets.chMultiplicity + fatjets.neMultiplicity,
+        "eta": jets.eta, "chHEF": jets.chHEF, "neHEF": jets.neHEF,
+        "chEmEF": jets.chEmEF, "neEmEF": jets.neEmEF, "muEF": jets.muEF,
+        "chMultiplicity": jets.chMultiplicity, "neMultiplicity": jets.neMultiplicity,
+        "multiplicity": jets.chMultiplicity + jets.neMultiplicity,
     }
     return corr.evaluate(*[inputs[i.name] for i in corr.inputs]) == 1
 
@@ -113,109 +114,63 @@ def custom_jet_id(jets, year, jet_type="AK4PUPPI"):
     return pass_tight, pass_tight_lepveto
 
 
-def jet_id(jets, config, year=None, jet_id_key="jet_id"):
-    """https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookNanoAOD#NanoAOD_format , jet Id is same for UL 2016,2017 and 2018
+JET_ID_WPS = ("tight", "tightFailLepVeto", "tightPassLepVeto")
 
-    If "jetId" is in the fields of jets, use that. Else, use custom_jet_id function as mentioned in the link:
-    https://twiki.cern.ch/twiki/bin/view/CMS/JetID13p6TeV#nanoAOD_Flags
+
+def jet_id_mask(jets, config, year, wp, jet_type="AK4"):
+    """
+    Single jet-ID dispatcher for AK4 and AK8 (FatJet) jets; returns the mask for `wp` (JET_ID_WPS).
+      - jetId branch, Run 2 (AK4) or any run (AK8): tight = jetId>=2, tightFailLepVeto = jetId==2,
+        tightPassLepVeto = jetId==6
+      - jetId branch, Run 3 AK4 (NanoAOD v12): tight bit + JME HE/HF fix
+        (https://twiki.cern.ch/twiki/bin/view/CMS/JetID13p6TeV#nanoAOD_Flags)
+      - no jetId, Run 2: custom_jet_id (UL tight WP formula)
+      - no jetId, Run 3 (NanoAOD v15): JME jetid.json via correctionlib_jet_id (AK4PUPPI_* / AK8PUPPI_*)
     """
     if year is None:
         raise ValueError("Year must be specified for jet ID determination.")
+    if wp not in JET_ID_WPS:
+        raise ValueError(f"Unknown jet ID working point {wp!r}; expected one of {JET_ID_WPS}")
+    if jet_type not in ("AK4", "AK8"):
+        raise ValueError(f"Unsupported jet type: {jet_type}")
 
-    pass_jet_id = ak.ones_like(jets.pt, dtype=bool)
-    jet_id2use = config.get(jet_id_key, config["jet_id"])
-    if hasattr(jets, "jetId") and is_run2(year):
-        logger.debug("Using Run2 official jet-id for the custom nanoAODv12")
-        jet_id_wps = {
+    has_jet_id_branch = hasattr(jets, "jetId")
+    if has_jet_id_branch and (is_run2(year) or jet_type == "AK8"):
+        return {
             "tight": jets.jetId >= 2,
             "tightFailLepVeto": jets.jetId == 2,
             "tightPassLepVeto": jets.jetId == 6,
-        }
-        pass_jet_id = jet_id_wps[jet_id2use]
-    elif hasattr(jets, "jetId") and is_run3(year):
-        # Reference: https://twiki.cern.ch/twiki/bin/view/CMS/JetID13p6TeV#nanoAOD_Flags
-        logger.debug("Using Run3 official jet-id for the nanoAODv12")
+        }[wp]
 
+    if has_jet_id_branch:  # Run 3 AK4
         abs_eta = abs(jets.eta)
-
-        # Tight jet ID
-        passJetIdTight = ak.zeros_like(jets.pt, dtype=bool)
-
-        mask_barrel_endcap = abs_eta <= 2.7
-        mask_he = (abs_eta > 2.7) & (abs_eta <= 3.0)
-        mask_hf = abs_eta > 3.0
-
         pass_tight_bit = (jets.jetId & (1 << 1)) != 0
-
-        passJetIdTight = (
-            (mask_barrel_endcap & pass_tight_bit)
-            | (mask_he & pass_tight_bit & (jets.neHEF < 0.99))
-            | (mask_hf & pass_tight_bit & (jets.neEmEF < 0.4))
+        tight = (
+            ((abs_eta <= 2.7) & pass_tight_bit)
+            | ((abs_eta > 2.7) & (abs_eta <= 3.0) & pass_tight_bit & (jets.neHEF < 0.99))
+            | ((abs_eta > 3.0) & pass_tight_bit & (jets.neEmEF < 0.4))
         )
-
-        # TightLepVeto jet ID
-        passJetIdTightLepVeto = ak.where(
-            abs_eta <= 2.7,
-            passJetIdTight & (jets.muEF < 0.8) & (jets.chEmEF < 0.8),
-            passJetIdTight,
-        )
-        jet_id_wps = {
-            "tight": passJetIdTight,
-            "tightFailLepVeto": passJetIdTight & ~passJetIdTightLepVeto,
-            "tightPassLepVeto": passJetIdTight & passJetIdTightLepVeto,
-        }
-        pass_jet_id = jet_id_wps[jet_id2use]
+        lepveto = ak.where(abs_eta <= 2.7, tight & (jets.muEF < 0.8) & (jets.chEmEF < 0.8), tight)
     elif is_run2(year):
-        """For Run 2, use the custom jet ID based on the official tight WP definition."""
-        logger.debug("Using custom jet ID for Run 2!")
-        pass_jetid_tight, pass_jetid_tight_lepveto = custom_jet_id(
-            jets, year, jet_type="AK4PUPPI"
-        )
-        jet_id_wps = {
-            "tight": pass_jetid_tight,
-            "tightFailLepVeto": pass_jetid_tight & ~pass_jetid_tight_lepveto,
-            "tightPassLepVeto": pass_jetid_tight & pass_jetid_tight_lepveto,
-        }
-        pass_jet_id = jet_id_wps[jet_id2use]
-    elif is_run3(year):
-        """For Run 3, use the correctionlib based jetID."""
-        logger.debug("Using correctionlib-based jet ID for Run 3!")
-        jet_id_json_files = config["jet_id_json_files"]
-        cset = get_corrset(jet_id_json_files)
-        eval_dict = {
-            "eta": jets.eta,
-            "chHEF": jets.chHEF,
-            "neHEF": jets.neHEF,
-            "chEmEF": jets.chEmEF,
-            "neEmEF": jets.neEmEF,
-            "muEF": jets.muEF,
-            "chMultiplicity": jets.chMultiplicity,
-            "neMultiplicity": jets.neMultiplicity,
-            "multiplicity": jets.chMultiplicity + jets.neMultiplicity
-        }
-
-        # Default tight for NanoAOD version 12 and above
-        idTight = cset["AK4PUPPI_Tight"]
-        inputsTight = [eval_dict[input.name] for input in idTight.inputs]
-        idTight_value = idTight.evaluate(*inputsTight)
-
-        # Default tight lepton veto
-        idTightLepVeto = cset["AK4PUPPI_TightLeptonVeto"]
-        inputsTightLepVeto = [eval_dict[input.name] for input in idTightLepVeto.inputs]
-        idTightLepVeto_value = idTightLepVeto.evaluate(*inputsTightLepVeto)
-
-        jet_id_wps = {
-            "tight": idTight_value == 1,
-            "tightFailLepVeto": (idTight_value == 1) & (idTightLepVeto_value == 0),
-            "tightPassLepVeto": (idTight_value == 1) & (idTightLepVeto_value == 1),
-        }
-
-        pass_jet_id = jet_id_wps[jet_id2use]
-
+        tight, lepveto = custom_jet_id(jets, year)
     else:
-        raise ValueError("Jet collection has no 'jetId' branch and is not Run 3 for correctionlib-based jet ID. Cannot determine jet ID.")
+        prefix = "AK4PUPPI" if jet_type == "AK4" else "AK8PUPPI"
+        tight = correctionlib_jet_id(jets, config, f"{prefix}_Tight")
+        if wp == "tight":  # skip the lepton-veto evaluation when it is not needed
+            return tight
+        lepveto = correctionlib_jet_id(jets, config, f"{prefix}_TightLeptonVeto")
 
-    return pass_jet_id
+    return {
+        "tight": tight,
+        "tightFailLepVeto": tight & ~lepveto,
+        "tightPassLepVeto": tight & lepveto,
+    }[wp]
+
+
+def jet_id(jets, config, year=None, jet_id_key="jet_id"):
+    """AK4 jet ID with the working point from config[jet_id_key] (configs/parameters/jet.yaml;
+    falls back to config["jet_id"]). See jet_id_mask for the per-NanoAOD definitions."""
+    return jet_id_mask(jets, config, year, config.get(jet_id_key, config["jet_id"]), jet_type="AK4")
 
 
 def btag_jet_selection(jets, config, year, clean=None):
@@ -476,16 +431,11 @@ def applyHemVeto(jets, run, event_num, config, is_mc: bool, NanoAODv: int):
     """
     Apply HEM veto for 2018 UL as recommended on https://cms-talk.web.cern.ch/t/question-about-hem15-16-issue-in-2018-ultra-legacy/38654/5
     """
-    if hasattr(jets, "jetId") and is_run2(config["year"]):
-        jetId_bits = jets.jetId
-    else:
-        # synthesize bit-coded jetId from custom_jet_id
-        # FIXME: Do we really this this? As HEM veto is there only for 2018 UL
-        #               Even if we need it, we should fetch it from the function jet_id.
-        tight, tightLepVeto = custom_jet_id(jets, config["year"], jet_type="AK4PUPPI")
-        jetId_bits = ak.zeros_like(jets.pt, dtype=np.int8)
-        jetId_bits = ak.where(tight, jetId_bits | 2, jetId_bits)
-        jetId_bits = ak.where(tightLepVeto, jetId_bits | 4, jetId_bits)
+    year = config["year"]
+    if not is_run2(year):
+        raise ValueError(f"HEM veto is defined only for Run 2 (2018 UL); got year {year!r}")
+    pass_tight = jet_id_mask(jets, config, year, "tight")
+    pass_tight_lepveto = jet_id_mask(jets, config, year, "tightPassLepVeto")
 
     puId = get_puId(jets)
     # jet puid selection
@@ -502,9 +452,9 @@ def applyHemVeto(jets, run, event_num, config, is_mc: bool, NanoAODv: int):
     # jets that don’t overlap with PF muon (dR < 0.2)
     jet_muon_iso_cut = (jets.muonIdx1 == -1) & (jets.muonIdx2 == -1) # Source: https://cms-talk.web.cern.ch/t/jetvetomaps-usage-for-2018ul/61981/2
     jet_em_frac_cut  = (jets.chEmEF + jets.neEmEF) < 0.9 # EM fraction cut
-    pass_jet_tightID = (jetId_bits >= 2) & jet_em_frac_cut & jet_muon_iso_cut
+    pass_jet_tightID = pass_tight & jet_em_frac_cut & jet_muon_iso_cut
 
-    pass_jet_tightLepVetoID = jetId_bits ==6 # Source: https://twiki.cern.ch/twiki/bin/view/CMS/JetID13TeVUL
+    pass_jet_tightLepVetoID = pass_tight_lepveto # Source: https://twiki.cern.ch/twiki/bin/view/CMS/JetID13TeVUL
 
     pass_jet_id_total = pass_jet_tightLepVetoID | pass_jet_tightID # Source: https://cms-talk.web.cern.ch/t/question-about-hem15-16-issue-in-2018-ultra-legacy/38654/2
 

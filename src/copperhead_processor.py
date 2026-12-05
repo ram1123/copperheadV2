@@ -50,8 +50,6 @@ from src.corrections.jet import (
     applyJetUncertaintyKinematics,
     applyUpDown,
     btag_jet_selection,
-    custom_jet_id,
-    fatjet_tight_id_correctionlib,
     do_jec_scale,
     do_jer_smear,
     fill_softjets_HIG19006,
@@ -59,6 +57,7 @@ from src.corrections.jet import (
     get_jet_variation,
     get_puId,
     jet_id,
+    jet_id_mask,
     jet_puid,
 )
 from src.corrections.muon_sf import add_muon_sfs_correctionlib, muon_sfs_stat_syst_correctionlib
@@ -1659,14 +1658,8 @@ class EventProcessor(processor.ProcessorABC):
                 & (abs(fatJets.eta) < 2.4)
                 & (fatJets.particleNetWithMass_WvsQCD > 0.75) # W vs QCD discriminator
             )
-            if hasattr(fatJets, "jetId"):
-                fatjet_selection = fatjet_selection & (fatJets.jetId >= 2)
-            elif is_run3(year):  # NanoAODv15 has no FatJet_jetId: JME correctionlib AK8PUPPI Tight
-                fatjet_selection = fatjet_selection & fatjet_tight_id_correctionlib(fatJets, self.config)
-            else:
-                logger.warning("FatJets have no jetId field!")
-                tight_id, _ = custom_jet_id(fatJets, year)
-                fatjet_selection = fatjet_selection & tight_id
+            # tight ID: FatJet_jetId if present, else JME correctionlib AK8PUPPI_Tight (Run 3 v15) / custom (Run 2)
+            fatjet_selection = fatjet_selection & jet_id_mask(fatJets, self.config, year, "tight", jet_type="AK8")
 
             fatJets = fatJets[fatjet_selection]
             nfatJets_pre = ak.num(fatJets, axis=1)
