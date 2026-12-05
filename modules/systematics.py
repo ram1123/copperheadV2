@@ -160,8 +160,7 @@ SHAPE_SYST_ANCHOR_PREFIXES = ("jet1_pt_", "mu1_pt_", "dimuon_mass_")
 def stage2_weight_variations(fields) -> List[str]:
     """Exactly the MC weight-variation list Stage-2 histograms (``wgt_nominal`` first).
 
-    The Run-2 shape b-tag weights (``wgt_btag_*``) are dropped until validated; the
-    Run-3 fixedWP ones (``wgt_btagWP_*``) are kept.
+    The Run-2 shape b-tag weights (``wgt_btag_*``) are dropped until validated.
     """
     return ["wgt_nominal"] + sorted(
         w
