@@ -34,6 +34,7 @@ from src.corrections.evaluator import (
     add_pdf_variations,
     add_stxs_variations,
     btag_fixedwp_tagger,
+    btag_fixedwp_weights,
     btag_weights_jsonKeepDim,
     get_jetpuid_weights_eta_dependent,
     get_pdf_lha_id_range,
@@ -3267,7 +3268,19 @@ class EventProcessor(processor.ProcessorABC):
             and (variation == "nominal")
             and self.config["switches"]["do_btag_wgt"]
         )
-        if do_btag_wgt:  # deepJet shape SFs (Run-3 profiles keep do_btag_wgt false)
+        if do_btag_wgt and is_run3(year):
+            # BTV fixedWP SFs for the L+M working points the b-veto uses (needs MC eff maps)
+            logger.debug("doing Run3 fixedWP btag wgt!")
+            btag_wgt, btag_syst = btag_fixedwp_weights(btag_jets, self.config, year)
+            weights.add("btag", weight=btag_wgt)
+            safe_btag_wgt = ak.where(btag_wgt != 0, btag_wgt, 1.0)
+            for name, (up, down) in btag_syst.items():
+                weights.add(f"btagWP_{name}",
+                    weight=ak.ones_like(btag_wgt),
+                    weightUp=up / safe_btag_wgt,
+                    weightDown=down / safe_btag_wgt,
+                )
+        elif do_btag_wgt:  # Run 2: deepJet shape SFs
             btag_eta_val = 2.4 if str(year).startswith("2016") else 2.5
             logger.debug("doing btag wgt!")
             bjet_sel_mask = ak.ones_like(ak.num(btag_jets, axis=1))
