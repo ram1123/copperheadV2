@@ -221,7 +221,11 @@ def applyRegionCatCuts(
         if VBF_TAG_FIELD in events.fields:
             vbf_cut = ak.fill_none(events[VBF_TAG_FIELD], value=False)
             if vbf_he_ptcut is not None or vbf_hf_ptcut is not None:
-                vbf_cut = vbf_cut & vbf_he_hf_pass  # keep the HE/HF mitigation on top of the tag
+                vbf_he_hf_pass = (
+                    ((njets == 0) | ak.fill_none(_passes_he_hf_ptcut(jet1_pt, jet1_eta), False))
+                    & ((njets < 2) | ak.fill_none(_passes_he_hf_ptcut(jet2_pt, jet2_eta), False))
+                )
+                vbf_cut = vbf_cut & vbf_he_hf_pass
         elif category == "vbf" and jj_eta_region in NJETS_REGIONS:
             # the kinematic cut never selects 0/1-jet events: a missing tag column must not pass silently
             raise KeyError(f"jj_eta_region='{jj_eta_region}' needs the '{VBF_TAG_FIELD}' column (not loaded)")
