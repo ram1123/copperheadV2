@@ -7,7 +7,7 @@ set -euo pipefail
 # This script follows the same basic flow as .github/workflows/sync-stage1.yml:
 # 1. run the sync stage-1 sample for one or more years
 # 2. dump sync text files for data, DY, and VBF
-# 3. copy the dumped text files into test/reference/
+# 3. copy the dumped text files, cutflow JSONs and per-category yields into test/reference/
 
 # Example:
 #     bash scripts/update_sync_references.sh "2017,2022preEE"
@@ -105,4 +105,20 @@ for year in "${years[@]}"; do
         "${reference_dir}/${year}_cutflow_${dy_sample}_0.json"
     cp "$(find_cutflow_file "${f1_root}/${vbf_sample}/0" "${vbf_sample}")" \
         "${reference_dir}/${year}_cutflow_${vbf_sample}_0.json"
+
+    # Per-category yields (stage-2 selection on the stage-1 parquet); same call and
+    # selection grid as .github/workflows/sync-stage1.yml.
+    python scripts/get_yields.py \
+        -y "$year" \
+        --no-dask --keep-zpt-weight --no-summary \
+        --samples \
+            "${data_sample}=${f1_root}/${data_sample}/0" \
+            "${dy_sample}=${f1_root}/${dy_sample}/0" \
+            "${vbf_sample}=${f1_root}/${vbf_sample}/0" \
+        --regions z-peak h-sidebands h-peak \
+        --categories every \
+        --jj-eta-regions every \
+        --njets-selections every \
+        --output-csv "${year_root}/${year}_category_yields.csv" \
+        --json-output "${reference_dir}/${year}_category_yields.json"
 done

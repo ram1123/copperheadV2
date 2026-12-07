@@ -28,11 +28,30 @@ time python scripts/get_yields.py \
     --categorizer cutbased \
     --output-csv yield_Run3_nanoAODv12_FilterEvents_Aug30_tightPassLepVeto_OfficialRecomendation_Systematics.csv \
     --summary-output-csv yield_Run3_nanoAODv12_FilterEvents_Aug30_tightPassLepVeto_OfficialRecomendation_Systematics_summary.csv
+
+Selection grid: --regions, --categories, --jj-eta-regions and --njets-selections
+each take a list (or `every` for all valid values of that option); yields are
+computed for every compatible combination. Each sample is read once.
+
+Stage-1 sync regression (CI, .github/workflows/sync-stage1.yml): explicit sample
+directories, no Dask, wgt_nominal as stored, JSON output, then compare:
+
+python scripts/get_yields.py -y 2017 --no-dask --keep-zpt-weight --no-summary \
+    --samples data_B=test/output/label_output/stage1_output/2017/f1_0/data_B/0 \
+              vbf_powheg_dipole=test/output/label_output/stage1_output/2017/f1_0/vbf_powheg_dipole/0 \
+    --regions z-peak h-sidebands h-peak --categories every \
+    --jj-eta-regions every --njets-selections every \
+    --output-csv 2017_category_yields.csv --json-output 2017_category_yields.json
+
+python scripts/get_yields.py --compare test/reference/2017_category_yields.json 2017_category_yields.json \
+    --output-csv diff_category_yields_2017.csv
+    # the diff CSV is removed when everything agrees, so "absent or empty" means OK
 """
 
-import argparse
 import glob
 import itertools
+import json
+import math
 import os
 import sys
 from pathlib import Path
@@ -41,6 +60,7 @@ from typing import Any, Dict, List, Tuple
 import awkward as ak
 import dask_awkward as dak
 import pandas as pd
+import pyarrow.parquet as pq
 
 # Your modules
 from modules import selection
@@ -136,14 +156,18 @@ def get_selected_njets(events) -> ak.Array:
     raise KeyError("Neither 'njets_nominal' nor 'njets' found in selected events.")
 
 
-def weighted_yield_for_mask(events, mask, process: str) -> float:
+def event_weights(events, keep_zpt_weight: bool = False):
+    """MC event weights: wgt_nominal, with the Z-pT weight divided out unless keep_zpt_weight."""
+    wgts = ak.fill_none(events["wgt_nominal"], 0.0)
+    if not keep_zpt_weight and "separate_wgt_zpt" in events.fields:
+        wgts = wgts / ak.fill_none(events["separate_wgt_zpt"], 1.0)
+    return wgts
+
+
+def weighted_yield_for_mask(events, mask, process: str, keep_zpt_weight: bool = False) -> float:
     if "data" in process.lower():
         return float(ak.sum(ak.values_astype(mask, "int64")))
-
-    wgts = ak.fill_none(events["wgt_nominal"], 0.0)
-    if "separate_wgt_zpt" in events.fields:
-        wgts = wgts / ak.fill_none(events["separate_wgt_zpt"], 1.0)
-    return float(ak.sum(wgts[mask]))
+    return float(ak.sum(event_weights(events, keep_zpt_weight)[mask]))
 
 
 def sum_for_type(group: pd.DataFrame, sample_type: str, column: str) -> float:
@@ -187,134 +211,211 @@ def resolve_input_layout(input_path: Path, years: List[str]) -> Tuple[str, Dict[
 
 
 # ----------------------------------------------------------------------
-# Core yield function
+# Core yield functions
 # ----------------------------------------------------------------------
-def get_yield(
-    process: str,
-    load_path: str,
-    do_vbf_filter_study: bool,
-    year: str,
-    do_VH_veto: bool,
-    category: str,
-    region: str,
-    categorizer: str,
-) -> Dict[str, Any]:
+# Value of a grid option meaning "every valid value" (see --regions etc.)
+EVERY = "every"
+
+GRID_OPTIONS = {
+    "regions": selection.VALID_MASS_REGIONS,
+    "categories": selection.CATEGORIES,
+    "jj_eta_regions": selection.VALID_JJ_ETA_REGIONS,
+    "njets_selections": selection.VALID_NJETS_SELECTIONS,
+}
+
+# Columns that identify one yield row, and the columns compared by --compare
+ROW_KEY = ["year", "sample", "categorizer", "region", "category", "jj_eta_region", "njets_selection"]
+COUNT_COLUMNS = ["raw_events", "raw_events_0j", "raw_events_1j", "raw_events_2plusj"]
+YIELD_COLUMNS = ["yield", "yield_0j", "yield_1j", "yield_2plusj"]
+DEFAULT_COMPARE_REL_TOLERANCE = 1e-6
+
+
+def expand_grid_option(name: str, values: List[str]) -> List[str]:
+    valid = GRID_OPTIONS[name]
+    if EVERY in values:
+        return list(valid)
+    bad = [v for v in values if v not in valid]
+    if bad:
+        raise ValueError(f"--{name.replace('_', '-')}: invalid {bad}; valid: {list(valid)} or '{EVERY}'")
+    return list(values)
+
+
+def selection_skip_reason(category: str, jj_eta_region: str, njets_selection: str, categorizer: str):
     """
-    Compute total yield for a given process (glob pattern) and configuration.
-    Returns a dict row for pandas DataFrame.
+    Why a (category, jj_eta_region, njets_selection) cell is not computed, or None.
+    These are the combinations modules.selection rejects, or that can only be empty.
     """
-    # Fresh copy of the fields list
-    fields = list(V1_FIELDS_2COMPUTE)
+    if njets_selection == "0" and jj_eta_region != "all":
+        return "0-jet selection has no jets to region-split"
+    if njets_selection == "1" and jj_eta_region in selection.PAIR_JJ_ETA_REGIONS:
+        return "two-jet region with a 1-jet selection"
+    if njets_selection == "2" and jj_eta_region in selection.SINGLE_JET_ETA_REGIONS:
+        return "single-jet region with a >=2-jet selection"
+    if categorizer == "cutbased" and category == "vbf" and njets_selection in ("0", "1"):
+        return "cut-based VBF tag needs two jets"
+    return None
 
-    # Dynamically include/exclude gjj_mass
-    if "data" in process:
-        # ensure gjj_mass is NOT in the list for data
-        if "gjj_mass" in fields:
-            fields.remove("gjj_mass")
-    else:
-        # ensure gjj_mass IS in the list for MC
-        if "gjj_mass" not in fields:
-            fields.append("gjj_mass")
-    if categorizer == "transformer-score":
-        for field in TRANSFORMER_SCORE_FIELDS:
-            if field not in fields:
-                fields.append(field)
 
-    # glob over all matching sample dirs
-    parquet_pattern = os.path.join(load_path, process, "**", "*.parquet")
-    parquet_files = glob.glob(parquet_pattern, recursive=True)
+def selection_grid(regions, categories, jj_eta_regions, njets_selections, categorizer):
+    cells = []
+    for region, category, jj_region, njets in itertools.product(
+        regions, categories, jj_eta_regions, njets_selections
+    ):
+        if selection_skip_reason(category, jj_region, njets, categorizer) is None:
+            cells.append((region, category, jj_region, njets))
+    return cells
 
+
+def find_process_parquet_files(load_path: str, process: str) -> List[str]:
+    """Parquet files of `process` (a sample-dir glob) under a stage-1 year directory."""
+    return sorted(glob.glob(os.path.join(load_path, process, "**", "*.parquet"), recursive=True))
+
+
+def find_sample_dir_parquet_files(sample_dir: str) -> List[str]:
+    """Parquet files anywhere under one sample directory (for --samples SAMPLE=DIR)."""
+    return sorted(glob.glob(os.path.join(sample_dir, "**", "*.parquet"), recursive=True))
+
+
+def load_process_events(process: str, parquet_files: List[str], categorizer: str):
+    """Read the columns the selection and the yields need; None if there are no files."""
     if not parquet_files:
-        logger.warning("No parquet files found for '%s' under '%s'", process, load_path)
-        return {
-            "sample": process,
-            "category": category,
-            "region": region,
-            "year": year,
-            "categorizer": categorizer,
-            "raw_events": 0,
-            "raw_events_0j": 0,
-            "raw_events_1j": 0,
-            "raw_events_2plusj": 0,
-            "yield": 0.0,
-            "yield_0j": 0.0,
-            "yield_1j": 0.0,
-            "yield_2plusj": 0.0,
-        }
+        return None
 
-    # dask_awkward read per process
-    events_lazy = dak.from_parquet(sorted(parquet_files), columns=fields)
-
-    # Materialize into awkward.Array
-    events = events_lazy.compute()
-
-    # Apply region / category cuts
+    fields = list(V1_FIELDS_2COMPUTE)
+    if "data" not in process:
+        fields.append("gjj_mass")  # DY VBF-filter overlap removal (do_vbf_filter_study)
     if categorizer == "transformer-score":
-        events = selection.applyRegionCatCutsByScore(
-            events,
-            category=category,
-            region_name=region,
-            process=process,
-            variation="nominal",
-            do_vbf_filter_study=do_vbf_filter_study,
-            year=year,
-            do_VH_veto=do_VH_veto,
-        )
-    else:
-        events = selection.applyRegionCatCuts(
-            events,
-            category=category,
-            region_name=region,
-            process=process,
-            variation="nominal",
-            do_vbf_filter_study=do_vbf_filter_study,
-            do_VH_veto=do_VH_veto,
-        )
+        fields.extend(f for f in TRANSFORMER_SCORE_FIELDS if f not in fields)
 
-    n_raw = int(ak.num(events, axis=0))
-    njets_selected = get_selected_njets(events)
-    njet0_mask = njets_selected == 0
-    njet1_mask = njets_selected == 1
-    njet2plus_mask = njets_selected >= 2
-    raw_events_0j = int(ak.sum(ak.values_astype(njet0_mask, "int64")))
-    raw_events_1j = int(ak.sum(ak.values_astype(njet1_mask, "int64")))
-    raw_events_2plusj = int(ak.sum(ak.values_astype(njet2plus_mask, "int64")))
+    # Read only the columns the files have: e.g. gjj_mass and separate_wgt_zpt are
+    # not in every sample. A column the selection really needs still fails there.
+    available = set(pq.read_schema(parquet_files[0]).names)
+    absent = [f for f in fields if f not in available]
+    if absent:
+        logger.debug("%s: columns not in stage-1 output, not read: %s", process, absent)
+    fields = [f for f in fields if f in available]
 
-    # weights
-    if "data" in process.lower():
-        # data: yield is raw count
-        yield_ = float(n_raw)
-    else:
-        # MC: expected yield
-        wgts = ak.fill_none(events["wgt_nominal"], 0.0)
+    return dak.from_parquet(parquet_files, columns=fields).compute()
 
-        # remove Zpt weight if you want "no-zpt"
-        if "separate_wgt_zpt" in events.fields:
-            wgts = wgts / ak.fill_none(events["separate_wgt_zpt"], 1.0)
 
-        yield_ = float(ak.sum(wgts))
-
-    yield_0j = weighted_yield_for_mask(events, njet0_mask, process)
-    yield_1j = weighted_yield_for_mask(events, njet1_mask, process)
-    yield_2plusj = weighted_yield_for_mask(events, njet2plus_mask, process)
-
-    print(f"{process:30}    {n_raw:10}  {yield_:10.3f}")
-
+def empty_yield_row(process, year, category, region, jj_eta_region, njets_selection, categorizer):
     return {
         "sample": process,
         "category": category,
         "region": region,
+        "jj_eta_region": jj_eta_region,
+        "njets_selection": njets_selection,
         "year": year,
         "categorizer": categorizer,
-        "raw_events": n_raw,
-        "raw_events_0j": raw_events_0j,
-        "raw_events_1j": raw_events_1j,
-        "raw_events_2plusj": raw_events_2plusj,
-        "yield": yield_,
-        "yield_0j": yield_0j,
-        "yield_1j": yield_1j,
-        "yield_2plusj": yield_2plusj,
+        **{c: 0 for c in COUNT_COLUMNS},
+        **{c: 0.0 for c in YIELD_COLUMNS},
     }
+
+
+def get_yield(
+    events,
+    process: str,
+    year: str,
+    category: str,
+    region: str,
+    categorizer: str,
+    do_vbf_filter_study: bool,
+    do_VH_veto: bool,
+    jj_eta_region: str = "all",
+    njets_selection: str = "inclusive",
+    keep_zpt_weight: bool = False,
+) -> Dict[str, Any]:
+    """
+    Yield of one (region, category, jj_eta_region, njets_selection) cell for one
+    process, from its already-loaded events. Returns a dict row for a DataFrame.
+    """
+    row = empty_yield_row(process, year, category, region, jj_eta_region, njets_selection, categorizer)
+    if events is None:
+        return row
+
+    cut_kwargs = dict(
+        category=category,
+        region_name=region,
+        process=process,
+        variation="nominal",
+        do_vbf_filter_study=do_vbf_filter_study,
+        do_VH_veto=do_VH_veto,
+        jj_eta_region=jj_eta_region,
+        njets_selection=njets_selection,
+        year=year,
+    )
+    if categorizer == "transformer-score":
+        events = selection.applyRegionCatCutsByScore(events, **cut_kwargs)
+    else:
+        events = selection.applyRegionCatCuts(events, **cut_kwargs)
+
+    n_raw = int(ak.num(events, axis=0))
+    njets_selected = get_selected_njets(events)
+    njet_masks = {
+        "0j": njets_selected == 0,
+        "1j": njets_selected == 1,
+        "2plusj": njets_selected >= 2,
+    }
+
+    if "data" in process.lower():
+        yield_ = float(n_raw)  # data: yield is raw count
+    else:
+        yield_ = float(ak.sum(event_weights(events, keep_zpt_weight)))
+
+    row["raw_events"] = n_raw
+    row["yield"] = yield_
+    for tag, mask in njet_masks.items():
+        row[f"raw_events_{tag}"] = int(ak.sum(ak.values_astype(mask, "int64")))
+        row[f"yield_{tag}"] = weighted_yield_for_mask(events, mask, process, keep_zpt_weight)
+    return row
+
+
+def compare_yield_json(reference: str, new: str, out_path: Path, tolerance: float) -> int:
+    """
+    Compare two --json-output files row by row (rows keyed by ROW_KEY).
+    Event counts must match exactly, yields within the relative tolerance.
+    Writes the mismatching rows to out_path, or removes out_path if there are none.
+    Returns the number of mismatching rows.
+    """
+    def load(path):
+        with open(path) as f:
+            return {tuple(str(r[k]) for k in ROW_KEY): r for r in json.load(f)}
+
+    ref_rows, new_rows = load(reference), load(new)
+    mismatches = []
+    for key in sorted(set(ref_rows) | set(new_rows)):
+        r, n = ref_rows.get(key), new_rows.get(key)
+        if r is None or n is None:
+            status = "missing_in_reference" if r is None else "missing_in_new"
+        elif any(r[c] != n[c] for c in COUNT_COLUMNS) or any(
+            not math.isclose(r[c], n[c], rel_tol=tolerance, abs_tol=1e-9) for c in YIELD_COLUMNS
+        ):
+            status = "different"
+        else:
+            continue
+        rec = dict(zip(ROW_KEY, key))
+        rec["status"] = status
+        for c in COUNT_COLUMNS + YIELD_COLUMNS:
+            v_ref = None if r is None else r[c]
+            v_new = None if n is None else n[c]
+            rec[f"{c}_ref"] = v_ref
+            rec[f"{c}_new"] = v_new
+            rec[f"delta_{c}"] = None if (v_ref is None or v_new is None) else v_new - v_ref
+        mismatches.append(rec)
+
+    if not mismatches:
+        print("[INFO] Yields agree with the reference.")
+        if out_path.exists():
+            out_path.unlink()
+        return 0
+
+    df = pd.DataFrame(mismatches)
+    df.to_csv(out_path, index=False)
+    short_cols = ROW_KEY[1:] + ["status", "raw_events_ref", "raw_events_new", "yield_ref", "yield_new"]
+    with pd.option_context("display.width", 250, "display.max_rows", 100):
+        print(df[short_cols].to_string(index=False))
+    print(f"[INFO] Wrote {len(df)} mismatching yield rows to {out_path}")
+    return len(df)
 
 
 # ----------------------------------------------------------------------
@@ -359,7 +460,90 @@ def main() -> None:
         default="",
         help="Optional output CSV path override for the summary table.",
     )
+    parser.add_argument(
+        "--regions",
+        nargs="+",
+        default=["h-sidebands"],
+        help=f"Dimuon-mass regions; '{EVERY}' for all of {list(selection.VALID_MASS_REGIONS)}.",
+    )
+    parser.add_argument(
+        "--categories",
+        nargs="+",
+        default=["vbf"],
+        help=f"Production categories; '{EVERY}' for all of {list(selection.CATEGORIES)}.",
+    )
+    parser.add_argument(
+        "--jj-eta-regions",
+        nargs="+",
+        default=["all"],
+        help=(
+            "Jet-eta regions (modules.selection jj_eta_region; 'all' = no cut); "
+            f"'{EVERY}' for all valid regions. Incompatible njets combinations are skipped."
+        ),
+    )
+    parser.add_argument(
+        "--njets-selections",
+        nargs="+",
+        default=["inclusive"],
+        help=f"Jet multiplicities; '{EVERY}' for all of {list(selection.VALID_NJETS_SELECTIONS)}.",
+    )
+    parser.add_argument(
+        "--samples",
+        nargs="+",
+        default=None,
+        metavar="SAMPLE=DIR",
+        help=(
+            "Explicit samples instead of --input + --sample_config: each SAMPLE=DIR "
+            "takes every parquet file under DIR. Needs a single -y year."
+        ),
+    )
+    parser.add_argument(
+        "--no-dask",
+        action="store_true",
+        help="Do not start a Dask client (read with the local scheduler); for small inputs and CI.",
+    )
+    parser.add_argument(
+        "--keep-zpt-weight",
+        action="store_true",
+        help="Use wgt_nominal as stored. By default the Z-pT weight is divided out.",
+    )
+    parser.add_argument(
+        "--no-summary",
+        action="store_true",
+        help="Skip the data/signal/background summary table (it needs --sample_config groups).",
+    )
+    parser.add_argument(
+        "--json-output",
+        default="",
+        help="Also write the per-sample yields rows as JSON (the input of --compare).",
+    )
+    parser.add_argument(
+        "--compare",
+        nargs=2,
+        metavar=("REFERENCE_JSON", "NEW_JSON"),
+        default=None,
+        help=(
+            "Only compare two --json-output files: event counts exactly, yields within "
+            "--compare-tolerance. Mismatches go to --output-csv (default diff_yields.csv), "
+            "which is removed when everything agrees."
+        ),
+    )
+    parser.add_argument(
+        "--compare-tolerance",
+        type=float,
+        default=DEFAULT_COMPARE_REL_TOLERANCE,
+        help=f"Relative tolerance on yields for --compare (default {DEFAULT_COMPARE_REL_TOLERANCE:g}).",
+    )
     args = parser.parse_args()
+
+    if args.compare:
+        compare_yield_json(
+            args.compare[0],
+            args.compare[1],
+            Path(args.output_csv or "diff_yields.csv"),
+            abs(args.compare_tolerance),
+        )
+        return
 
     # Environment setup
     cwd = str(Path.cwd())
@@ -371,32 +555,18 @@ def main() -> None:
 
     print(f"PYTHONPATH: {os.environ['PYTHONPATH']}")
 
-    if args.input_path == "":
-        raise ValueError(
-            "Missing input path. Please provide --input /path/to/stage1_output"
-        )
-
-    stage1_dir = Path(args.input_path)
-    print(f"Using input base path: {stage1_dir}")
-
     # Physics / config toggles
     do_VH_veto = False
     do_vbf_filter_study = args.do_vbf_filter_study
 
-    # regions = ["signal", "h-sidebands"]  # "z-peak",
-    # regions = ["signal"]  # "z-peak",
-    # regions = ["h-sidebands", "z-peak"]
-    regions = [
-        "h-sidebands",
-        # "h-peak"
-        # "signal",
-    ]
-
-    # categories = ["vbf", "ggh"]
-    categories = ["vbf"]
-    # categories = ["nocat", "vbf", "ggh"]
-    # categories = ["nocat"]
-
+    regions = expand_grid_option("regions", args.regions)
+    categories = expand_grid_option("categories", args.categories)
+    jj_eta_regions = expand_grid_option("jj_eta_regions", args.jj_eta_regions)
+    njets_selections = expand_grid_option("njets_selections", args.njets_selections)
+    grid = selection_grid(regions, categories, jj_eta_regions, njets_selections, args.categorizer)
+    if not grid:
+        raise ValueError("No compatible (region, category, jj_eta_region, njets_selection) combination.")
+    print(f"Selection cells per sample: {len(grid)}")
 
     # Define all possible years we want to support
     ALL_YEARS = [
@@ -416,24 +586,44 @@ def main() -> None:
     years_arg_explicit = any(
         token == "--years" or token.startswith("--years=") for token in sys.argv[1:]
     )
-    if years_arg_explicit:
-        years = ALL_YEARS if args.years == ["all"] else args.years
-    else:
+
+    sample_dirs: Dict[str, str] = {}
+    if args.samples:
+        if years_arg_explicit:
+            raise ValueError("--samples takes one year (-y), not --years.")
         years = [args.year]
-    input_layout, load_paths_by_year = resolve_input_layout(stage1_dir, years)
-    print(f"Resolved input layout: {input_layout}")
-    for year in years:
-        print(f"Resolved load path for {year}: {load_paths_by_year[year]}")
+        for spec in args.samples:
+            if "=" not in spec:
+                raise ValueError(f"--samples expects SAMPLE=DIR, got '{spec}'")
+            name, sample_dir = spec.split("=", 1)
+            sample_dirs[name] = sample_dir
+        load_paths_by_year = {}
+        dataset_tag = "samples"
+    else:
+        if args.input_path == "":
+            raise ValueError(
+                "Missing input path. Please provide --input /path/to/stage1_output (or --samples)"
+            )
+        stage1_dir = Path(args.input_path)
+        print(f"Using input base path: {stage1_dir}")
+        if years_arg_explicit:
+            years = ALL_YEARS if args.years == ["all"] else args.years
+        else:
+            years = [args.year]
+        input_layout, load_paths_by_year = resolve_input_layout(stage1_dir, years)
+        print(f"Resolved input layout: {input_layout}")
+        for year in years:
+            print(f"Resolved load path for {year}: {load_paths_by_year[year]}")
+        # For legacy stage1_output inputs, keep the historical tag naming.
+        dataset_tag = (
+            stage1_dir.parent.name if input_layout == "stage1" else stage1_dir.name
+        )
 
     suffix = "_VHVeto" if do_VH_veto else ""
     if do_vbf_filter_study:
         suffix += "_vbf_filter_study"
     categorizer_tag = args.categorizer.replace("-", "_")
 
-    # For legacy stage1_output inputs, keep the historical tag naming.
-    dataset_tag = (
-        stage1_dir.parent.name if input_layout == "stage1" else stage1_dir.name
-    )
     tagYear = "_".join(years)
     default_outfile = f"yield_{dataset_tag}_{categorizer_tag}{suffix}_{tagYear}_VBFgT0p966_V2.csv"
     # default_outfile = f"yield_{dataset_tag}_{categorizer_tag}{suffix}_{tagYear}.csv"
@@ -443,35 +633,24 @@ def main() -> None:
     print(f"Will write yields to: {outfile}")
 
     # Start Dask client
-    get_dask_client(args.use_gateway, cluster_index=args.cluster_index)
+    if not args.no_dask:
+        get_dask_client(args.use_gateway, cluster_index=args.cluster_index)
 
     rows: List[Dict[str, Any]] = []
 
-    # Loop over (category, year, region)
-    for category, year, region in itertools.product(categories, years, regions):
+    for year in years:
         print("-" * 60)
-        print(f"\n\nCategory: {category} | Year: {year} | Region: {region}")
-        load_path = str(load_paths_by_year[year])
+        print(f"\n\nYear: {year}")
 
-        # Common kwargs for all processes
-        common_kwargs = dict(
-            load_path=load_path,
-            year=year,
-            category=category,
-            region=region,
-            do_vbf_filter_study=do_vbf_filter_study,
-            do_VH_veto=do_VH_veto,
-            categorizer=args.categorizer,
-        )
-
-        _, _, combined_sample_dict = get_bkg_sig_dicts(
-            yaml_path=args.sample_config,
-            year=year,
-        )
-
-        if args.data_only:
+        if sample_dirs:
+            processes = list(sample_dirs)
+        elif args.data_only:
             processes = [args.data_glob]
         else:
+            _, _, combined_sample_dict = get_bkg_sig_dicts(
+                yaml_path=args.sample_config,
+                year=year,
+            )
             processes = set()
             for group_name, group_samples in combined_sample_dict.items():
                 if group_name == "DYVBF" and not do_vbf_filter_study:
@@ -482,14 +661,47 @@ def main() -> None:
         print(f"Processes to compute yields for (total {len(processes)}):")
         print(processes)
 
-        print("-" * 60)
-        print(f"{'Process':30}    {'Raw events':10}  {'Yield':10}")
-        print("-" * 60)
+        print("-" * 110)
+        print(
+            f"{'Process':30} {'Region':12} {'Category':9} {'jj_eta_region':26} {'njets':9}"
+            f" {'Raw events':>10} {'Yield':>12}"
+        )
+        print("-" * 110)
 
         for proc in processes:
-            # if "data" in proc and region == "h-peak":
-                # continue
-            rows.append(get_yield(proc, **common_kwargs))
+            if sample_dirs:
+                parquet_files = find_sample_dir_parquet_files(sample_dirs[proc])
+                if not parquet_files:
+                    # an explicitly requested sample must not silently count as zero
+                    raise FileNotFoundError(f"No parquet files for '{proc}' under '{sample_dirs[proc]}'")
+            else:
+                parquet_files = find_process_parquet_files(str(load_paths_by_year[year]), proc)
+                if not parquet_files:
+                    logger.warning(
+                        "No parquet files found for '%s' under '%s'", proc, load_paths_by_year[year]
+                    )
+
+            # read each process once, then run every selection cell on it
+            events = load_process_events(proc, parquet_files, args.categorizer)
+            for region, category, jj_region, njets in grid:
+                row = get_yield(
+                    events,
+                    process=proc,
+                    year=year,
+                    category=category,
+                    region=region,
+                    categorizer=args.categorizer,
+                    do_vbf_filter_study=do_vbf_filter_study,
+                    do_VH_veto=do_VH_veto,
+                    jj_eta_region=jj_region,
+                    njets_selection=njets,
+                    keep_zpt_weight=args.keep_zpt_weight,
+                )
+                rows.append(row)
+                print(
+                    f"{proc:30} {region:12} {category:9} {jj_region:26} {njets:9}"
+                    f" {row['raw_events']:10} {row['yield']:12.3f}"
+                )
 
     df = pd.DataFrame(rows)
 
@@ -497,7 +709,19 @@ def main() -> None:
     df.to_csv(outfile, index=False)
     print(f"\nWrote {len(df)} rows to {outfile}")
 
-    # Print sum of data / signal / background per (year,cat,region)
+    if args.json_output:
+        json_rows = sorted(rows, key=lambda r: tuple(str(r[k]) for k in ROW_KEY))
+        with open(args.json_output, "w") as f:
+            json.dump(json_rows, f, indent=1, sort_keys=True)
+            f.write("\n")
+        print(f"Wrote {len(json_rows)} rows to {args.json_output}")
+
+    if args.no_summary:
+        if not args.no_dask:
+            close_dask_client()
+        return
+
+    # Print sum of data / signal / background per (year, category, region, jet selection)
     df2 = df.copy()
     df2["is_data"] = df2["sample"].str.contains("data", case=False, regex=False)
     signal_samples_by_year: Dict[str, set[str]] = {}
@@ -540,7 +764,10 @@ def main() -> None:
 
     df2["sample_type"] = df2.apply(classify_sample, axis=1)
     summary = (
-        df2.groupby(["year", "category", "region", "categorizer"], as_index=False)
+        df2.groupby(
+            ["year", "category", "region", "jj_eta_region", "njets_selection", "categorizer"],
+            as_index=False,
+        )
         .apply(
             lambda g: pd.Series({
                 "data_yield": g.loc[g["sample_type"] == "data", "yield"].sum(),
@@ -676,7 +903,8 @@ def main() -> None:
     )
     summary.to_csv(summary_outfile, index=False)
     print(f"\nWrote summary to {summary_outfile}")
-    close_dask_client()
+    if not args.no_dask:
+        close_dask_client()
 
 
 

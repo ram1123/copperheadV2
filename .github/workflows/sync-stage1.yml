@@ -14,6 +14,7 @@ on:
       - "modules/**"
       - "configs/**"
       - "scripts/sync_parquet_dimuon.py"
+      - "scripts/get_yields.py"
       - "scripts/update_sync_references.sh"
       - "run_analysis_pipeline.sh"
       - "common_workflow.sh"
@@ -28,6 +29,7 @@ on:
       - "modules/**"
       - "configs/**"
       - "scripts/sync_parquet_dimuon.py"
+      - "scripts/get_yields.py"
       - "scripts/update_sync_references.sh"
       - "run_analysis_pipeline.sh"
       - "common_workflow.sh"
@@ -242,6 +244,62 @@ jobs:
               -o diff_cutflow_vbf_${{ matrix.year }}.csv
           '
 
+      # Per-category yields (scripts/get_yields.py: stage-2 selection from modules/selection.py
+      # run on the stage-1 parquet): catches events migrating between ggH/VBF/jet-eta categories
+      # even when the per-event kinematics are unchanged.
+      - name: Compare category yields against references
+        run: |
+          pixi run -e ci bash -lc '
+            set -euo pipefail
+            export PYTHONPATH="$PWD:${PYTHONPATH:-}"
+
+            case "${{ matrix.year }}" in
+              2017)
+                data_sample="data_B"
+                dy_sample="dy_M-50_aMCatNLO"
+                ;;
+              2022preEE)
+                data_sample="data_D"
+                dy_sample="dyTo2L_M-50_incl"
+                ;;
+              *)
+                echo "Unsupported sync year for category yields: ${{ matrix.year }}" >&2
+                exit 1
+                ;;
+            esac
+            vbf_sample="vbf_powheg_dipole"
+            year_root="test/output/label_output/stage1_output/${{ matrix.year }}/f1_0"
+            produced="test/output/label_output/stage1_output/${{ matrix.year }}_category_yields.json"
+            reference="test/reference/${{ matrix.year }}_category_yields.json"
+
+            # Same selection grid as scripts/update_sync_references.sh; a mismatch
+            # between the two shows up as missing rows in the comparison.
+            python scripts/get_yields.py \
+              -y "${{ matrix.year }}" \
+              --no-dask --keep-zpt-weight --no-summary \
+              --samples \
+                "${data_sample}=${year_root}/${data_sample}/0" \
+                "${dy_sample}=${year_root}/${dy_sample}/0" \
+                "${vbf_sample}=${year_root}/${vbf_sample}/0" \
+              --regions z-peak h-sidebands h-peak \
+              --categories every \
+              --jj-eta-regions every \
+              --njets-selections every \
+              --output-csv "${produced%.json}.csv" \
+              --json-output "${produced}"
+
+            if [ ! -f "${reference}" ]; then
+              echo "ERROR: ${reference} does not exist. Generate it with" >&2
+              echo "  bash scripts/update_sync_references.sh ${{ matrix.year }} --use-reference-switches" >&2
+              echo "or copy ${produced} from the artifact of this run into test/reference/." >&2
+              exit 1
+            fi
+
+            python scripts/get_yields.py \
+              --compare "${reference}" "${produced}" \
+              --output-csv diff_category_yields_${{ matrix.year }}.csv
+          '
+
       - name: Compare against references
         run: |
           pixi run -e ci bash -lc '
@@ -280,7 +338,8 @@ jobs:
             diff_vbf_${{ matrix.year }}.csv \
             diff_cutflow_data_${{ matrix.year }}.csv \
             diff_cutflow_dy_${{ matrix.year }}.csv \
-            diff_cutflow_vbf_${{ matrix.year }}.csv
+            diff_cutflow_vbf_${{ matrix.year }}.csv \
+            diff_category_yields_${{ matrix.year }}.csv
           do
             if [ ! -f "$f" ]; then
               echo "OK: $f not produced."
@@ -319,6 +378,9 @@ jobs:
             diff_cutflow_data_${{ matrix.year }}.csv
             diff_cutflow_dy_${{ matrix.year }}.csv
             diff_cutflow_vbf_${{ matrix.year }}.csv
+            diff_category_yields_${{ matrix.year }}.csv
+            test/output/label_output/stage1_output/${{ matrix.year }}_category_yields.json
+            test/output/label_output/stage1_output/${{ matrix.year }}_category_yields.csv
             only_in_*.txt
             test/output/label_output/stage1_output/${{ matrix.year }}_data_eventKinematics.txt
             test/output/label_output/stage1_output/${{ matrix.year }}_dy_eventKinematics.txt
