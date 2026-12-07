@@ -37,7 +37,7 @@ The workflow is now split into two entry scripts:
 
 Shared path and naming helpers live in:
 
-- [stage1_loop_common.sh](stage1_loop_common.sh)
+- [common_workflow.sh](common_workflow.sh)
 
 Example:
 
