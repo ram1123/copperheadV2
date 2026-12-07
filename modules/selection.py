@@ -11,7 +11,7 @@ from modules.utils import logger
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DNN_BINNING_YAML = REPO_ROOT / "configs" / "MVA" / "VBF" / "dnn_binning.yaml"
 
-# jj_eta_region names using both jet1 AND jet2 (only meaningful for njets>=2
+# jj_eta_region names using both jet1 AND jet2 (only meaningful for njets>=2)
 PAIR_JJ_ETA_REGIONS = [
     "jj_both_central",
     "jj_non_central",
