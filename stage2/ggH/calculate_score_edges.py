@@ -66,6 +66,8 @@ if __name__ == "__main__":
 
     
     print(sum(target_yields))
+    if sum(target_yields) > 1.0 + 1e-6:  # tolerance for rounding in the yaml
+        raise ValueError(f"target_yields sum to {sum(target_yields)} > 1: the last bin(s) could never be filled")
     target_yields_cum_sum = np.cumsum(np.array(target_yields))
     # sort data
     sorted_indices = np.argsort(signal_score)
