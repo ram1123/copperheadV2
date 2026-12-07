@@ -36,13 +36,13 @@ electron_id_v9:
   2016_RERECO: mvaFall17V2Iso_WP90
   '2017_RERECO': mvaFall17V2Iso_WP90
   '2018_RERECO': mvaFall17V2Iso_WP90
-  2022preEE: mvaFall17V2Iso_WP90
-  2022postEE: mvaFall17V2Iso_WP90
-  "2023": mvaFall17V2Iso_WP90
-  "2023BPix": mvaFall17V2Iso_WP90
-  "2024": mvaFall17V2Iso_WP90
-  "2025": mvaFall17V2Iso_WP90
-  "2026": mvaFall17V2Iso_WP90
+  2022preEE: mvaFall17V2Iso_WP80
+  2022postEE: mvaFall17V2Iso_WP80
+  "2023": mvaFall17V2Iso_WP80
+  "2023BPix": mvaFall17V2Iso_WP80
+  "2024": mvaFall17V2Iso_WP80
+  "2025": mvaFall17V2Iso_WP80
+  "2026": mvaFall17V2Iso_WP80
 electron_id_v12: # The keys are same for v12 and v15
   2016preVFP: mvaIso_WP90
   2016postVFP: mvaIso_WP90
@@ -51,13 +51,13 @@ electron_id_v12: # The keys are same for v12 and v15
   2016_RERECO: mvaIso_WP90
   '2017_RERECO': mvaIso_WP90
   '2018_RERECO': mvaIso_WP90
-  2022preEE: mvaIso_WP90
-  2022postEE: mvaIso_WP90
-  "2023": mvaIso_WP90
-  "2023BPix": mvaIso_WP90
-  "2024": mvaIso_WP90
-  "2025": mvaIso_WP90
-  "2026": mvaIso_WP90
+  2022preEE: mvaIso_WP80
+  2022postEE: mvaIso_WP80
+  "2023": mvaIso_WP80
+  "2023BPix": mvaIso_WP80
+  "2024": mvaIso_WP80
+  "2025": mvaIso_WP80
+  "2026": mvaIso_WP80
 electron_iso_cut: # electron-veto pfRelIso03_all; used for Run-2 (incl. RERECO) only
   2016preVFP: 0.25
   2016postVFP: 0.25
