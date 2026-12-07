@@ -5,19 +5,7 @@ import argparse
 from omegaconf import OmegaConf
 from pathlib import Path
 
-def filterRegion(events, region="h-peak"):
-    dimuon_mass = events.dimuon_mass
-    if region =="h-peak":
-        region = (dimuon_mass > 115.03) & (dimuon_mass < 135.03)
-    elif region =="h-sidebands":
-        region = ((dimuon_mass > 110) & (dimuon_mass < 115.03)) | ((dimuon_mass > 135.03) & (dimuon_mass < 150))
-    elif region =="signal":
-        region = (dimuon_mass >= 110) & (dimuon_mass <= 150.0)
-    elif region =="z-peak":
-        region = (dimuon_mass >= 70) & (dimuon_mass <= 110.0)
-
-    events = events[region]
-    return events
+from modules.selection import filterRegion
 
 
 if __name__ == "__main__":
@@ -51,7 +39,7 @@ if __name__ == "__main__":
     dest="edge_cfg_path",
     default=None,
     action="store",
-    help="path were stage2 output is saved",
+    help="directory of the BDT_edges.yaml to update (default: configs/MVA/ggH/)",
     )
     sysargs = parser.parse_args()
 
@@ -59,7 +47,7 @@ if __name__ == "__main__":
     # extract only the signal samples (VBF and ggH)
     full_load_path = f"{sysargs.load_path}/{sysargs.year}/processed_events_sigMC_ggh_*.parquet" # ignore VBF signal sample
     events = dak.from_parquet(full_load_path)
-    events = filterRegion(events, region="signal")
+    _, events = filterRegion(events, region="signal")
     
     
     signal_score = ak.to_numpy(events.BDT_score.compute())
@@ -96,13 +84,12 @@ if __name__ == "__main__":
     for i, cum_weight in enumerate(cumulative_weights):
         current_yield = cum_weight 
         # print(f"current_yield : {current_yield}")
-        if current_yield >= target_yields_cum_sum[target_index]:
-            # print(f"target_yields_cum_sum[target_index] : {target_yields_cum_sum[target_index]}")
-            # print(f"current_yield : {current_yield}")
+        # while, not if: one heavy event can cross several targets, each needs its edge
+        while target_index < len(target_yields_cum_sum) and current_yield >= target_yields_cum_sum[target_index]:
             bin_edges.append(sorted_data[i])
             target_index += 1
-            if target_index >= len(target_yields_cum_sum):
-                break
+        if target_index >= len(target_yields_cum_sum):
+            break
     
     
     if len(bin_edges) < (len(target_yields) +1 ):
