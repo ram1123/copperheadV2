@@ -16,6 +16,20 @@ python scripts/get_yields.py \
 
 The `--input` path should point to the `stage1_output` directory. The script then resolves the per-year input automatically and will prefer `compacted` over `f1_0` when the compacted directory exists.
 
+Without further options it computes the **`vbf` category in the `h-sidebands` region**, cut-based,
+for every sample in the sample config, with the Z-pT weight divided out of the MC weights.
+Use the [selection grid options](#choosing-regions-categories-and-jet-selections) to get other
+categories and regions. Each sample is read once and every selection is applied to it.
+
+It writes two CSV files:
+
+- **per-sample yields** (`--output-csv`, default under `validation/figs/yields/`): one row per
+  (year, sample, region, category, `jj_eta_region`, `njets_selection`) with `raw_events`, `yield`,
+  and their split by jet multiplicity (`raw_events_0j/1j/2plusj`, `yield_0j/1j/2plusj`).
+  For data, `yield` is the raw count.
+- **summary** (`--summary-output-csv`): data, signal (ggH, VBF) and background (per group) sums
+  for each selection, plus S/sqrt(S+B), S/B, data/MC and the jet-multiplicity fractions.
+
 ## Sample list source
 
 The list of samples to process is read from:
@@ -33,44 +47,95 @@ get_bkg_sig_dicts(
 
 ## Selection source
 
-The event selection is defined in:
-
-- [modules/selection.py](../modules/selection.py)
-
-The script applies the standard category and region cuts through:
+The event selection is defined in [modules/selection.py](../modules/selection.py).
+The script applies it through `applyRegionCatCuts` (cut-based) or `applyRegionCatCutsByScore`
+(`--categorizer transformer-score`), one call per selection:
 
 ```py
-def applyRegionCatCuts(
+selection.applyRegionCatCuts(
     events,
-    category: str,
-    region_name: str,
+    category=category,              # nocat, vbf, ggh, bJetVeto
+    region_name=region,             # z-peak, h-peak, h-sidebands, signal, full
+    process=process,
+    variation="nominal",
+    jj_eta_region=jj_eta_region,    # "all" = no cut
+    njets_selection=njets_selection,  # "inclusive" = no cut
+    year=year,
+)
 ```
 
-This function starts at [modules/selection.py](../modules/selection.py#L37).
+## How the categories are defined
 
-## How ggH and VBF are split
+The categories nest (see `CATEGORIES` and `_select` in [modules/selection.py](../modules/selection.py)):
 
-The ggH and VBF category split is also defined in [modules/selection.py](../modules/selection.py#L122-L133):
-
-```py
-if category == "vbf":
-    prod_cat_cut = prod_cat_cut & vbf_cut
-    prod_cat_cut = prod_cat_cut & (
-        ~btag_cut
-    )  # btag cut is for VH and ttH categories
-elif category == "ggh":
-    prod_cat_cut = prod_cat_cut & ~vbf_cut
-    prod_cat_cut = prod_cat_cut & (
-        ~btag_cut
-    )
 ```
+nocat        all events, no cut
+└─ bJetVeto  events with no b-tagged jets (b-tagged events belong to VH/ttH)
+   ├─ vbf    bJetVeto events that are VBF-tagged
+   └─ ggh    bJetVeto events that are not VBF-tagged
+```
+
+so `vbf` + `ggh` = `bJetVeto`.
+
+- **b-jet veto** (`_btag_mask`): an event is removed if it has ≥ 2 loose b-tagged jets, or
+  ≥ 1 medium b-tagged jet together with ≥ 2 jets.
+- **VBF tag, cut-based** (`_cutbased_vbf_tag`): the `vbf_tag_override` column if the events
+  have it, otherwise `jj_mass > 400`, `jj_dEta > 2.5` and `jet1_pt > 35`.
+- **VBF tag, transformer** (`_score_vbf_tag`, `--categorizer transformer-score`):
+  `transf_vbf_score / (transf_vbf_score + transf_ggh_score)` above `TRANSFORMER_VBF_FRACTION_CUT`.
+
+Mass regions (`_MASS_REGION_WINDOWS`), in GeV: `z-peak` 70–110, `h-peak` 115–135,
+`h-sidebands` 110–115 and 135–150, `signal` = h-sidebands + h-peak (110–150),
+`full` = z-peak + signal (70–150).
+
+## Choosing regions, categories and jet selections
+
+Four options set which selections are computed. Each takes one or more values, or `every`
+for all valid values of that option; the script computes every compatible combination.
+
+| Option | Values | Default |
+|---|---|---|
+| `--regions` | `z-peak`, `h-peak`, `h-sidebands`, `signal`, `full` | `h-sidebands` |
+| `--categories` | `nocat`, `vbf`, `ggh`, `bJetVeto` | `vbf` |
+| `--jj-eta-regions` | `all` (no cut), the two-jet regions (`jj_both_central`, `jj_non_central`, `jj_one_fwd25_one_central`, …) and the single-jet regions (`single_central`, `single_fwd25`, `single_he`, `single_fwd30`) | `all` |
+| `--njets-selections` | `inclusive` (no cut), `0`, `1`, `2` (= ≥ 2 jets) | `inclusive` |
+
+Combinations that the selection rejects or that can only be empty are skipped, for example
+a 0-jet selection with a jet-eta region, a two-jet region with `--njets-selections 1`, or
+cut-based `vbf` with 0 or 1 jets.
+
+Example: ggH and VBF yields in the signal and sideband regions, split by jet multiplicity:
+
+```bash
+python scripts/get_yields.py \
+   --input /work/projects/hmm/<user>/hmm_ntuples/copperheadV1clean/<label>/stage1_output \
+   -y 2022preEE \
+   --regions h-peak h-sidebands \
+   --categories vbf ggh \
+   --njets-selections inclusive 0 1 2
+```
+
+## Other options
+
+| Option | What it does |
+|---|---|
+| `--categorizer transformer-score` | Use the transformer scores for the VBF tag instead of the cut-based one. |
+| `--data-only`, `--data-glob` | Only process data (glob, default `data*`; e.g. `'data_[C-G]'` drops `data_B`). |
+| `--samples SAMPLE=DIR ...` | Process these sample directories instead of `--input` + `--sample-config`. Each `DIR` contributes every parquet file under it. Needs a single `-y` year. A directory without parquet files is an error. |
+| `--keep-zpt-weight` | Use `wgt_nominal` as stored. By default the Z-pT weight (`separate_wgt_zpt`) is divided out. |
+| `--no-dask` | Do not start a Dask client. The parquet is read with awkward, so Dask does no work here; this skips the cluster start-up. |
+| `--no-summary` | Skip the summary table (it needs the sample groups from `--sample-config`). |
+| `--json-output FILE` | Also write the per-sample rows as JSON, the input of `--compare`. |
+| `--compare REF NEW` | Only compare two `--json-output` files (see [below](#comparing-two-json-outputs-ci-check)). |
+
+Columns that a sample does not have (e.g. `gjj_mass`, `separate_wgt_zpt`) are skipped when
+reading; a column the selection needs still gives an error.
 
 ## Counting events in a custom mass window (no category / region cut)
 
-`get_yields.py` only reports the Higgs regions (h-peak `115 < m_mm < 135`, h-sidebands
-`110-115` & `135-150`) because `applyRegionCatCuts` hard-codes them. If you just want the
-number of events in some mass window (e.g. the Z window `70 < m_mm < 110`) with **no**
-ggH/VBF split and no region cut, use:
+`get_yields.py` only knows the fixed mass regions above (`--regions`; `--categories nocat`
+gives them with no category cut). For any other mass window, or just a fast event count
+in a window, use:
 
 - [count_dimuon_mass_window.py](../scripts/count_dimuon_mass_window.py)
 
@@ -116,6 +181,8 @@ mass distribution (GeV bins):
 
 ## Comparing yields
 
+### Comparing two CSV outputs
+
 There is also [compare_yield_csv.py](../scripts/compare_yield_csv.py), which can be used to compare two CSV outputs produced by [get_yields.py](../scripts/get_yields.py). This is useful for checking whether two productions give consistent yields or for spotting regressions.
 
 This will print the summary like:
@@ -144,3 +211,35 @@ vbf_powheg_dipole      vbf h-sidebands 2022postEE          4611          4536   
 
 ====================================================================================================
 ```
+
+### Comparing two JSON outputs (CI check)
+
+`--compare` checks two `--json-output` files row by row: event counts must match
+exactly, yields within `--compare-tolerance` (relative, default `1e-6`). Mismatching rows
+are printed and written to `--output-csv` (default `diff_yields.csv`); when everything
+agrees that file is removed, so "file absent" means OK.
+
+```bash
+python scripts/get_yields.py \
+   --compare test/reference/2017_category_yields.json 2017_category_yields.json \
+   --output-csv diff_category_yields_2017.csv
+```
+
+The stage-1 sync CI (`.github/workflows/sync-stage1.yml`) uses this to check the yields of
+the sync samples in every category. It first computes them like this:
+
+```bash
+python scripts/get_yields.py -y 2017 --no-dask --keep-zpt-weight --no-summary \
+   --samples data_B=test/output/label_output/stage1_output/2017/f1_0/data_B/0 \
+             dy_M-50_aMCatNLO=test/output/label_output/stage1_output/2017/f1_0/dy_M-50_aMCatNLO/0 \
+             vbf_powheg_dipole=test/output/label_output/stage1_output/2017/f1_0/vbf_powheg_dipole/0 \
+   --regions z-peak h-sidebands h-peak --categories every \
+   --jj-eta-regions every --njets-selections every \
+   --output-csv 2017_category_yields.csv --json-output 2017_category_yields.json
+```
+
+and then compares with `test/reference/<year>_category_yields.json` using
+`--compare-tolerance 1e-4` (the references may be made on macOS, where float noise is ~1e-5).
+After an intentional change in stage-1 or in `modules/selection.py`, regenerate the
+references with `bash scripts/update_sync_references.sh 2017,2022preEE --use-reference-switches`
+(see [CVMFS on a local machine](local_cvmfs_setup.md) to run it on a laptop).
