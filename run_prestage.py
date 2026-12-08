@@ -31,7 +31,7 @@ import dask
 import numpy as np
 import tqdm
 import uproot
-from coffea.dataset_tools import rucio_utils
+from coffea.dataset_tools import DataGroupSpec, rucio_utils
 from coffea.dataset_tools.preprocess import preprocess
 from omegaconf import OmegaConf
 
@@ -407,12 +407,16 @@ def preprocess_with_redirectors(
         logger.info(
             f"[prestage] preparing files: attempt {attempt} with redirector {host_prefix}"
         )
-        return preprocess(
-            norm_final_output,
+        # DataGroupSpec input avoids coffea's dict deprecation path; save_form=False skips reading every
+        # file's schema (default True since coffea 2026.11), which stage-1's processor.Runner never uses.
+        files_available, files_updated = preprocess(
+            DataGroupSpec.model_validate(norm_final_output),
             step_size=step_size,
             align_clusters=align_clusters,
             skip_bad_files=skip_bad_files,
+            save_form=False,
         )
+        return files_available.model_dump(), files_updated.model_dump()
 
     return _with_redirector_retries(sample_label, "preprocess", _attempt)
 
