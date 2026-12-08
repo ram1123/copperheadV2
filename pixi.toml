@@ -9,7 +9,7 @@ name = "copperhead-analysis"
 # feature has no `platforms` override, so it inherits this whole list and
 # can resolve via plain "linux-64" instead -- e.g. ci/ci-legacy/combine/
 # combine-legacy no longer need CONDA_OVERRIDE_CUDA on GPU-less machines.
-platforms = ["linux-64", { name = "linux-64-cuda", platform = "linux-64", cuda = "12.4" }, "osx-arm64"]
+platforms = ["linux-64", { name = "linux-64-cuda", subdir = "linux-64", cuda = "12.4" }, "osx-arm64"]
 version = "0.1.0"
 
 [tasks]
@@ -140,8 +140,8 @@ cmsstyle = "*"
 # ----------------------------------------------------------------------
 # Local activation
 # ----------------------------------------------------------------------
-[feature.local.activation]
-scripts = ["scripts/pixi_activate.sh"]
+# [feature.local.activation]
+# scripts = ["scripts/pixi_activate.sh"]
 
 # ----------------------------------------------------------------------
 # Environments
@@ -159,12 +159,12 @@ ci-legacy = { features = ["analysis_base", "coffea_legacy"], solve-group = "ci-s
 ci = { features = ["analysis_base", "coffea_latest"], solve-group = "ci-stack-latest" }
 
 # Main day-to-day analysis environment, including symbolic regression and CUDA helpers.
-default-legacy = { features = ["analysis_base", "coffea_legacy", "dev", "root", "ml", "symbolic", "workflow", "style", "cuda", "local"], solve-group = "analysis-stack-legacy" }
+default-legacy = { features = ["analysis_base", "coffea_legacy", "dev", "root", "ml", "symbolic", "workflow", "style", "cuda"], solve-group = "analysis-stack-legacy" }
 
 # Main analysis environment against the latest coffea release.
-default = { features = ["analysis_base", "coffea_latest", "dev", "root", "ml", "symbolic", "workflow", "style", "cuda", "local"], solve-group = "analysis-stack-latest" }
+default = { features = ["analysis_base", "coffea_latest", "dev", "root", "ml", "symbolic", "workflow", "style", "cuda"], solve-group = "analysis-stack-latest" }
 
 # Kept in a separate solve group because the combine stack pins a different ROOT version.
-combine-legacy = { features = ["analysis_base", "coffea_legacy", "combine", "ml", "style", "dev", "workflow", "local"], solve-group = "combine-stack-legacy" }
+combine-legacy = { features = ["analysis_base", "coffea_legacy", "combine", "ml", "style", "dev", "workflow"], solve-group = "combine-stack-legacy" }
 
-combine = { features = ["analysis_base", "coffea_latest", "combine", "ml", "style", "dev", "workflow", "local"], solve-group = "combine-stack-latest" }
+combine = { features = ["analysis_base", "coffea_latest", "combine", "ml", "style", "dev", "workflow"], solve-group = "combine-stack-latest" }

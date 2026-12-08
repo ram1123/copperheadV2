@@ -180,3 +180,26 @@ Details: `.claude/reports/investigations/2026-10-08_final-datacard-missing-syste
    `dimuon_ebe_mass_res(_rel)` is a VBF DNN input.
    - **To do:** decide the size of the variation (from the calibration fit or the closure test), then add an up/down
      variation of the factor at stage-1.
+
+## 9. Round-2 muon isolation with FSR (2026-12-07)
+
+Target: normalise the Higgs-candidate muon isolation to the pT of the ScaRe muon + recovered FSR photon,
+starting from the absolute R = 0.4 sum `Muon_pfRelIso04_all × Muon_pt` (NanoAOD pT), subtracting the photon
+only when ΔR(μ,γ) < 0.4, and using ΔR < 0.4 for photon recovery too (Valeria, 3/12: 0.5 → 0.4 changes yields by ~0.04%,
+no significant shape change). Current code: `fsr_recoveryV1` in `src/corrections/fsr_recovery.py`, called at
+`src/copperhead_processor.py:1275`.
+
+- [ ] **Save the NanoAOD pT.** Store the original `Muon.pt` as `pt_nano` before the BSC override
+  (`src/copperhead_processor.py:1196`). `pt_raw` already contains the BSC pT.
+- [ ] **Fix the absolute isolation.** Use `abs_iso = pfRelIso04_all_raw × pt_nano`; the code currently multiplies
+  by the ScaRe (and possibly BSC) pT.
+- [ ] **Add the ΔR < 0.4 photon match.** Add `Muon.delta_r(matched_fsrPhoton) < 0.4` to the recovery mask in
+  `fsr_recoveryV1` (now there is no ΔR cut, so NanoAOD's 0.5 cone is used).
+- [ ] **Subtract the photon only inside ΔR < 0.4.** Follows from the previous item, since every recovered photon is then inside 0.4.
+- [ ] **Fix muons without a photon.** Use `abs_iso / pt_ScaRe` instead of the original `pfRelIso04_all`.
+- [ ] **Keep the denominator.** Already the pT of the ScaRe muon + photon.
+- [ ] **Add a switch.** Put round 2 behind a new switch so round 1 stays reproducible, and decide whether Run 2
+  uses it too (`fsr_recoveryV1` is shared).
+- [ ] **Update the sync references.** Run `scripts/update_sync_references.sh`, or keep the switch off in
+  `test/reference/switches_official.yaml`.
+- [ ] **Validate.** Compare round-1 and round-2 isolation and yields on the sync samples.
