@@ -295,8 +295,12 @@ jobs:
               exit 1
             fi
 
+            # Counts are exact. Yields get 1e-4 (relative) because the references may be
+            # made on another platform (e.g. macOS), where float noise in the jet
+            # four-vectors is ~1e-5; real weight or selection changes are far larger.
             python scripts/get_yields.py \
               --compare "${reference}" "${produced}" \
+              --compare-tolerance 1e-4 \
               --output-csv diff_category_yields_${{ matrix.year }}.csv
           '
 
