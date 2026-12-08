@@ -8,7 +8,12 @@ How to run (repo root, `default` pixi env; stage-2 must have run for the year, o
 2025 and 2026 when using 2025_2026). Usually driven by `run_analysis_pipeline.sh -m 3`:
     ./run_in_pixi.sh default python run_stage3_vbf.py --years <year> -input <save_path> \
         -l <label> --save_postfix <postfix> [--no_variations] [--jj_eta_region <region>] \
-        [--vbf_filter_study [--dy_scheme separate]] [--dy_scheme merge01] [--signal_xsec_rescale]
+        [--vbf_filter_study [--dy_scheme separate]] [--dy_scheme merge01] [--signal_xsec_rescale] \
+        [--alt_sample_systs]
+
+`--alt_sample_systs` (pipeline: ALT_SAMPLE_SYSTS=1) adds the Herwig/Pythia and CP5-tune two-point
+nuisances (needs stage-2 with STAGE2_ALT_SAMPLES); PS ISR/FSR nuisances appear by themselves when
+stage-2 ran with STAGE2_PS_WEIGHTS=1.
 
 `--signal_xsec_rescale` (pipeline: SIGNAL_XSEC_RESCALE=1) is the interim fix that rescales the
 signal for stage-1 made with BR(H->mumu) = 2.6e-4. Cards go to <postfix>_SigXS.
@@ -84,6 +89,17 @@ parser.add_argument(
         "<save_postfix>_SigXS."
     ),
 )
+parser.add_argument(
+    "--alt_sample_systs",
+    dest="alt_sample_systs",
+    default=False,
+    action="store_true",
+    help=(
+        "Add the two-point generator-model nuisances of stage3/make_templates.py ALT_SAMPLE_SYSTS "
+        "(VBF Herwig7 vs Pythia8, EWK Pythia8 vs Herwig7, VBF/ggH CP5 tune) from the alternate-sample "
+        "histograms of stage-2 --alt_samples."
+    ),
+)
 args = parser.parse_args()
 
 years = args.years if args.years else [args.year]
@@ -116,6 +132,7 @@ parameters = {
     "channels": ["vbf"],
     "regions": ["h-peak", "h-sidebands"],
     "no_variations": args.no_variations,
+    "alt_sample_systs": args.alt_sample_systs,
     "signal_xsec_rescale": args.signal_xsec_rescale,
     "syst_variations": ["nominal"],
     # "syst_variations": ['nominal', 'Absolute', 'Absolute2018', 'BBEC1', 'BBEC12018', 'EC2', 'EC22018', 'HF', 'HF2018', 'RelativeBal', 'RelativeSample2018', 'FlavorQCD', 'jer1', 'jer2', 'jer3', 'jer4', 'jer5', 'jer6', ],

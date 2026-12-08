@@ -15,9 +15,11 @@ Output: one JSON per year (--output, default processor_samples_<year>_NanoAODv15
 = that year's data + its MC bucket. Stage-1 reads it with `run_stage1.py --prestage-tag LumiSplit`
 (PRESTAGE_TAG=LumiSplit / snakemake prestage_tag). Outputs never overwrite an input.
 
-Per-file sumGenWgts/nGenEvts/sumLHEPdfWgts are re-read from each file's Runs tree (reusing
+Per-file sumGenWgts/nGenEvts/sumLHEPdfWgts/psSumwRatio are re-read from each file's Runs tree (reusing
 run_prestage.py's helpers) and summed per bucket, so each bucket is normalized from its own
-files. metadata["split_provenance"] marks the sample so stage-1 saves it under f1_0.
+files. metadata["split_provenance"] = {"bucket": <year>} marks the sample so stage-1 saves it under
+f1_0; the split details (source, lumis, fractions, commit) are written once per file in the
+top-level "_split_provenance" block, the source prestage runs in "_provenance".
 
 How to run (repo root; needs a valid VOMS proxy -- it reads every MC file's Runs tree over XRootD --
 and the full per-year prestage JSONs from run_prestage.py):
@@ -40,11 +42,14 @@ import time
 
 from run_prestage import (
     _accumulate_pdf_sumw,
+    _accumulate_ps_sumw,
     _minnlo_genweight_metadata_for_file,
+    _ps_sumw_ratio,
     _runs_tree_metadata_for_file,
 )
 from modules.get_sample_info import get_total_lumi
 from modules.git_utils import get_git_state
+from modules.prestage_json import PROVENANCE_KEY, merged_provenance, samples_only
 from modules.utils import logger
 
 UPROOT_OPTIONS = {"timeout": 4 * 2400}
@@ -60,10 +65,10 @@ def per_file_metadata(fnames, sample_name, n_workers):
     worker_args = [(fname, UPROOT_OPTIONS, False) for fname in fnames]
     results = {}
     with multiprocessing.Pool(processes=min(len(fnames), n_workers)) as pool:
-        for fname, (sum_gen_wgts, n_gen_evts, pdf_wgts, _) in zip(
+        for fname, (sum_gen_wgts, n_gen_evts, pdf_wgts, _, ps) in zip(
             fnames, pool.imap(fn, worker_args)
         ):
-            results[fname] = (sum_gen_wgts, n_gen_evts, pdf_wgts)
+            results[fname] = (sum_gen_wgts, n_gen_evts, pdf_wgts, ps)
     return results
 
 
@@ -106,22 +111,27 @@ def partition_files(files_dict, fracs):
     return [dict(items[starts[b]:starts[b + 1]]) for b in range(n_buckets)]
 
 
-def build_bucket_metadata(orig_metadata, bucket_files, per_file, bucket_label, split_provenance):
+def build_bucket_metadata(orig_metadata, bucket_files, per_file, bucket_label):
     n_gen_evts = sum(per_file[f][1] for f in bucket_files)
     sum_gen_wgts = sum(per_file[f][0] for f in bucket_files)
     pdf_sumw = None
+    ps_total = None
     for f in bucket_files:
         pdf_sumw = _accumulate_pdf_sumw(pdf_sumw, per_file[f][2])
+        ps_total = _accumulate_ps_sumw(ps_total, per_file[f][3])
 
     meta = copy.deepcopy(orig_metadata)
     meta["nGenEvts"] = n_gen_evts
     meta["sumGenWgts"] = sum_gen_wgts
     meta["sumLHEPdfWgts"] = pdf_sumw
+    meta["psSumwRatio"] = _ps_sumw_ratio(ps_total, sum_gen_wgts, bucket_label)  # each bucket its own mean
     meta["n_files_used"] = len(bucket_files)
     meta["fraction"] = (
         n_gen_evts / orig_metadata["nGenEvts"] if orig_metadata["nGenEvts"] else 0.0
     )
-    meta["split_provenance"] = {**split_provenance, "bucket": bucket_label}
+    meta.pop("provenance", None)  # old per-sample prestage run info; now top-level "_provenance"
+    # marker only (run_stage1.getSavePath keeps these samples under f1_0); details in top-level "_split_provenance"
+    meta["split_provenance"] = {"bucket": bucket_label}
     return meta
 
 
@@ -157,13 +167,15 @@ def main():
     logger.info("[split] fractions: " + ", ".join(f"{y}={f:.4f}" for y, f in fracs.items()))
 
     with open(args.mc_source) as f:
-        mc_samples = {k: v for k, v in json.load(f).items() if v["metadata"]["is_mc"]}
+        mc_source = json.load(f)
+    mc_samples = {k: v for k, v in samples_only(mc_source).items() if v["metadata"]["is_mc"]}
+    data_jsons = {}
 
     outs = {y: {} for y in years}
     for y in years:
         with open(data_sources[y]) as f:
-            year_samples = json.load(f)
-        for name, sample in year_samples.items():
+            data_jsons[y] = json.load(f)
+        for name, sample in samples_only(data_jsons[y]).items():
             if not sample["metadata"]["is_mc"]:
                 outs[y][name] = sample
             elif name in mc_samples and set(sample["files"]) != set(mc_samples[name]["files"]):
@@ -197,7 +209,7 @@ def main():
         for y, bucket_files in zip(years, buckets):
             if not bucket_files:
                 continue
-            meta = build_bucket_metadata(sample["metadata"], bucket_files, per_file, y, split_provenance)
+            meta = build_bucket_metadata(sample["metadata"], bucket_files, per_file, y)
             outs[y][sample_name] = {"files": bucket_files, "metadata": meta}
 
     if args.dry_run:
@@ -205,6 +217,13 @@ def main():
         return
 
     for y in years:
+        names = set(outs[y])
+        # run info once per file: the source prestage runs, and this split (bucket = year y)
+        outs[y][PROVENANCE_KEY] = merged_provenance([mc_source, data_jsons[y]], names)
+        outs[y]["_split_provenance"] = {
+            **split_provenance, "bucket": y,
+            "samples": sorted(n for n in names if "split_provenance" in outs[y][n]["metadata"]),
+        }
         os.makedirs(os.path.dirname(outputs[y]) or ".", exist_ok=True)
         with open(outputs[y], "w") as f:
             json.dump(outs[y], f, indent=2, sort_keys=True)
