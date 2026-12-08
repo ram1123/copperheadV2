@@ -73,6 +73,11 @@ if config.get("alt_samples"):
     os.environ["STAGE2_ALT_SAMPLES"] = ",".join(_alt)
 if config.get("alt_sample_systs", False):
     os.environ["ALT_SAMPLE_SYSTS"] = "1"
+# Sample-group YAML (e.g. configs/samples/samples_DY105.yaml) for every job, via the environment rather than
+# rule shells/params so existing runs' jobs aren't marked changed; use a new run_tag and save_postfix with it.
+SAMPLE_CONFIG = config.get("sample_config") or ""
+if SAMPLE_CONFIG:
+    os.environ["SAMPLE_CONFIG"] = SAMPLE_CONFIG
 # Interim signal BR fix for stage-1 made with BR(H->mumu) = 2.6e-4 (run_stage3_vbf.py --signal_xsec_rescale):
 # stage3 writes to <save_postfix>_SigXS, so validate/stats read from there too.
 SIGXS_ENV = "SIGNAL_XSEC_RESCALE=1 " if config.get("signal_xsec_rescale", False) else ""
@@ -80,12 +85,14 @@ SIGXS_ENV = "SIGNAL_XSEC_RESCALE=1 " if config.get("signal_xsec_rescale", False)
 STAGE3_POSTFIX = SAVE_POSTFIX + DY_SCHEME_TAGS[DY_SCHEME] + ("_SigXS" if SIGXS_ENV else "")
 
 # Prestage JSON variant for stage-1 (PRESTAGE_TAG), e.g. "LumiSplit" -> processor_samples_<year>_NanoAODv<v>_LumiSplit.json.
+# A {year: tag} mapping sets it per year (e.g. LumiSplit for 2024-2026 only; missing years get none).
 PRESTAGE_TAG = config.get("prestage_tag") or ""
-PRESTAGE_ENV = f"PRESTAGE_TAG={PRESTAGE_TAG} " if PRESTAGE_TAG else ""
 
-# Prestage JSON variant for stage-1 (PRESTAGE_TAG), e.g. "LumiSplit" -> processor_samples_<year>_NanoAODv<v>_LumiSplit.json.
-PRESTAGE_TAG = config.get("prestage_tag") or ""
-PRESTAGE_ENV = f"PRESTAGE_TAG={PRESTAGE_TAG} " if PRESTAGE_TAG else ""
+
+def prestage_env(year):
+    # keys as str: an unquoted YAML/--config year (2024:) is an int and would silently miss
+    tag = {str(k): v for k, v in PRESTAGE_TAG.items()}.get(str(year), "") if isinstance(PRESTAGE_TAG, dict) else PRESTAGE_TAG
+    return f"PRESTAGE_TAG={tag} " if tag else ""
 
 YEARS = config["years"]
 # Stage-3-only merged years (modules/classify_year.py MERGED_YEARS) whose components are
@@ -234,7 +241,14 @@ def yaml_for_year(year: str) -> str:
         ) from e
 
 
+# One stage-1 output label for every year (v12 and v15 years in one dir, so stage-2/DNN need no
+# symlinks); "" = the per-year Run3_nanoAODv<12|15>_<run_tag>.
+STAGE1_LABEL = config.get("stage1_label") or ""
+
+
 def label_for_year(year: str) -> str:
+    if STAGE1_LABEL:
+        return STAGE1_LABEL
     era, nano = YEAR_META[year]
     # nano = "12"
     era_tag = "Run2" if era == "run2" else "Run3"
@@ -259,6 +273,7 @@ def plot_base_for_year(year: str) -> str:
 
 USE_GW = bool(config.get("use_gateway", False))
 CLIDX  = str(config.get("cluster_index", 0))
+COMPACT_GW_UNITS = int(config.get("compact_gateway_units", 1))
 
 # Optional standalone switches yaml (see run_stage1.py --switches-yaml /
 # src/lib/get_parameters.py) for stage-1 only -- e.g.
@@ -393,7 +408,7 @@ rule stage1:
             f"{label_for_year(wc.year)}/stage1_output/{wc.year}/"
             "_status/stage1_summary.log"
         ),
-        prestage_env=PRESTAGE_ENV,
+        prestage_env=lambda wc: prestage_env(wc.year),
     resources:
         gateway=1,
     shell:
@@ -466,8 +481,11 @@ rule stage1Compact:
             f"{label_for_year(wc.year)}/stage1_output/{wc.year}"
         ),
         cleanup_f1_0="1" if CLEANUP_F1_0_AFTER_COMPACT else "0",
+    # compact is heavy: never two at once (launch with --resources compact=1); compact_gateway_units=2 with
+    # --resources gateway=2 also keeps stage-1 off the cluster while a compact runs.
     resources:
-        gateway=1,
+        gateway=COMPACT_GW_UNITS,
+        compact=1,
     shell:
         r"""
         set -euo pipefail
@@ -674,10 +692,9 @@ rule vbf_dnn:
 # ---------------------------------------
 rule stage2:
     input:
-        lambda wc: [] if STAGE23_STANDALONE else [
-            STATEDIR + f"/stage1_compact_{wc.year}.done",
-            STATEDIR + "/dnn_train.done",
-        ],
+        lambda wc: [] if STAGE23_STANDALONE else (
+            [] if USE_EXISTING_STAGE1 else [STATEDIR + f"/stage1_compact_{wc.year}.done"]
+        ) + [STATEDIR + "/dnn_train.done"],
     output:
         done=STATEDIR + "/stage2_{year}{jjtag}.done",
     log:
@@ -695,6 +712,9 @@ rule stage2:
         postfix=SAVE_POSTFIX,
         jj_env=lambda wc: jj_env(wc.jjtag),
         dy_env=DY_MATCHED_JETS_ENV,
+    # Gateway-bound and the longest step: start the next stage-2 as soon as a slot frees, before
+    # the local stage2_plot/stage3/stats jobs that can run alongside it.
+    priority: 100
     resources:
         gateway=1,
     shell:
@@ -994,6 +1014,9 @@ rule impacts:
         **STATS_PARAMS,
         label=lambda wc: stats_label(),
         jj_env=lambda wc: jj_env(wc.jjtag),
+    # Each runs combineTool.py --parallel 60: never two at once on the session's cores.
+    resources:
+        combine_parallel=1,
     shell:
         r"""
         set -euo pipefail
@@ -1044,6 +1067,9 @@ rule impacts_jj_combined:
         **STATS_PARAMS,
         label=lambda wc: stats_label(),
         combine_env=JJ_COMBINE_ENV,
+    # Each runs combineTool.py --parallel 60: never two at once on the session's cores.
+    resources:
+        combine_parallel=1,
     shell:
         r"""
         set -euo pipefail
