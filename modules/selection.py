@@ -1,4 +1,6 @@
+from functools import reduce
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 import awkward as ak
@@ -11,67 +13,109 @@ from modules.utils import logger
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DNN_BINNING_YAML = REPO_ROOT / "configs" / "MVA" / "VBF" / "dnn_binning.yaml"
 
-# jj_eta_region names using both jet1 AND jet2 (only meaningful for njets>=2)
-PAIR_JJ_ETA_REGIONS = [
-    "jj_both_central",
-    "jj_non_central",
-    "jj_one_fwd25_one_central",
-    "jj_one_he_one_central",
-    "jj_one_fwd30_one_central",
-    "jj_both_fwd25",
-    "jj_both_he",
-    "jj_both_fwd30",
-    "jj_one_he_one_fwd30",
-]
+# Each kind of option is defined once, in the dict below that implements it; the
+# public name lists/tuples are derived from those dicts.
 
-# jets eta region for njet==1
-SINGLE_JET_ETA_REGIONS = [
-    "single_central",
-    "single_fwd25",
-    "single_he",
-    "single_fwd30",
-]
+# dimuon-mass regions: region -> windows [lo, hi) in GeV, the region being their union
+_MASS_REGION_WINDOWS = {
+    "z-peak": [(70.0, 110.0)],
+    "h-peak": [(115.0, 135.0)],
+    "h-sidebands": [(110.0, 115.0), (135.0, 150.0)],
+    "signal": [(110.0, 115.0), (135.0, 150.0), (115.0, 135.0)],  # h-sidebands + h-peak
+    "full": [(70.0, 110.0), (110.0, 115.0), (135.0, 150.0), (115.0, 135.0)],  # z-peak + signal
+}
 
-# exclusive jet-multiplicity regions (with the PAIR 3-way split: a full partition of a
-# score-tagged VBF channel that, unlike the kinematic cut, also accepts 0/1-jet events)
-NJETS_REGIONS = [
-    "njets0",
-    "njets1",
-]
+# production categories: category -> required VBF tag (True: VBF, False: not VBF,
+# None: either). "nocat" applies no category cut; every other category also vetoes
+# b-tagged events (those belong to VH/ttH).
+_CATEGORY_VBF_REQUIREMENT = {
+    "vbf": True,
+    "ggh": False,
+    "bJetVeto": None,
+}
+
+# jet multiplicity (njets_selection): value -> mask from njets; "inclusive" = no cut
+_NJETS_SELECTION_MASKS = {
+    "0": lambda njets: njets == 0,
+    "1": lambda njets: njets == 1,
+    "2": lambda njets: njets >= 2,
+}
+
+# jet-eta regions (jj_eta_region); "all" = no cut.
+# Name -> |eta| band (see _EtaBands): "fwd25" = forward (HE or HF, |eta| > 2.5),
+# "he" = HE only (2.5 < |eta| <= 3.0), "fwd30" = HF only (|eta| > 3.0).
+#
+# two-jet regions (jet1 AND jet2, only meaningful for njets>=2):
+# mask from the _EtaBands of jet1 (j1) and jet2 (j2)
+_PAIR_REGION_MASKS = {
+    "jj_both_central": lambda j1, j2: j1.central & j2.central,
+    "jj_non_central": lambda j1, j2: ~(j1.central & j2.central),
+    # one forward (HE or HF) + one central
+    "jj_one_fwd25_one_central": lambda j1, j2: (j1.forward & j2.central) | (j2.forward & j1.central),
+    # one HE + one central
+    "jj_one_he_one_central": lambda j1, j2: (j1.he & j2.central) | (j2.he & j1.central),
+    # one HF + one central
+    "jj_one_fwd30_one_central": lambda j1, j2: (j1.hf & j2.central) | (j2.hf & j1.central),
+    # both forward (HE or HF)
+    "jj_both_fwd25": lambda j1, j2: j1.forward & j2.forward,
+    # both HE
+    "jj_both_he": lambda j1, j2: j1.he & j2.he,
+    # both HF
+    "jj_both_fwd30": lambda j1, j2: j1.hf & j2.hf,
+    # one HE + one HF
+    "jj_one_he_one_fwd30": lambda j1, j2: (j1.he & j2.hf) | (j2.he & j1.hf),
+}
+
+# single-jet regions (njets==1 is part of the region): region -> _EtaBands field of
+# jet1, the one real jet
+_SINGLE_REGION_BAND = {
+    "single_central": "central",
+    "single_fwd25": "forward",  # HE or HF
+    "single_he": "he",
+    "single_fwd30": "hf",
+}
+
+VALID_MASS_REGIONS = tuple(_MASS_REGION_WINDOWS)
+CATEGORIES = ("nocat", *_CATEGORY_VBF_REQUIREMENT)
+VALID_NJETS_SELECTIONS = ("inclusive", *_NJETS_SELECTION_MASKS)
+PAIR_JJ_ETA_REGIONS = list(_PAIR_REGION_MASKS)
+SINGLE_JET_ETA_REGIONS = list(_SINGLE_REGION_BAND)
+VALID_JJ_ETA_REGIONS = ["all", *PAIR_JJ_ETA_REGIONS, *SINGLE_JET_ETA_REGIONS]
 
 # Precomputed per-event VBF tag (e.g. a transformer-score cut baked into a dedicated ntuple);
-# when present it replaces the kinematic jj_mass/jj_dEta/jet1_pt VBF cut.
+# when present it replaces the kinematic jj_mass/jj_dEta/jet1_pt VBF cut, and unlike that
+# cut it can also tag 0/1-jet events.
 VBF_TAG_FIELD = "vbf_tag_override"
+
+# applyRegionCatCutsByScore: VBF if vbf_score / (vbf_score + ggh_score) is above this
+TRANSFORMER_VBF_FRACTION_CUT = 0.92522
+
+
+def _quoted(names):
+    return ", ".join(f"'{n}'" for n in names)
+
+
+def _mass_region_mask(events, region):
+    if isinstance(events, pd.DataFrame):
+        fields = events.columns
+    else:  # awkward zip
+        fields = events.fields
+    if "dimuon_mass" not in fields:
+        raise ValueError("dimuon_mass not found in events fields for region selection.")
+    if region not in _MASS_REGION_WINDOWS:
+        raise ValueError(
+            f"Invalid region selection: {region}. Valid options are: {_quoted(VALID_MASS_REGIONS)}."
+        )
+    dimuon_mass = events["dimuon_mass"]
+    return reduce(
+        lambda a, b: a | b,
+        ((dimuon_mass >= lo) & (dimuon_mass < hi) for lo, hi in _MASS_REGION_WINDOWS[region]),
+    )
 
 
 def filterRegion(events, region="h-peak"):
-    if isinstance(events, pd.DataFrame):
-        fields = events.columns
-    else: # awkward zip
-        fields = events.fields  
-    if "dimuon_mass" not in fields:
-        raise ValueError("dimuon_mass not found in events fields for region selection.")
-    dimuon_mass = events["dimuon_mass"]
-    z_peak = (dimuon_mass >= 70.0) & (dimuon_mass < 110.0)
-    h_peak = (dimuon_mass >= 115.0) & (dimuon_mass < 135.0)
-    h_sidebands = ((dimuon_mass >= 110.0) & (dimuon_mass < 115.0)) | (
-        (dimuon_mass >= 135.0) & (dimuon_mass < 150.0)
-    )
-    if region == "z-peak":
-        mask = z_peak
-    elif region == "h-peak":
-        mask = h_peak
-    elif region == "h-sidebands":
-        mask = h_sidebands
-    elif region == "signal":
-        mask = h_sidebands | h_peak
-    elif region == "full":
-        mask = z_peak | h_sidebands | h_peak
-    else:
-        raise ValueError(
-            f"Invalid region selection: {region}. Valid options are: 'z-peak', 'h-peak', 'h-sidebands', 'signal', 'full'."
-        )
-
+    """Dimuon-mass window cut. Returns (mask, events[mask])."""
+    mask = _mass_region_mask(events, region)
     return mask, events[mask]
 
 
@@ -101,193 +145,113 @@ def _abs_eta_for_cut(eta):
     return _round_for_cut(abs(eta))
 
 
-def applyRegionCatCuts(
-    events,
-    category: str,
-    region_name: str,
-    process: str,
-    variation: str,
-    do_vbf_filter_study: bool = False,
-    do_VH_veto: bool = False,
-    jj_eta_region: str = "all",
-    njets_selection: str = "inclusive",  # available options ["inclusive", "0", "1", "2"],
-    year: str | None = None,
-    # Below two cuts:
-    # For applying pT cut on the HE/HF jets, it will affect the events migration from VBF to ggH. 
-    # But the jets properties of the ggH won't affect at all. 
-    # So, with this cut we should evaluate only the VBF events.
-    vbf_he_ptcut: float | None = None, 
-    vbf_hf_ptcut: float | None = None,
-):
-    use_var = (
-        "nominal"
-        if (isinstance(variation, str) and variation.startswith("wgt"))
-        else variation
-    )
+# Jet |eta| bands (boundaries in rounded |eta|, see ETA_CUT_DECIMALS):
+#   central :              |eta| <= 2.5   (tracker acceptance)
+#   HE      : 2.5        < |eta| <= 3.0   (endcap calorimeter beyond the tracker)
+#   HF      : 3.0        < |eta|          (forward calorimeter)
+#   forward : HE or HF  -> |eta| >  2.5
+# The jj_eta_region / single-jet region names predate these labels and are kept
+# as-is (they appear in configs, DNN model dirs and output paths):
+#   "fwd25" = forward (HE or HF), "he" = HE only, "fwd30" = HF only.
+ETA_CENTRAL_MAX = 2.5  # central/HE boundary
+ETA_HE_MAX = 3.0  # HE/HF boundary
 
-    # Helper to fetch the right column, falling back to _nominal or base if needed
+
+class _EtaBands(NamedTuple):
+    """Detector |eta| bands of one jet; central, he and hf are disjoint."""
+
+    central: object  # |eta| <= 2.5
+    he: object  # 2.5 < |eta| <= 3.0
+    hf: object  # |eta| > 3.0
+    forward: object  # HE or HF, |eta| > 2.5  (region names: "fwd25")
+
+
+def _eta_bands(eta):
+    a = _abs_eta_for_cut(eta)
+    he = (a > ETA_CENTRAL_MAX) & (a <= ETA_HE_MAX)
+    hf = a > ETA_HE_MAX
+    return _EtaBands(central=a <= ETA_CENTRAL_MAX, he=he, hf=hf, forward=he | hf)
+
+
+def _make_varcol(events, variation):
+    """
+    Return varcol(base): the column '{base}_{var}', else '{base}_nominal', else '{base}'.
+
+    Weight variations ('wgt*') do not change the event kinematics, so they read the
+    nominal columns. Raises KeyError if no candidate column exists.
+    """
+    use_var = "nominal" if (isinstance(variation, str) and variation.startswith("wgt")) else variation
+    fields = set(events.fields)
+
     def varcol(base):
-        """
-        Fetch the appropriate column from the events object, handling variations.
-
-        Attempts to retrieve the column named '{base}_{use_var}', falling back to '{base}_nominal' and then '{base}'.
-        Raises a KeyError if none of these columns are present in events.fields.
-
-        Parameters
-        ----------
-        base : str
-            The base name of the column to retrieve.
-
-        Returns
-        -------
-        awkward.Array
-            The selected column from the events object.
-
-        Raises
-        ------
-        KeyError
-            If none of the candidate columns are found in events.fields.
-        """
-        # print(f"Fetching variable column for: {base}")
-        # print(f"Using variation: {use_var}")
         for cand in (f"{base}_{use_var}", f"{base}_nominal", base):
-            if cand in events.fields:
+            if cand in fields:
                 return events[cand]
         raise KeyError(
             f"[selection] Missing required field for selection: tried {base}_{use_var}, {base}_nominal, {base}"
         )
 
-    # do mass region cut
-    region, _ = filterRegion(events, region=region_name)
+    return varcol
 
-    # --- category cuts: USE varcol(...) for JES/JER-affected columns ---
-    nbt_loose = varcol("nBtagLoose")
-    nbt_medium = varcol("nBtagMedium")
-    jj_mass = varcol("jj_mass")
-    jj_dEta = varcol("jj_dEta")
-    jet1_pt = varcol("jet1_pt")
-    njets = varcol("njets")
 
-    prod_cat_cut = ak.ones_like(region, dtype="bool")
+def _vh_veto_mask(events):
+    # fatjet and MET veto for VH: nfatJets_drmuon == 0 and MET_pt < 150 GeV
+    logger.debug("Applying VH veto!")
+    fatjet_veto = ak.fill_none((events.nfatJets_drmuon == 0), value=False)
+    met_veto = ak.fill_none((events.MET_pt < 150), value=False)
+    return fatjet_veto & met_veto
 
-    # do category cut
-    if category == "nocat":
-        prod_cat_cut = prod_cat_cut  # no additional cut
-    else:  # VBF or ggH
-        if do_VH_veto:
-            logger.debug("Applying VH veto!")
-            # NOTE: fatjet and MET veto for VH: nfatJets_drmuon == 0 and MET_pt < 150 GeV
-            fatjet_veto = ak.fill_none((events.nfatJets_drmuon == 0), value=False)
-            met_veto = ak.fill_none((events.MET_pt < 150), value=False)
 
-            # INFO: Apply both fatjet and MET vetoes together
-            prod_cat_cut = prod_cat_cut & fatjet_veto & met_veto
+def _btag_mask(varcol, njets):
+    # b-tagged events belong to the VH and ttH categories
+    btagLoose_filter = ak.fill_none((varcol("nBtagLoose") >= 2), value=False)
+    btagMedium_filter = ak.fill_none((varcol("nBtagMedium") >= 1), value=False) & ak.fill_none(
+        (njets >= 2), value=False
+    )
+    return btagLoose_filter | btagMedium_filter
 
-        # NOTE: btag cut for VH and ttH categories
-        btagLoose_filter = ak.fill_none((nbt_loose >= 2), value=False)
-        btagMedium_filter = ak.fill_none((nbt_medium >= 1), value=False) & ak.fill_none(
-            (njets >= 2), value=False
+
+def _dy_vbf_filter_mask(events, process, year):
+    """DY VBF-filter overlap removal; None for non-DY processes (no cut)."""
+    process_lower = process.lower()
+    if not process_lower.startswith("dy"):
+        return None
+    gjj_threshold = 300 if (year is not None and is_run3(year)) else 350
+    vbf_filter = ak.fill_none((events.gjj_mass > gjj_threshold), value=False)
+    if "dy_vbf_filter" in process_lower:
+        return vbf_filter
+    return ~vbf_filter
+
+
+def _passes_he_hf_ptcut(pt, eta, he_ptcut, hf_ptcut):
+    """False for a jet in HE (HF) with pT below he_ptcut (hf_ptcut); a None cut is not applied."""
+    bands = _eta_bands(eta)
+    fail_he = (bands.he & (pt < he_ptcut)) if he_ptcut is not None else (bands.he & False)
+    fail_hf = (bands.hf & (pt < hf_ptcut)) if hf_ptcut is not None else (bands.hf & False)
+    return ~(fail_he | fail_hf)
+
+
+def _he_hf_ptcut_mask(varcol, njets, he_ptcut, hf_ptcut):
+    """HE/HF jet-pT cut on the leading two jets; a jet the event does not have passes."""
+    jet1_pass = ak.fill_none(_passes_he_hf_ptcut(varcol("jet1_pt"), varcol("jet1_eta"), he_ptcut, hf_ptcut), False)
+    jet2_pass = ak.fill_none(_passes_he_hf_ptcut(varcol("jet2_pt"), varcol("jet2_eta"), he_ptcut, hf_ptcut), False)
+    return ak.fill_none(((njets == 0) | jet1_pass) & ((njets < 2) | jet2_pass), value=False)
+
+
+def _jet_selection_mask(events, varcol, njets, njets_selection, jj_eta_region):
+    """
+    Jet-multiplicity (njets_selection) and jet-eta-region (jj_eta_region) cut.
+
+    Pair topology for njets>=2, single-jet topology for njets==1; a 0-jet event
+    has nothing to region-split. Returns None if neither cut applies.
+    """
+    if njets_selection not in VALID_NJETS_SELECTIONS:
+        raise ValueError(
+            f"Invalid njets_selection='{njets_selection}'. Valid options: {_quoted(VALID_NJETS_SELECTIONS)}."
         )
-        btag_cut = btagLoose_filter | btagMedium_filter
-
-        vbf_cut = (jj_mass > 400) & (_round_for_cut(jj_dEta) > 2.5) & (jet1_pt > 35)
-        vbf_cut = ak.fill_none(vbf_cut, value=False)
-
-        # Optional HE/HF jet pT mitigation, folded directly into `vbf_cut`
-        # HE = 2.5 < |eta| <= 3.0, HF = |eta| > 3.0
-        # For applying pT cut on the HE/HF jets, it will affect the events migration from VBF to ggH. 
-        # But the jets properties of the ggH won't affect at all. 
-        # So, with this cut we should evaluate only the VBF events.        
-        if vbf_he_ptcut is not None or vbf_hf_ptcut is not None:
-            jet2_pt = varcol("jet2_pt")
-            jet1_eta = varcol("jet1_eta")
-            jet2_eta = varcol("jet2_eta")
-
-            def _passes_he_hf_ptcut(pt, eta):
-                abs_eta = _abs_eta_for_cut(eta)
-                in_he = (abs_eta > 2.5) & (abs_eta <= 3.0)
-                in_hf = abs_eta > 3.0
-                fail_he = (in_he & (pt < vbf_he_ptcut)) if vbf_he_ptcut is not None else (in_he & False)
-                fail_hf = (in_hf & (pt < vbf_hf_ptcut)) if vbf_hf_ptcut is not None else (in_hf & False)
-                return ~(fail_he | fail_hf)
-
-            vbf_he_hf_pass = ak.fill_none(
-                _passes_he_hf_ptcut(jet1_pt, jet1_eta)
-                & _passes_he_hf_ptcut(jet2_pt, jet2_eta),
-                value=False,
-            )
-            vbf_cut = vbf_cut & vbf_he_hf_pass
-
-        if VBF_TAG_FIELD in events.fields:
-            vbf_cut = ak.fill_none(events[VBF_TAG_FIELD], value=False)
-            if vbf_he_ptcut is not None or vbf_hf_ptcut is not None:
-                vbf_he_hf_pass = (
-                    ((njets == 0) | ak.fill_none(_passes_he_hf_ptcut(jet1_pt, jet1_eta), False))
-                    & ((njets < 2) | ak.fill_none(_passes_he_hf_ptcut(jet2_pt, jet2_eta), False))
-                )
-                vbf_cut = vbf_cut & vbf_he_hf_pass
-        elif category == "vbf" and jj_eta_region in NJETS_REGIONS:
-            # the kinematic cut never selects 0/1-jet events: a missing tag column must not pass silently
-            raise KeyError(f"jj_eta_region='{jj_eta_region}' needs the '{VBF_TAG_FIELD}' column (not loaded)")
-
-        if category == "vbf":
-            # print("vbf mode!")
-            prod_cat_cut = prod_cat_cut & vbf_cut
-            prod_cat_cut = prod_cat_cut & (
-                ~btag_cut
-            )  # btag cut is for VH and ttH categories
-        elif category == "ggh":
-            # print("ggH mode!")
-            prod_cat_cut = prod_cat_cut & (~vbf_cut)
-            prod_cat_cut = prod_cat_cut & (
-                ~btag_cut
-            )  # btag cut is for VH and ttH categories
-        elif category == "bJetVeto":
-            # print("ggH mode!")
-            prod_cat_cut = prod_cat_cut & (
-                ~btag_cut
-            )  # btag cut is for VH and ttH categories
-        else:
-            raise ValueError(
-                "Invalid category option! Valid options are: 'vbf', 'ggh', 'nocat'."
-            )
-
-    if do_vbf_filter_study:
-        process_lower = process.lower()
-        if process_lower.startswith("dy"):
-            gjj_threshold = 300 if (year is not None and is_run3(year)) else 350
-            vbf_filter = ak.fill_none((events.gjj_mass > gjj_threshold), value=False)
-            is_vbf_filter = "dy_vbf_filter" in process_lower
-            if is_vbf_filter:
-                # print(f"applying VBF filter cut on: {process}")
-
-                prod_cat_cut = prod_cat_cut & vbf_filter
-            else:
-                prod_cat_cut = prod_cat_cut & (~vbf_filter)
-
-    # ---------------------------------------------------------
-    #  Select events based on number of jets
-    # ---------------------------------------------------------
-    if njets_selection != "inclusive":
-        if njets_selection == "0":
-            njets_mask = (njets == 0)
-        elif njets_selection == "1":
-            njets_mask = (njets == 1)
-        elif njets_selection == "2":
-            njets_mask = (njets >= 2)
-        else:
-            raise ValueError(
-                f"Invalid njets_selection='{njets_selection}'. Valid options: 'inclusive', '0', '1', '2'."
-            )
-        prod_cat_cut = prod_cat_cut & ak.fill_none(njets_mask, value=False)
-
-    # ---------------------------------------------------------
-    #  jet-eta region selection (pair topology for njets>=2, single-jet
-    #  topology for njets==1; a 0-jet event has nothing to region-split)
-    # ---------------------------------------------------------
     # A 0-jet selection can never satisfy any region mask,
     # reject rather than silently return an empty, confusing looking selection
-    if njets_selection == "0" and jj_eta_region and jj_eta_region != "all":
+    if njets_selection == "0" and jj_eta_region != "all":
         raise ValueError(
             f"jj_eta_region='{jj_eta_region}' is incompatible with njets_selection='0' "
             "-- a 0-jet selection has no jets to region-split; use jj_eta_region='all'."
@@ -301,9 +265,8 @@ def applyRegionCatCuts(
             f"njets_selection='1' -- use one of {SINGLE_JET_ETA_REGIONS} instead."
         )
     # Symmetric case: a SINGLE_JET_ETA_REGIONS mask bakes njets==1 into its
-    # own definition (see below), so it can only ever be empty against a
-    # njets>=2 selection -- reject for the same "don't silently return zero
-    # events" reason.
+    # own definition, so it can only ever be empty against a njets>=2
+    # selection -- reject for the same "don't silently return zero events" reason.
     if njets_selection == "2" and jj_eta_region in SINGLE_JET_ETA_REGIONS:
         raise ValueError(
             f"jj_eta_region='{jj_eta_region}' is a single-jet (njets==1) condition, "
@@ -311,76 +274,143 @@ def applyRegionCatCuts(
             "(or 'all') instead."
         )
 
-    if jj_eta_region in NJETS_REGIONS and njets_selection != "inclusive":
-        raise ValueError(
-            f"jj_eta_region='{jj_eta_region}' already fixes njets; use njets_selection='inclusive'."
-        )
+    mask = None
+    if njets_selection != "inclusive":
+        mask = ak.fill_none(_NJETS_SELECTION_MASKS[njets_selection](njets), value=False)
 
-    if jj_eta_region and jj_eta_region != "all":
-
-        # 1) prefer precomputed mask if present
+    if jj_eta_region != "all":
         if jj_eta_region in events.fields:
-            jj_eta_mask = ak.fill_none(events[jj_eta_region], value=False)
-
-        else:
-            # 2) compute from jet1_eta/jet2_eta (variation-safe)
-            jet1_eta = varcol("jet1_eta")
-            jet2_eta = varcol("jet2_eta")
-
-            a1 = _abs_eta_for_cut(jet1_eta)
-            a2 = _abs_eta_for_cut(jet2_eta)
-
-            # basic regions
-            j1_c = a1 <= 2.5
-            j2_c = a2 <= 2.5
-
-            j1_f25 = a1 > 2.5
-            j2_f25 = a2 > 2.5
-
-            j1_he = (a1 > 2.5) & (a1 <= 3.0)
-            j2_he = (a2 > 2.5) & (a2 <= 3.0)
-
-            j1_hf = a1 > 3.0
-            j2_hf = a2 > 3.0
-
+            # prefer a precomputed mask column if present
+            region_mask = events[jj_eta_region]
+        elif jj_eta_region in _SINGLE_REGION_BAND:
             # njets==1 => jet1 is the one real jet
-            is_single_jet = (njets == 1)
-
-            masks = {
-                "jj_both_central": j1_c & j2_c,
-                "jj_non_central": ~ (j1_c & j2_c),
-                "jj_one_fwd25_one_central": (j1_f25 & j2_c) | (j2_f25 & j1_c),
-                "jj_one_he_one_central": (j1_he & j2_c) | (j2_he & j1_c),
-                "jj_one_fwd30_one_central": (j1_hf & j2_c) | (j2_hf & j1_c),
-                "jj_both_fwd25": j1_f25 & j2_f25,
-                "jj_both_he": j1_he & j2_he,
-                "jj_both_fwd30": j1_hf & j2_hf,
-                "jj_one_he_one_fwd30": (j1_he & j2_hf) | (j2_he & j1_hf),
-                "single_central": is_single_jet & j1_c,
-                "single_fwd25": is_single_jet & j1_f25,
-                "single_he": is_single_jet & j1_he,
-                "single_fwd30": is_single_jet & j1_hf,
-                "njets0": njets == 0,
-                "njets1": njets == 1,
-            }
-            assert set(masks.keys()) == set(PAIR_JJ_ETA_REGIONS) | set(SINGLE_JET_ETA_REGIONS) | set(NJETS_REGIONS), (
-                "masks dict drifted from the module-level PAIR_JJ_ETA_REGIONS/"
-                "SINGLE_JET_ETA_REGIONS name lists -- keep them in sync."
+            j1 = _eta_bands(varcol("jet1_eta"))
+            region_mask = (njets == 1) & getattr(j1, _SINGLE_REGION_BAND[jj_eta_region])
+        elif jj_eta_region in _PAIR_REGION_MASKS:
+            # computed from the (variation-dependent) jet1_eta/jet2_eta
+            j1 = _eta_bands(varcol("jet1_eta"))
+            j2 = _eta_bands(varcol("jet2_eta"))
+            region_mask = _PAIR_REGION_MASKS[jj_eta_region](j1, j2)
+        else:
+            raise ValueError(
+                f"Invalid jj_eta_region='{jj_eta_region}'. Valid: {', '.join(VALID_JJ_ETA_REGIONS)}"
             )
+        region_mask = ak.fill_none(region_mask, value=False)
+        mask = region_mask if mask is None else (mask & region_mask)
 
-            if jj_eta_region not in masks:
-                raise ValueError(
-                    f"Invalid jj_eta_region='{jj_eta_region}'. "
-                    f"Valid: all, {', '.join(masks.keys())}"
-                )
+    return mask
 
-            jj_eta_mask = ak.fill_none(masks[jj_eta_region], value=False)
 
-        prod_cat_cut = prod_cat_cut & jj_eta_mask
+def _select(
+    events,
+    category,
+    region_name,
+    process,
+    variation,
+    do_vbf_filter_study,
+    do_VH_veto,
+    jj_eta_region,
+    njets_selection,
+    year,
+    vbf_tag,
+):
+    """
+    The selection shared by applyRegionCatCuts and applyRegionCatCutsByScore; they
+    differ only in vbf_tag(varcol, njets), the per-event VBF tag, which is only
+    evaluated for categories that need it.
+    """
+    if category not in CATEGORIES:
+        raise ValueError(f"Invalid category option! Valid options are: {_quoted(CATEGORIES)}.")
+    varcol = _make_varcol(events, variation)
+
+    # do mass region cut
+    region = _mass_region_mask(events, region_name)
+    njets = varcol("njets")
+
+    prod_cat_cut = ak.ones_like(region, dtype="bool")
+
+    # do category cut
+    if category != "nocat":
+        if do_VH_veto:
+            prod_cat_cut = prod_cat_cut & _vh_veto_mask(events)
+        wants_vbf = _CATEGORY_VBF_REQUIREMENT[category]
+        if wants_vbf is not None:
+            is_vbf = vbf_tag(varcol, njets)
+            prod_cat_cut = prod_cat_cut & (is_vbf if wants_vbf else ~is_vbf)
+        prod_cat_cut = prod_cat_cut & (~_btag_mask(varcol, njets))  # btag cut is for VH and ttH categories
+
+    if do_vbf_filter_study:
+        dy_mask = _dy_vbf_filter_mask(events, process, year)
+        if dy_mask is not None:
+            prod_cat_cut = prod_cat_cut & dy_mask
+
+    jet_mask = _jet_selection_mask(events, varcol, njets, njets_selection, jj_eta_region)
+    if jet_mask is not None:
+        prod_cat_cut = prod_cat_cut & jet_mask
 
     category_selection = prod_cat_cut & region
-    events = events[category_selection]
-    return events
+    return events[category_selection]
+
+
+def _normalize_jet_args(jj_eta_region, njets_selection):
+    # None/"" mean no region cut; accept njets_selection as int (0, 1, 2) too
+    return (jj_eta_region or "all"), str(njets_selection)
+
+
+def applyRegionCatCuts(
+    events,
+    category: str,
+    region_name: str,
+    process: str,
+    variation: str,
+    do_vbf_filter_study: bool = False,
+    do_VH_veto: bool = False,
+    jj_eta_region: str = "all",
+    njets_selection: str = "inclusive",  # one of VALID_NJETS_SELECTIONS
+    year: str | None = None,
+    # Below two cuts:
+    # For applying pT cut on the HE/HF jets, it will affect the events migration from VBF to ggH.
+    # But the jets properties of the ggH won't affect at all.
+    # So, with this cut we should evaluate only the VBF events.
+    vbf_he_ptcut: float | None = None,
+    vbf_hf_ptcut: float | None = None,
+):
+    """
+    Select the events of one (mass region, production category, jet region).
+
+    category: one of CATEGORIES. The VBF tag is VBF_TAG_FIELD if present, else the
+    kinematic cut jj_mass > 400, jj_dEta > 2.5, jet1_pt > 35 (optionally with the
+    HE/HF jet-pT cut). JES/JER-affected columns are read for `variation`
+    (see _make_varcol). Returns the selected events.
+    """
+    jj_eta_region, njets_selection = _normalize_jet_args(jj_eta_region, njets_selection)
+    has_vbf_tag = VBF_TAG_FIELD in events.fields
+    if category == "vbf" and njets_selection in ("0", "1") and not has_vbf_tag:
+        # the kinematic cut never selects 0/1-jet events: a missing tag column must not pass silently
+        raise KeyError(
+            f"category='vbf' with njets_selection='{njets_selection}' needs the '{VBF_TAG_FIELD}' column (not loaded)"
+        )
+
+    def vbf_tag(varcol, njets):
+        if has_vbf_tag:
+            vbf_cut = ak.fill_none(events[VBF_TAG_FIELD], value=False)
+        else:
+            vbf_cut = (
+                (varcol("jj_mass") > 400) & (_round_for_cut(varcol("jj_dEta")) > 2.5) & (varcol("jet1_pt") > 35)
+            )
+            vbf_cut = ak.fill_none(vbf_cut, value=False)
+        # Optional HE/HF jet pT mitigation, folded directly into the VBF tag.
+        # HE and HF jets get separate thresholds (see _EtaBands).
+        # It migrates events from VBF to ggH but does not change the ggH jets,
+        # so its effect should be evaluated on the VBF events only.
+        if vbf_he_ptcut is not None or vbf_hf_ptcut is not None:
+            vbf_cut = vbf_cut & _he_hf_ptcut_mask(varcol, njets, vbf_he_ptcut, vbf_hf_ptcut)
+        return vbf_cut
+
+    return _select(
+        events, category, region_name, process, variation, do_vbf_filter_study, do_VH_veto,
+        jj_eta_region, njets_selection, year, vbf_tag,
+    )
 
 
 def applyRegionCatCutsByScore(
@@ -401,60 +431,11 @@ def applyRegionCatCutsByScore(
     definition.
 
     Strategy:
-    - if transf_vbf_score > transf_ggh_score, tag as VBF
+    - tag as VBF if transf_vbf_score / (transf_vbf_score + transf_ggh_score)
+      > TRANSFORMER_VBF_FRACTION_CUT
     - otherwise tag as ggH
     """
-    use_var = (
-        "nominal"
-        if (isinstance(variation, str) and variation.startswith("wgt"))
-        else variation
-    )
-
-    # Helper to fetch the right column, falling back to _nominal or base if needed
-    def varcol(base):
-        """
-        Fetch the appropriate column from the events object, handling variations.
-
-        Attempts to retrieve the column named '{base}_{use_var}', falling back to '{base}_nominal' and then '{base}'.
-        Raises a KeyError if none of these columns are present in events.fields.
-
-        Parameters
-        ----------
-        base : str
-            The base name of the column to retrieve.
-
-        Returns
-        -------
-        awkward.Array
-            The selected column from the events object.
-
-        Raises
-        ------
-        KeyError
-            If none of the candidate columns are found in events.fields.
-        """
-        # print(f"Fetching variable column for: {base}")
-        # print(f"Using variation: {use_var}")
-        for cand in (f"{base}_{use_var}", f"{base}_nominal", base):
-            if cand in events.fields:
-                return events[cand]
-        raise KeyError(
-            f"[selection] Missing required field for selection: tried {base}_{use_var}, {base}_nominal, {base}"
-        )
-
-    # do mass region cut
-    region, _ = filterRegion(events, region=region_name)
-
-    # --- category cuts: USE varcol(...) for JES/JER-affected columns ---
-    nbt_loose = varcol("nBtagLoose")
-    nbt_medium = varcol("nBtagMedium")
-    jj_mass = varcol("jj_mass")
-    jj_dEta = varcol("jj_dEta")
-    jet1_pt = varcol("jet1_pt")
-    njets = varcol("njets")
-
-    prod_cat_cut = ak.ones_like(region, dtype="bool")
-
+    jj_eta_region, njets_selection = _normalize_jet_args(jj_eta_region, njets_selection)
     required_fields = {"transf_vbf_score", "transf_ggh_score"}
     missing_fields = sorted(required_fields - set(events.fields))
     if missing_fields:
@@ -463,47 +444,15 @@ def applyRegionCatCutsByScore(
             f"categorization: {missing_fields}"
         )
 
-    vbf_score = ak.fill_none(events["transf_vbf_score"], float("-inf"))
-    ggh_score = ak.fill_none(events["transf_ggh_score"], float("-inf"))
-    # is_vbf = ak.fill_none(vbf_score > ggh_score, value=False)
-    is_vbf = ak.fill_none((vbf_score/(vbf_score + ggh_score)) > 0.92522, value=False)
-    # is_vbf = ak.fill_none(vbf_score > 0.925, value=False)
+    def vbf_tag(varcol, njets):
+        vbf_score = ak.fill_none(events["transf_vbf_score"], float("-inf"))
+        ggh_score = ak.fill_none(events["transf_ggh_score"], float("-inf"))
+        return ak.fill_none((vbf_score / (vbf_score + ggh_score)) > TRANSFORMER_VBF_FRACTION_CUT, value=False)
 
-    if category == "nocat":
-        prod_cat_cut = prod_cat_cut  # no additional cut
-    else:
-        # NOTE: btag cut for VH and ttH categories
-        btagLoose_filter = ak.fill_none((nbt_loose >= 2), value=False)
-        btagMedium_filter = ak.fill_none((nbt_medium >= 1), value=False) & ak.fill_none(
-            (njets >= 2), value=False
-        )
-        btag_cut = btagLoose_filter | btagMedium_filter
-
-        if category == "vbf":
-            prod_cat_cut = prod_cat_cut & is_vbf
-            prod_cat_cut = prod_cat_cut & (~btag_cut)         
-        elif category == "ggh":
-            prod_cat_cut = prod_cat_cut & (~is_vbf)
-            prod_cat_cut = prod_cat_cut & (~btag_cut)        
-        else:
-            raise ValueError(
-                "Invalid category option! Valid options are: 'vbf', 'ggh', 'nocat'."
-            )
-
-    if do_vbf_filter_study:
-        process_lower = process.lower()
-        if process_lower.startswith("dy"):
-            gjj_threshold = 300 if (year is not None and is_run3(year)) else 350
-            vbf_filter = ak.fill_none((events.gjj_mass > gjj_threshold), value=False)
-            is_vbf_filter = "dy_vbf_filter" in process_lower
-            if is_vbf_filter:
-                prod_cat_cut = prod_cat_cut & vbf_filter
-            else:
-                prod_cat_cut = prod_cat_cut & (~vbf_filter)
-
-    category_selection = prod_cat_cut & region
-    events = events[category_selection]
-    return events
+    return _select(
+        events, category, region_name, process, variation, do_vbf_filter_study, do_VH_veto,
+        jj_eta_region, njets_selection, year, vbf_tag,
+    )
 
 
 # ------------------------------------------------------------------
@@ -513,7 +462,7 @@ def applyRegionCatCutsByScore(
 # DNN model label and jj region (`models: {<model label>: {<jj region>: ...}}`).
 # The overhead on the upper-most edge is already baked into the YAML. Stage-2
 # requires the model/region entry (jj region "all" included); `default` is only
-# used on request (--allow_default_dnn_binning) and as `selection.binning`.
+# used on request (--allow_default_dnn_binning) and as `selection.binning` (lazy).
 # ------------------------------------------------------------------
 class MissingDnnBinningError(LookupError):
     """No binning entry for the (model label, jj region) stage-2 is about to use."""
@@ -590,4 +539,16 @@ def resolve_dnn_binning(model_label, jj_eta_region="all", path=DNN_BINNING_YAML,
     return _checked_edges(cfg["default"], f"{path} [default]"), "default", cfg["default"]
 
 
-binning = load_dnn_binning()
+# `selection.binning` (the `default` edges, used by legacy Run 2 scripts) is read from
+# the YAML on first access, not at import (PEP 562 module __getattr__): importing this
+# module must not need the binning file, nor re-read it on every import.
+_binning_cache = None
+
+
+def __getattr__(name):
+    global _binning_cache
+    if name == "binning":
+        if _binning_cache is None:
+            _binning_cache = load_dnn_binning()
+        return _binning_cache
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

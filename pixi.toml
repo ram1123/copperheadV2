@@ -9,7 +9,7 @@ name = "copperhead-analysis"
 # feature has no `platforms` override, so it inherits this whole list and
 # can resolve via plain "linux-64" instead -- e.g. ci/ci-legacy/combine/
 # combine-legacy no longer need CONDA_OVERRIDE_CUDA on GPU-less machines.
-platforms = ["linux-64", { name = "linux-64-cuda", platform = "linux-64", cuda = "12.4" }, "osx-arm64"]
+platforms = ["linux-64", { name = "linux-64-cuda", subdir = "linux-64", cuda = "12.4" }, "osx-arm64"]
 version = "0.1.0"
 
 [tasks]
