@@ -25,14 +25,13 @@ _MASS_REGION_WINDOWS = {
     "full": [(70.0, 110.0), (110.0, 115.0), (135.0, 150.0), (115.0, 135.0)],  # z-peak + signal
 }
 
-# production categories: category -> required VBF tag (True: VBF, False: not VBF,
-# None: either). "nocat" applies no category cut; every other category also vetoes
-# b-tagged events (those belong to VH/ttH).
-_CATEGORY_VBF_REQUIREMENT = {
-    "vbf": True,
-    "ggh": False,
-    "bJetVeto": None,
-}
+# Production categories (see _select):
+#   nocat        all events, no cut
+#   bJetVeto     events with no b-tagged jets (b-tagged events belong to VH/ttH)
+#     vbf        bJetVeto events that are VBF-tagged
+#     ggh        bJetVeto events that are not VBF-tagged
+# so vbf + ggh = bJetVeto.
+CATEGORIES = ("nocat", "vbf", "ggh", "bJetVeto")
 
 # jet multiplicity (njets_selection): value -> mask from njets; "inclusive" = no cut
 _NJETS_SELECTION_MASKS = {
@@ -76,7 +75,6 @@ _SINGLE_REGION_BAND = {
 }
 
 VALID_MASS_REGIONS = tuple(_MASS_REGION_WINDOWS)
-CATEGORIES = ("nocat", *_CATEGORY_VBF_REQUIREMENT)
 VALID_NJETS_SELECTIONS = ("inclusive", *_NJETS_SELECTION_MASKS)
 PAIR_JJ_ETA_REGIONS = list(_PAIR_REGION_MASKS)
 SINGLE_JET_ETA_REGIONS = list(_SINGLE_REGION_BAND)
@@ -301,43 +299,69 @@ def _jet_selection_mask(events, varcol, njets, njets_selection, jj_eta_region):
     return mask
 
 
+def _cutbased_vbf_tag(events, varcol, he_ptcut=None, hf_ptcut=None):
+    """
+    Per-event VBF tag for applyRegionCatCuts: VBF_TAG_FIELD if the events have it,
+    else jj_mass > 400, jj_dEta > 2.5 and jet1_pt > 35.
+
+    Optional HE/HF jet-pT cut (he_ptcut, hf_ptcut; see _EtaBands): a VBF event with
+    a soft HE/HF jet loses its tag and moves to ggH. It does not change the ggH
+    jets, so its effect should be judged on the VBF events only.
+    """
+    if VBF_TAG_FIELD in events.fields:
+        is_vbf = ak.fill_none(events[VBF_TAG_FIELD], value=False)
+    else:
+        is_vbf = (varcol("jj_mass") > 400) & (_round_for_cut(varcol("jj_dEta")) > 2.5) & (varcol("jet1_pt") > 35)
+        is_vbf = ak.fill_none(is_vbf, value=False)
+    if he_ptcut is not None or hf_ptcut is not None:
+        """
+        Apply optional HE/HF jet-pT cut on the leading two jets: a VBF event with a soft HE/HF jet loses its tag and moves to ggH
+        """
+        is_vbf = is_vbf & _he_hf_ptcut_mask(varcol, varcol("njets"), he_ptcut, hf_ptcut)
+    return is_vbf
+
+
+def _score_vbf_tag(events):
+    """Per-event VBF tag for applyRegionCatCutsByScore: vbf / (vbf + ggh) transformer score above the cut."""
+    vbf_score = ak.fill_none(events["transf_vbf_score"], float("-inf"))
+    ggh_score = ak.fill_none(events["transf_ggh_score"], float("-inf"))
+    return ak.fill_none((vbf_score / (vbf_score + ggh_score)) > TRANSFORMER_VBF_FRACTION_CUT, value=False)
+
+
 def _select(
     events,
+    varcol,
     category,
     region_name,
     process,
-    variation,
+    is_vbf,
     do_vbf_filter_study,
     do_VH_veto,
     jj_eta_region,
     njets_selection,
     year,
-    vbf_tag,
 ):
     """
-    The selection shared by applyRegionCatCuts and applyRegionCatCutsByScore; they
-    differ only in vbf_tag(varcol, njets), the per-event VBF tag, which is only
-    evaluated for categories that need it.
+    The selection shared by applyRegionCatCuts and applyRegionCatCutsByScore.
+    They differ only in how they compute is_vbf, the per-event VBF tag, which is
+    only needed (and only passed, else None) for the vbf and ggh categories.
     """
-    if category not in CATEGORIES:
-        raise ValueError(f"Invalid category option! Valid options are: {_quoted(CATEGORIES)}.")
-    varcol = _make_varcol(events, variation)
-
     # do mass region cut
     region = _mass_region_mask(events, region_name)
     njets = varcol("njets")
 
     prod_cat_cut = ak.ones_like(region, dtype="bool")
 
-    # do category cut
+    # do category cut (see CATEGORIES)
     if category != "nocat":
+        # vbf, ggh and bJetVeto: drop b-tagged events (they belong to VH/ttH)
+        prod_cat_cut = prod_cat_cut & (~_btag_mask(varcol, njets))
         if do_VH_veto:
             prod_cat_cut = prod_cat_cut & _vh_veto_mask(events)
-        wants_vbf = _CATEGORY_VBF_REQUIREMENT[category]
-        if wants_vbf is not None:
-            is_vbf = vbf_tag(varcol, njets)
-            prod_cat_cut = prod_cat_cut & (is_vbf if wants_vbf else ~is_vbf)
-        prod_cat_cut = prod_cat_cut & (~_btag_mask(varcol, njets))  # btag cut is for VH and ttH categories
+        if category == "vbf":
+            prod_cat_cut = prod_cat_cut & is_vbf
+        elif category == "ggh":
+            prod_cat_cut = prod_cat_cut & (~is_vbf)
 
     if do_vbf_filter_study:
         dy_mask = _dy_vbf_filter_mask(events, process, year)
@@ -355,6 +379,15 @@ def _select(
 def _normalize_jet_args(jj_eta_region, njets_selection):
     # None/"" mean no region cut; accept njets_selection as int (0, 1, 2) too
     return (jj_eta_region or "all"), str(njets_selection)
+
+
+def _check_category(category):
+    if category not in CATEGORIES:
+        raise ValueError(f"Invalid category option! Valid options are: {_quoted(CATEGORIES)}.")
+
+
+# Only these categories look at the VBF tag; bJetVeto and nocat never compute it.
+_CATEGORIES_USING_VBF_TAG = ("vbf", "ggh")
 
 
 def applyRegionCatCuts(
@@ -383,33 +416,22 @@ def applyRegionCatCuts(
     HE/HF jet-pT cut). JES/JER-affected columns are read for `variation`
     (see _make_varcol). Returns the selected events.
     """
+    _check_category(category)
     jj_eta_region, njets_selection = _normalize_jet_args(jj_eta_region, njets_selection)
-    has_vbf_tag = VBF_TAG_FIELD in events.fields
-    if category == "vbf" and njets_selection in ("0", "1") and not has_vbf_tag:
+    if category == "vbf" and njets_selection in ("0", "1") and VBF_TAG_FIELD not in events.fields:
         # the kinematic cut never selects 0/1-jet events: a missing tag column must not pass silently
         raise KeyError(
             f"category='vbf' with njets_selection='{njets_selection}' needs the '{VBF_TAG_FIELD}' column (not loaded)"
         )
 
-    def vbf_tag(varcol, njets):
-        if has_vbf_tag:
-            vbf_cut = ak.fill_none(events[VBF_TAG_FIELD], value=False)
-        else:
-            vbf_cut = (
-                (varcol("jj_mass") > 400) & (_round_for_cut(varcol("jj_dEta")) > 2.5) & (varcol("jet1_pt") > 35)
-            )
-            vbf_cut = ak.fill_none(vbf_cut, value=False)
-        # Optional HE/HF jet pT mitigation, folded directly into the VBF tag.
-        # HE and HF jets get separate thresholds (see _EtaBands).
-        # It migrates events from VBF to ggH but does not change the ggH jets,
-        # so its effect should be evaluated on the VBF events only.
-        if vbf_he_ptcut is not None or vbf_hf_ptcut is not None:
-            vbf_cut = vbf_cut & _he_hf_ptcut_mask(varcol, njets, vbf_he_ptcut, vbf_hf_ptcut)
-        return vbf_cut
+    varcol = _make_varcol(events, variation)
+    is_vbf = None
+    if category in _CATEGORIES_USING_VBF_TAG:
+        is_vbf = _cutbased_vbf_tag(events, varcol, vbf_he_ptcut, vbf_hf_ptcut)
 
     return _select(
-        events, category, region_name, process, variation, do_vbf_filter_study, do_VH_veto,
-        jj_eta_region, njets_selection, year, vbf_tag,
+        events, varcol, category, region_name, process, is_vbf,
+        do_vbf_filter_study, do_VH_veto, jj_eta_region, njets_selection, year,
     )
 
 
@@ -435,6 +457,7 @@ def applyRegionCatCutsByScore(
       > TRANSFORMER_VBF_FRACTION_CUT
     - otherwise tag as ggH
     """
+    _check_category(category)
     jj_eta_region, njets_selection = _normalize_jet_args(jj_eta_region, njets_selection)
     required_fields = {"transf_vbf_score", "transf_ggh_score"}
     missing_fields = sorted(required_fields - set(events.fields))
@@ -444,14 +467,12 @@ def applyRegionCatCutsByScore(
             f"categorization: {missing_fields}"
         )
 
-    def vbf_tag(varcol, njets):
-        vbf_score = ak.fill_none(events["transf_vbf_score"], float("-inf"))
-        ggh_score = ak.fill_none(events["transf_ggh_score"], float("-inf"))
-        return ak.fill_none((vbf_score / (vbf_score + ggh_score)) > TRANSFORMER_VBF_FRACTION_CUT, value=False)
+    varcol = _make_varcol(events, variation)
+    is_vbf = _score_vbf_tag(events) if category in _CATEGORIES_USING_VBF_TAG else None
 
     return _select(
-        events, category, region_name, process, variation, do_vbf_filter_study, do_VH_veto,
-        jj_eta_region, njets_selection, year, vbf_tag,
+        events, varcol, category, region_name, process, is_vbf,
+        do_vbf_filter_study, do_VH_veto, jj_eta_region, njets_selection, year,
     )
 
 
