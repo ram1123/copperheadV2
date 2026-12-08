@@ -4,6 +4,8 @@ and per-sample metadata: nGenEvts, sumGenWgts, sumLHEPdfWgts, negGenWgtFrac, psS
 negGenWgtFrac = fraction of events with genWeight < 0, counted from Events/genWeight over all files.
 psSumwRatio = whole-sample mean of each PSWeight entry (genWeight-weighted; sign(genWeight) for MiNNLO), which
 stage-1 do_ps_wgt divides by; None when the sample has no 4-entry PSWeight (e.g. Herwig7 dummy).
+All per-file reads (MC metadata, chunk steps / data entries) run on the Dask cluster: with --use_gateway, scale the
+Gateway cluster first (e.g. ~50 worker cores); without it, a local 12-worker cluster on the session's cores is used.
 
 How to run (normally via run_analysis_pipeline.sh -m 0, which builds this command):
     python run_prestage.py -y <year> --yaml <dataset.yaml> --NanoAODv <N> \
@@ -18,7 +20,6 @@ import argparse
 import copy
 import glob
 import json
-import multiprocessing
 import os
 import re
 import shutil
@@ -46,18 +47,6 @@ from modules.xrootd_utils import AAA_ERROR_FRAGMENTS, AAA_REDIRECTORS, normalize
 # warnings.filterwarnings("error", module="coffea.*")
 
 dask.config.set({'logging.distributed': 'error'})
-
-
-def _count_events_for_file(fname, n_tries=3):
-    # Retry transient XRootD drops per file so one flaky read doesn't fail the whole sample.
-    for i in range(n_tries):
-        try:
-            with uproot.open(f"{fname}:Events") as tree:
-                return tree.num_entries
-        except Exception as e:
-            if i == n_tries - 1 or not any(frag in str(e) for frag in AAA_ERROR_FRAGMENTS):
-                raise
-            time.sleep(5 * (i + 1))
 
 
 def _minnlo_genweight_metadata_for_file(args):
@@ -276,10 +265,10 @@ def _with_redirector_retries(sample_name: str, kind: str, fn):
             raise
 
 
-def runs_tree_metadata_with_redirector(fnames, host_prefix, attempt, uproot_options, count_neg=True):
+def runs_tree_metadata_with_redirector(fnames, host_prefix, attempt, uproot_options, client, count_neg=True):
     """
     Read per-file genEventSumw/genEventCount (or the nanoAODv6 genEventSumw_/
-    genEventCount_ names) directly with uproot and sum across files.
+    genEventCount_ names) directly with uproot on the Dask workers and sum across files.
 
     Avoids NanoEventsFactory.from_root, whose default mode="virtual" (as of the
     latest coffea) only accepts a single file via uproot.open() and raises on
@@ -302,24 +291,21 @@ def runs_tree_metadata_with_redirector(fnames, host_prefix, attempt, uproot_opti
             "psSumwRatio": None,
         }
 
-    max_n_workers = 20  # NOTE added as a soft cap for stability. Increase if higher throughput is needed.
-    n_workers = min(len(normalized_fnames), multiprocessing.cpu_count(), max_n_workers)
-
     logger.info(
-        f"[prestage] Runs-tree attempt {attempt} reading genEventSumw/genEventCount with {n_workers} workers"
+        f"[prestage] Runs-tree attempt {attempt} reading genEventSumw/genEventCount of "
+        f"{len(normalized_fnames)} files on the Dask cluster"
     )
     worker_args = [(fname, uproot_options, count_neg) for fname in normalized_fnames]
-    with multiprocessing.Pool(processes=n_workers) as pool:
-        for file_sum_gen_wgts, file_n_gen_evts, file_pdf_wgts, (file_neg, file_den), file_ps in pool.imap_unordered(
-            _runs_tree_metadata_for_file,
-            worker_args,
-        ):
-            sum_gen_wgts += file_sum_gen_wgts
-            n_gen_evts += file_n_gen_evts
-            sum_pdf_wgts = _accumulate_pdf_sumw(sum_pdf_wgts, file_pdf_wgts)
-            ps_total = _accumulate_ps_sumw(ps_total, file_ps)
-            n_neg += file_neg
-            n_neg_den += file_den
+    # On the Dask workers, not a local Pool: the session has few reserved cores and the genWeight read dominates.
+    # Results come back in file order, so the sums are reproducible.
+    results = client.gather(client.map(_runs_tree_metadata_for_file, worker_args, pure=False))
+    for file_sum_gen_wgts, file_n_gen_evts, file_pdf_wgts, (file_neg, file_den), file_ps in results:
+        sum_gen_wgts += file_sum_gen_wgts
+        n_gen_evts += file_n_gen_evts
+        sum_pdf_wgts = _accumulate_pdf_sumw(sum_pdf_wgts, file_pdf_wgts)
+        ps_total = _accumulate_ps_sumw(ps_total, file_ps)
+        n_neg += file_neg
+        n_neg_den += file_den
 
     logger.info(
         f"[prestage] Runs-tree attempt {attempt} succeeded to read metadata with {host_prefix}"
@@ -333,9 +319,9 @@ def runs_tree_metadata_with_redirector(fnames, host_prefix, attempt, uproot_opti
     }
 
 
-def minnlo_genweight_metadata_with_redirector(fnames, host_prefix, attempt, uproot_options, count_neg=True):
+def minnlo_genweight_metadata_with_redirector(fnames, host_prefix, attempt, uproot_options, client, count_neg=True):
     """
-    Read MiNNLO genWeight metadata directly with uproot.
+    Read MiNNLO genWeight metadata directly with uproot on the Dask workers.
 
     MiNNLO samples can have spurious genWeight magnitudes, so this keeps only
     the signs while avoiding multi-file NanoEvents input in virtual mode.
@@ -358,24 +344,18 @@ def minnlo_genweight_metadata_with_redirector(fnames, host_prefix, attempt, upro
             "psSumwRatio": None,
         }
 
-    max_n_workers = 20  # NOTE added as a soft cap for stability. Increase if higher throughput is needed.
-    n_workers = min(len(normalized_fnames), multiprocessing.cpu_count(), max_n_workers)
-
     logger.info(
-        f"[prestage] MiNNLO attempt {attempt} reading genWeight with {n_workers} workers"
+        f"[prestage] MiNNLO attempt {attempt} reading genWeight of {len(normalized_fnames)} files on the Dask cluster"
     )
     worker_args = [(fname, uproot_options, count_neg) for fname in normalized_fnames]
-    with multiprocessing.Pool(processes=n_workers) as pool:
-        for file_sum_gen_wgts, file_n_gen_evts, file_pdf_wgts, (file_neg, file_den), file_ps in pool.imap_unordered(
-            _minnlo_genweight_metadata_for_file,
-            worker_args,
-        ):
-            sum_gen_wgts += file_sum_gen_wgts
-            n_gen_evts += file_n_gen_evts
-            sum_pdf_wgts = _accumulate_pdf_sumw(sum_pdf_wgts, file_pdf_wgts)
-            ps_total = _accumulate_ps_sumw(ps_total, file_ps)
-            n_neg += file_neg
-            n_neg_den += file_den
+    results = client.gather(client.map(_minnlo_genweight_metadata_for_file, worker_args, pure=False))
+    for file_sum_gen_wgts, file_n_gen_evts, file_pdf_wgts, (file_neg, file_den), file_ps in results:
+        sum_gen_wgts += file_sum_gen_wgts
+        n_gen_evts += file_n_gen_evts
+        sum_pdf_wgts = _accumulate_pdf_sumw(sum_pdf_wgts, file_pdf_wgts)
+        ps_total = _accumulate_ps_sumw(ps_total, file_ps)
+        n_neg += file_neg
+        n_neg_den += file_den
 
     logger.info(
         f"[prestage] MiNNLO attempt {attempt} succeeded to read genWeight metadata with {host_prefix}"
@@ -832,21 +812,8 @@ if __name__ == "__main__":
                 "n_files_used" : len(fnames),
                 "bad_files" : bad_files,
             }
-            if is_data:  # data sample
-                def _read_data_entries(host_prefix, attempt):
-                    file_input = normalize_paths(fnames, host_prefix)
-                    logger.info(
-                        f"[prestage] data sample {sample_name}: attempt {attempt} using {host_prefix}"
-                    )
-                    logger.debug(f"file_input: {file_input}")
-                    futures = client.map(_count_events_for_file, file_input)
-                    return sum(client.gather(futures))
-
-                data_entries = _with_redirector_retries(sample_name, "data sample", _read_data_entries)
-                preprocess_metadata["data_entries"] = data_entries
-                total_events += data_entries
-                logger.info(f"[prestage] data sample {sample_name}: success, entries = {data_entries}")
-            else: # if MC
+            # data_entries is filled after preprocess, from its per-file num_entries
+            if not is_data:  # MC
                 def _read_mc_metadata(host_prefix, attempt):
                     if "MiNNLO" in sample_name: # We have spurious gen weight issue. ref: https://cms-talk.web.cern.ch/t/huge-event-weights-in-dy-powhegminnlo/8718/9
                         return minnlo_genweight_metadata_with_redirector(
@@ -854,12 +821,14 @@ if __name__ == "__main__":
                             host_prefix=host_prefix,
                             attempt=attempt,
                             uproot_options={"timeout": 4 * 2400},
+                            client=client,
                         )
                     return runs_tree_metadata_with_redirector(
                         fnames=fnames,
                         host_prefix=host_prefix,
                         attempt=attempt,
                         uproot_options={"timeout": 4 * 2400},
+                        client=client,
                     )
 
                 mc_metadata = _with_redirector_retries(sample_name, "MC sample", _read_mc_metadata)
@@ -887,6 +856,13 @@ if __name__ == "__main__":
                 skip_bad_files=args.skipBadFiles,
             )
             pre_stage_data = files_available
+
+            if is_data:
+                # preprocess already opened every file; a separate counting pass would read them all again
+                data_entries = sum(f["num_entries"] for f in pre_stage_data[sample_name]["files"].values())
+                preprocess_metadata["data_entries"] = data_entries
+                total_events += data_entries
+                logger.info(f"[prestage] data sample {sample_name}: success, entries = {data_entries}")
 
             # add in metadata
             pre_stage_data[sample_name]['metadata'] = preprocess_metadata
