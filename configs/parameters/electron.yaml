@@ -1,4 +1,4 @@
-electron_pt_cut: # electron-veto pT threshold [GeV]
+electron_pt_cut: # electron-veto pT threshold [GeV]; Run 2 with do_lepton_ip_veto uses electron_pt_cut_lepton_ip_veto
   2016preVFP: 20.0
   2016postVFP: 20.0
   '2017': 20.0
@@ -58,7 +58,7 @@ electron_id_v12: # The keys are same for v12 and v15
   "2024": mvaIso_WP80
   "2025": mvaIso_WP80
   "2026": mvaIso_WP80
-electron_iso_cut: # electron-veto pfRelIso03_all; used for Run-2 (incl. RERECO) only
+electron_iso_cut: # electron-veto pfRelIso03_all; Run 2 (incl. RERECO) only, and only with do_lepton_ip_veto (as on main)
   2016preVFP: 0.25
   2016postVFP: 0.25
   "2017": 0.25
@@ -73,7 +73,7 @@ electron_iso_cut: # electron-veto pfRelIso03_all; used for Run-2 (incl. RERECO) 
   "2024": 0.25
   "2025": 0.25
   "2026": 0.25
-electron_miniiso_cut: # electron-veto miniPFRelIso_all (loose); used for Run-3 only
+electron_miniiso_cut: # electron-veto miniPFRelIso_all (loose); Run 3 only, always applied
   2016preVFP: 0.4
   2016postVFP: 0.4
   "2017": 0.4
@@ -148,3 +148,18 @@ electron_dz_cut_endcap: # |dz| [cm]
   "2024": 0.2
   "2025": 0.2
   "2026": 0.2
+electron_pt_cut_lepton_ip_veto: # Run-2 electron-veto pT threshold used only with switch do_lepton_ip_veto (as on main); Run 3 always uses electron_pt_cut
+  2016preVFP: 10.0
+  2016postVFP: 10.0
+  '2017': 10.0
+  '2018': 10.0
+  2016_RERECO: 10.0
+  '2017_RERECO': 10.0
+  '2018_RERECO': 10.0
+  2022preEE: 10.0
+  2022postEE: 10.0
+  "2023": 10.0
+  "2023BPix": 10.0
+  "2024": 10.0
+  "2025": 10.0
+  "2026": 10.0

@@ -1238,7 +1238,7 @@ class EventProcessor(processor.ProcessorABC):
             events["Muon", "pt_roch"] = events.Muon.pt
 
         # Optional lepton/IP veto (switch do_lepton_ip_veto, default off = official selection):
-        # muon IP cuts + exactly-2-loose-muons veto. The electron veto is independent of this switch.
+        # muon IP cuts + exactly-2-loose-muons veto; for Run 2 also the electron iso/IP veto cuts (as on main).
         # Cut values: configs/parameters/muon.yaml.
         do_lepton_ip_veto = self.config["switches"].get("do_lepton_ip_veto", False)
         # do_muon_ip_cut: muon IP cuts alone (no extra lepton vetoes), to separate the two effects
@@ -1427,28 +1427,33 @@ class EventProcessor(processor.ProcessorABC):
         logger.debug(f"electron_id: {electron_id}")
         # Veto events with good quality electrons; VBF and ggH categories need zero electrons
         ecal_gap = (1.44 < abs(events.Electron.eta)) & (1.57 > abs(events.Electron.eta)) # Source: line 460 of https://cms.cern.ch/iCMS/analysisadmin/cadilines?id=1973&ancode=EGM-17-001&tp=an&line=EGM-17-001
-        # Always-on electron veto (same for every switch profile): WP90 ID, pT/eta, ECAL gap removed,
-        # loose isolation and EGM-style IP cuts split barrel/endcap on supercluster eta
-        # Isolation: Run-2 keeps pfRelIso03_all < electron_iso_cut; Run-3 uses miniPFRelIso_all < electron_miniiso_cut
-        # (is_run2 is False for "2017_RERECO"/"2018_RERECO", hence the explicit RERECO check)
-        if is_run2(year) or "RERECO" in year:
-            electron_iso = events.Electron.pfRelIso03_all < self.config["electron_iso_cut"]
-        else:
-            electron_iso = events.Electron.miniPFRelIso_all < self.config["electron_miniiso_cut"]
-        ele_is_barrel = abs(events.Electron.eta + events.Electron.deltaEtaSC) < 1.479
-        electron_ip = ak.where(
-            ele_is_barrel,
-            (abs(events.Electron.dxy) < self.config["electron_dxy_cut_barrel"]) & (abs(events.Electron.dz) < self.config["electron_dz_cut_barrel"]),
-            (abs(events.Electron.dxy) < self.config["electron_dxy_cut_endcap"]) & (abs(events.Electron.dz) < self.config["electron_dz_cut_endcap"]),
+        # Run 3: one veto for every switch profile (miniPFRelIso_all + EGM IP cuts always on).
+        # Run 2 (incl. RERECO, for which is_run2 is False): kept as on main, iso/IP cuts only with do_lepton_ip_veto.
+        run2_ele_veto = is_run2(year) or "RERECO" in year
+        apply_ele_iso_ip = do_lepton_ip_veto or not run2_ele_veto
+        electron_pt_cut = (
+            self.config["electron_pt_cut_lepton_ip_veto"] if (run2_ele_veto and do_lepton_ip_veto)
+            else self.config["electron_pt_cut"]
         )
         electron_selection = (
-            (events.Electron.pt > self.config["electron_pt_cut"])
+            (events.Electron.pt > electron_pt_cut)
             & (abs(events.Electron.eta) < self.config["electron_eta_cut"])
             & events.Electron[electron_id]
             & ~ecal_gap # reject electrons in ecal gap region, as specified in table 3.5 of AN-19-124
-            & electron_iso
-            & electron_ip
         )
+        if apply_ele_iso_ip:
+            if run2_ele_veto:
+                electron_iso = events.Electron.pfRelIso03_all < self.config["electron_iso_cut"]
+            else:
+                electron_iso = events.Electron.miniPFRelIso_all < self.config["electron_miniiso_cut"]
+            # EGM-style IP cuts, split barrel/endcap on supercluster eta
+            ele_is_barrel = abs(events.Electron.eta + events.Electron.deltaEtaSC) < 1.479
+            electron_ip = ak.where(
+                ele_is_barrel,
+                (abs(events.Electron.dxy) < self.config["electron_dxy_cut_barrel"]) & (abs(events.Electron.dz) < self.config["electron_dz_cut_barrel"]),
+                (abs(events.Electron.dxy) < self.config["electron_dxy_cut_endcap"]) & (abs(events.Electron.dz) < self.config["electron_dz_cut_endcap"]),
+            )
+            electron_selection = electron_selection & electron_iso & electron_ip
         nelectrons = ak.sum(electron_selection, axis=1)
         electron_veto = (nelectrons == 0)
         self.selection.add("electron_veto", electron_veto)

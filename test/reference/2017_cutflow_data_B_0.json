@@ -44,15 +44,15 @@
         "individual": 1675
     },
     "electron_veto": {
-        "cumulative": 1664,
-        "individual": 5416
+        "cumulative": 1663,
+        "individual": 5415
     },
     "HemVeto": {
-        "cumulative": 1664,
+        "cumulative": 1663,
         "individual": 5420
     },
     "PV_npvsGood": {
-        "cumulative": 1664,
+        "cumulative": 1663,
         "individual": 5420
     },
     "nmuons": {

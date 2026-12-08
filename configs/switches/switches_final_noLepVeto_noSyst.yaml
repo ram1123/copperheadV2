@@ -1,10 +1,10 @@
 # switches_final.yaml with do_lepton_ip_veto OFF and NO systematics (do_jec_unc, do_jer_unc, do_pdf,
 # save_all_weight_variations, save_muon_roccor_variations, do_save_partial_weights, do_add_jet_ID_vars
-# set as in switches_official.yaml). Electron veto is always on. Everything else = switches_final.yaml.
+# set as in switches_official.yaml). Run-3 electron veto always on. Everything else = switches_final.yaml.
 # FINAL-RESULTS stage-1 switches: switches_official_systematics_FatJet.yaml (Nov14 reference) plus
 #  - do_ps_wgt on for Run 3 (needs PS-aware prestage, e.g. LumiSplitNov14PS / scripts/add_ps_sumw_to_prestage.py)
 #  - do_jec_residual_freeze on for 2025/2026 too (no 2025/26 JME-specific rec -> follow 2024)
-#  - do_lepton_ip_veto on: selected-muon IP + exactly-2 loose muons (pT > 10 GeV); the electron veto (pT > 10, WP90, miniIso < 0.4, IP) is always on
+#  - do_lepton_ip_veto on: selected-muon IP + exactly-2 loose muons (pT > 10 GeV); the Run-3 electron veto (pT > 10, WP80, miniIso < 0.4, IP) is always on; Run 2 adds electron iso/IP (pT > 10) only with this switch, as on main
 switches:
     save_full_muon_detail:
         '2016preVFP': false
@@ -18,7 +18,7 @@ switches:
         "2024": false
         "2025": false
         "2026": false
-    do_lepton_ip_veto: # muon IP cut + exactly-2-loose-muons veto (configs/parameters/muon.yaml); electron veto is always on, independent of this switch
+    do_lepton_ip_veto: # muon IP cut + exactly-2-loose-muons veto (configs/parameters/muon.yaml); Run 2: also the electron iso/IP veto cuts (pT > 10 GeV), as on main; the Run-3 electron veto does not depend on this switch
         '2016preVFP': false
         '2016postVFP': false
         '2017': false

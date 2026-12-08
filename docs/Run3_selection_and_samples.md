@@ -37,7 +37,7 @@ No MUO scale factor covers the IP cuts yet.*
 | ------------ | --------------------------------------------------------------------------- |
 | **Electron** | $p_T >$ 10 GeV and $\lvert\eta\rvert < 2.5$                                  |
 | -     | Ignore electrons in 1.44 < $\lvert\eta\rvert$ < 1.57                                 |
-| -     | Pass WP90 MVA-based ID (`mvaIso_WP90`)                                               |
+| -     | Pass WP80 MVA-based ID (`mvaIso_WP80`)                                               |
 | -     | Loose isolation: `miniPFRelIso_all` < 0.4                                            |
 | -     | Impact parameter: barrel ($\lvert\eta + \Delta\eta_{SC}\rvert < 1.479$) $\lvert d_{xy}\rvert < 0.05$ cm, $\lvert d_{z}\rvert < 0.10$ cm; endcap $\lvert d_{xy}\rvert < 0.10$ cm, $\lvert d_{z}\rvert < 0.20$ cm |
 | -     | Veto events with electrons passing this pre-selection                                |
