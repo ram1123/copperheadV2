@@ -113,6 +113,7 @@ nav:
     - Getting Started:
           - Introduction and Setup: Introduction.md
           - Snakemake Workflow: workflow_management.md
+          - CVMFS on a Local Machine: local_cvmfs_setup.md
           - Known Issues: known_issues.md
     - Pipeline:
           - Selection and Samples:
