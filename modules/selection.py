@@ -27,7 +27,8 @@ _MASS_REGION_WINDOWS = {
 
 # Production categories (see _select):
 #   nocat        all events, no cut
-#   bJetVeto     events with no b-tagged jets (b-tagged events belong to VH/ttH)
+#   bJetVeto     events passing the VH/ttH veto: no b-tagged jets, and, if
+#                do_VH_veto, no fat jet and MET < 150 GeV (_other_production_veto)
 #     vbf        bJetVeto events that are VBF-tagged
 #     ggh        bJetVeto events that are not VBF-tagged
 # so vbf + ggh = bJetVeto.
@@ -192,21 +193,24 @@ def _make_varcol(events, variation):
     return varcol
 
 
-def _vh_veto_mask(events):
-    # fatjet and MET veto for VH: nfatJets_drmuon == 0 and MET_pt < 150 GeV
-    logger.debug("Applying VH veto!")
-    fatjet_veto = ak.fill_none((events.nfatJets_drmuon == 0), value=False)
-    met_veto = ak.fill_none((events.MET_pt < 150), value=False)
-    return fatjet_veto & met_veto
+def _other_production_veto(events, varcol, njets, do_VH_veto):
+    """Pass mask for events NOT claimed by other Higgs production modes (VH, ttH).
 
-
-def _btag_mask(varcol, njets):
-    # b-tagged events belong to the VH and ttH categories
-    btagLoose_filter = ak.fill_none((varcol("nBtagLoose") >= 2), value=False)
-    btagMedium_filter = ak.fill_none((varcol("nBtagMedium") >= 1), value=False) & ak.fill_none(
-        (njets >= 2), value=False
+    Always: the b-jet veto. Drop events with >= 2 loose b-tagged jets, or >= 1
+    medium b-tagged jet together with >= 2 jets.
+    If do_VH_veto: also drop events with a fat jet (nfatJets_drmuon > 0) or
+    MET_pt >= 150 GeV. These columns are only read when the VH veto is on.
+    """
+    btag_loose = ak.fill_none(varcol("nBtagLoose") >= 2, value=False)
+    btag_medium = ak.fill_none(varcol("nBtagMedium") >= 1, value=False) & ak.fill_none(
+        njets >= 2, value=False
     )
-    return btagLoose_filter | btagMedium_filter
+    keep = ~(btag_loose | btag_medium)
+    if do_VH_veto:
+        logger.debug("Applying VH veto!")
+        keep = keep & ak.fill_none(events.nfatJets_drmuon == 0, value=False)
+        keep = keep & ak.fill_none(events.MET_pt < 150, value=False)
+    return keep
 
 
 def _dy_vbf_filter_mask(events, process, year):
@@ -354,10 +358,8 @@ def _select(
 
     # do category cut (see CATEGORIES)
     if category != "nocat":
-        # vbf, ggh and bJetVeto: drop b-tagged events (they belong to VH/ttH)
-        prod_cat_cut = prod_cat_cut & (~_btag_mask(varcol, njets))
-        if do_VH_veto:
-            prod_cat_cut = prod_cat_cut & _vh_veto_mask(events)
+        # vbf, ggh and bJetVeto: drop events that belong to VH/ttH
+        prod_cat_cut = prod_cat_cut & _other_production_veto(events, varcol, njets, do_VH_veto)
         if category == "vbf":
             prod_cat_cut = prod_cat_cut & is_vbf
         elif category == "ggh":
