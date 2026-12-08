@@ -56,7 +56,6 @@ from src.corrections.jet import (
     get_jet_variation,
     get_puId,
     jet_id,
-    jet_id_mask,
     jet_puid,
 )
 from src.corrections.muon_sf import add_muon_sfs_correctionlib, muon_sfs_stat_syst_correctionlib
@@ -1007,7 +1006,7 @@ class EventProcessor(processor.ProcessorABC):
         year = self.config["year"]
         min_sel = (
             (jets.pt > 15)
-            & jet_id(jets, self.config, year=year, jet_id_key="jet_veto_map_jet_id")
+            & jet_id(jets, self.config, year, self.config["jet_veto_map_jet_id"])
             & ((jets.chEmEF + jets.neEmEF) < 0.9)
         )
         # jets failing min_sel are looked up at (0, 0): never outside the map range; result forced to 0 below
@@ -1658,7 +1657,7 @@ class EventProcessor(processor.ProcessorABC):
                 & (fatJets.particleNetWithMass_WvsQCD > 0.75) # W vs QCD discriminator
             )
             # tight ID: FatJet_jetId if present, else JME correctionlib AK8PUPPI_Tight (Run 3 v15) / custom (Run 2)
-            fatjet_selection = fatjet_selection & jet_id_mask(fatJets, self.config, year, "tight", jet_type="AK8")
+            fatjet_selection = fatjet_selection & jet_id(fatJets, self.config, year, "tight", jet_type="AK8")
 
             fatJets = fatJets[fatjet_selection]
             nfatJets_pre = ak.num(fatJets, axis=1)
@@ -2803,7 +2802,7 @@ class EventProcessor(processor.ProcessorABC):
         # ------------------------------------------------------------#
         # Apply jetID and PUID
         # ------------------------------------------------------------#
-        pass_jet_id = jet_id(jets, self.config, year)
+        pass_jet_id = jet_id(jets, self.config, year, self.config["jet_id"])
 
         logger.debug(f"jet loop NanoAODv: {NanoAODv}")
         logger.debug(f"dnn_year: {dnn_year}")

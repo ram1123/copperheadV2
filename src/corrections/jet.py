@@ -16,7 +16,7 @@ def printCorrObjInputs(corr_obj):
     input_names = [inp.name for inp in corr_obj.inputs]
     logger.debug(f"printCorrObjInputs names: \n {input_names}")
 
-def correctionlib_jet_id(jets, config, wp):
+def _jme_json_jet_id(jets, config, wp):
     """Run-3 jet ID from the JME jetid.json (config["jet_id_json_files"]) for AK4 or AK8 jets, used for
     NanoAOD without a jetId branch (v15). wp: correction name, e.g. "AK4PUPPI_Tight",
     "AK4PUPPI_TightLeptonVeto", "AK8PUPPI_Tight". Returns a bool mask (correction value == 1)."""
@@ -30,7 +30,7 @@ def correctionlib_jet_id(jets, config, wp):
     return corr.evaluate(*[inputs[i.name] for i in corr.inputs]) == 1
 
 
-def custom_jet_id(jets, year, jet_type="AK4PUPPI"):
+def _run2_ul_jet_id(jets, year, jet_type="AK4PUPPI"):
     """
     https://twiki.cern.ch/twiki/bin/view/CMS/JetID13TeVUL#Preliminary_Recommendations_for
 
@@ -117,15 +117,15 @@ def custom_jet_id(jets, year, jet_type="AK4PUPPI"):
 JET_ID_WPS = ("tight", "tightFailLepVeto", "tightPassLepVeto")
 
 
-def jet_id_mask(jets, config, year, wp, jet_type="AK4"):
+def jet_id(jets, config, year, wp, jet_type="AK4"):
     """
     Single jet-ID dispatcher for AK4 and AK8 (FatJet) jets; returns the mask for `wp` (JET_ID_WPS).
       - jetId branch, Run 2 (AK4) or any run (AK8): tight = jetId>=2, tightFailLepVeto = jetId==2,
         tightPassLepVeto = jetId==6
       - jetId branch, Run 3 AK4 (NanoAOD v12): tight bit + JME HE/HF fix
         (https://twiki.cern.ch/twiki/bin/view/CMS/JetID13p6TeV#nanoAOD_Flags)
-      - no jetId, Run 2: custom_jet_id (UL tight WP formula)
-      - no jetId, Run 3 (NanoAOD v15): JME jetid.json via correctionlib_jet_id (AK4PUPPI_* / AK8PUPPI_*)
+      - no jetId, Run 2: _run2_ul_jet_id (UL tight WP formula)
+      - no jetId, Run 3 (NanoAOD v15): JME jetid.json via _jme_json_jet_id (AK4PUPPI_* / AK8PUPPI_*)
     """
     if year is None:
         raise ValueError("Year must be specified for jet ID determination.")
@@ -152,25 +152,19 @@ def jet_id_mask(jets, config, year, wp, jet_type="AK4"):
         )
         lepveto = ak.where(abs_eta <= 2.7, tight & (jets.muEF < 0.8) & (jets.chEmEF < 0.8), tight)
     elif is_run2(year):
-        tight, lepveto = custom_jet_id(jets, year)
+        tight, lepveto = _run2_ul_jet_id(jets, year)
     else:
         prefix = "AK4PUPPI" if jet_type == "AK4" else "AK8PUPPI"
-        tight = correctionlib_jet_id(jets, config, f"{prefix}_Tight")
+        tight = _jme_json_jet_id(jets, config, f"{prefix}_Tight")
         if wp == "tight":  # skip the lepton-veto evaluation when it is not needed
             return tight
-        lepveto = correctionlib_jet_id(jets, config, f"{prefix}_TightLeptonVeto")
+        lepveto = _jme_json_jet_id(jets, config, f"{prefix}_TightLeptonVeto")
 
     return {
         "tight": tight,
         "tightFailLepVeto": tight & ~lepveto,
         "tightPassLepVeto": tight & lepveto,
     }[wp]
-
-
-def jet_id(jets, config, year=None, jet_id_key="jet_id"):
-    """AK4 jet ID with the working point from config[jet_id_key] (configs/parameters/jet.yaml;
-    falls back to config["jet_id"]). See jet_id_mask for the per-NanoAOD definitions."""
-    return jet_id_mask(jets, config, year, config.get(jet_id_key, config["jet_id"]), jet_type="AK4")
 
 
 def btag_jet_selection(jets, config, year, clean=None):
@@ -201,7 +195,7 @@ def btag_jet_selection(jets, config, year, clean=None):
     if year is None:
         raise ValueError("Year must be specified for b-tag jet selection.")
     btag_pt_cut = jets.pt > config["btag_jet_pt_cut"]
-    btag_id_cut = jet_id(jets, config, year=year, jet_id_key="btag_jet_id")
+    btag_id_cut = jet_id(jets, config, year, config["btag_jet_id"])
     if clean is None:
         clean = ak.ones_like(jets.pt, dtype=bool)    
     if is_run3(year):
@@ -434,8 +428,8 @@ def applyHemVeto(jets, run, event_num, config, is_mc: bool, NanoAODv: int):
     year = config["year"]
     if not is_run2(year):
         raise ValueError(f"HEM veto is defined only for Run 2 (2018 UL); got year {year!r}")
-    pass_tight = jet_id_mask(jets, config, year, "tight")
-    pass_tight_lepveto = jet_id_mask(jets, config, year, "tightPassLepVeto")
+    pass_tight = jet_id(jets, config, year, "tight")
+    pass_tight_lepveto = jet_id(jets, config, year, "tightPassLepVeto")
 
     puId = get_puId(jets)
     # jet puid selection
