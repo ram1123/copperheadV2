@@ -58,7 +58,6 @@ from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 import awkward as ak
-import dask_awkward as dak
 import pandas as pd
 import pyarrow.parquet as pq
 
@@ -295,7 +294,7 @@ def load_process_events(process: str, parquet_files: List[str], categorizer: str
         logger.debug("%s: columns not in stage-1 output, not read: %s", process, absent)
     fields = [f for f in fields if f in available]
 
-    return dak.from_parquet(parquet_files, columns=fields).compute()
+    return ak.from_parquet(parquet_files, columns=fields)
 
 
 def empty_yield_row(process, year, category, region, jj_eta_region, njets_selection, categorizer):
