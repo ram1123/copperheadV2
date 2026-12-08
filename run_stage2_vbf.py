@@ -43,6 +43,17 @@ from coffea.nanoevents import BaseSchema
 from modules import selection
 from modules.dask_utils import enable_safe_coffea_progress, get_dask_client
 from modules.utils import get_compacted_path, logger, fillEventNans
+from modules.vbf_dnn_features import STORED_EXTRA, compute_extra_features, is_extra_feature, required_columns
+from MVA_training.VBF_run3.utils.pre_scale_cleaning import pre_scaling_clean
+
+# Columns pre_scaling_clean reads (training applies it before scaling; inference must match)
+PRE_SCALING_COLUMNS = (
+    "dimuon_mass", "dimuon_pt", "dimuon_rapidity", "dimuon_ebe_mass_res", "dimuon_ebe_mass_res_rel",
+    "dimuon_cos_theta_cs", "dimuon_phi_cs", "jet1_pt_nominal", "jet1_eta_nominal", "jet1_phi_nominal",
+    "jet2_pt_nominal", "jet2_eta_nominal", "jet2_phi_nominal", "jj_mass_nominal", "jj_dEta_nominal",
+    "nsoftjets5_nominal", "htsoft2_nominal", "rpt_nominal", "ll_zstar_log_nominal",
+    "mmj_min_dEta_nominal", "pt_centrality_nominal",
+)
 from modules.sample_config import get_bkg_sig_dicts
 from modules.systematics import (  # noqa: F401
     discover_shape_systs,
@@ -229,6 +240,7 @@ NOMINAL_SELECTION_VARIABLES = {
 #     never passes (applyRegionCatCuts defaults it to False)
 # Include them opportunistically instead of requiring them.
 OPTIONAL_SELECTION_VARIABLES = {
+    selection.VBF_TAG_FIELD,  # only in dedicated tagged ntuples (replaces the kinematic VBF cut)
     "gjj_mass",
     "nfatJets_drmuon",
     "MET_pt",
@@ -487,6 +499,30 @@ class CoffeaStage2VBFProcessor(processor.ProcessorABC):
         }
         self.no_scale_features = NO_SCALE_FEATURES | self.year_onehot_features
 
+    def add_extra_features(self, events, syst_variations, year):
+        """Attach derived DNN inputs (modules/vbf_dnn_features.py) as {name}_{variation} fields."""
+        # stored extended jet columns: None (empty jet set) -> the training fill, for every variation present
+        for f in (f for f in self.training_features if f in STORED_EXTRA):
+            base = f[: -len("_nominal")] if f.endswith("_nominal") else f
+            for col in [c for c in events.fields if c == base or c.startswith(base + "_")]:
+                values = ak.to_numpy(ak.materialize(events[col]), allow_missing=True)
+                values = np.ma.filled(np.ma.asarray(values, dtype=np.float64), np.nan)
+                events = ak.with_field(events, np.where(np.isfinite(values), values, STORED_EXTRA[f][1]), col)
+        extra = [f for f in self.training_features if is_extra_feature(f)]
+        if not extra:
+            return events
+        feat_vars = ["nominal"] if self.use_nominal_dnn_features_for_systs else list(syst_variations)
+        arrays = {}
+        for col in required_columns(extra, feat_vars, events.fields, years=[year]):
+            values = ak.to_numpy(ak.materialize(events[col]), allow_missing=True)
+            if np.ma.isMaskedArray(values):
+                values = values.astype(np.float64).filled(np.nan)
+            arrays[col] = values
+        for var in dict.fromkeys(["nominal", *feat_vars]):
+            for name, values in compute_extra_features(arrays, extra, var, year=year).items():
+                events = ak.with_field(events, values, name)
+        return events
+
     def evaluate_scores(self, events, variation, year):
         fields = set(events.fields)
         event_numbers = ak.to_numpy(ak.materialize(events.event))
@@ -527,6 +563,27 @@ class CoffeaStage2VBFProcessor(processor.ProcessorABC):
             fill_value = -10.0 if "phi" in feature else 0.0
             values = ak.fill_none(values, fill_value)
             columns[feature] = ak.to_numpy(values)
+
+        # Same sentinels as training (keyed by nominal names): no-op unless njets<2 or non-finite.
+        # Gate on the njets of the same variation as the inputs (JES/JER move events across njets).
+        if "njets_nominal" in fields:
+            njets_src = feature_name_for_variation(
+                "njets_nominal", variation, fields,
+                allow_nominal_fallback=self.allow_nominal_feature_fallback, warn=False,  # muon-only systs: nominal
+            )
+            if njets_src != f"njets_{variation}" and f"jet1_pt_{variation}" in fields:
+                raise KeyError(f"[evaluate_scores] jet variation '{variation}' has no njets_{variation} column")
+            clean = pd.DataFrame({f: np.asarray(v, dtype=np.float64) for f, v in columns.items()})
+            for c in PRE_SCALING_COLUMNS:
+                if c not in clean.columns:  # non-feature input: only feeds other features' sentinels
+                    clean[c] = (ak.to_numpy(ak.fill_none(ak.materialize(events[c]), np.nan)).astype(np.float64)
+                                if c in fields else np.nan)
+            clean["njets_nominal"] = ak.to_numpy(ak.fill_none(ak.materialize(events[njets_src]), 0))
+            clean = pre_scaling_clean(clean)
+            for f in columns:
+                columns[f] = clean[f].to_numpy()
+        else:
+            logger.warning("[evaluate_scores] njets_nominal not loaded; training sentinels not applied.")
 
         if logger.isEnabledFor(logging.DEBUG):
             n_preview = min(5, n_events)
@@ -690,6 +747,8 @@ class CoffeaStage2VBFProcessor(processor.ProcessorABC):
             #     }
             # ]
 
+        events = self.add_extra_features(events, syst_variations, year)
+
         variations = []
         for weight_variation, syst_variation in itertools.product(
             wgt_variations,
@@ -738,6 +797,14 @@ class CoffeaStage2VBFProcessor(processor.ProcessorABC):
             category= "vbf"
             sel_cols = columns_for_selection(category, variation, events.fields)
             needed_cols = set(sel_cols + [weight_variation])
+            # DNN-input sentinels key on njets (evaluate_scores); dimuon_rapidity feeds them
+            needed_cols.update(c for c in ("njets_nominal", "dimuon_rapidity") if c in events.fields)
+            if "njets_nominal" in events.fields:
+                needed_cols.add(feature_name_for_variation(
+                    "njets_nominal",
+                    "nominal" if self.use_nominal_dnn_features_for_systs else variation,
+                    events.fields, allow_nominal_fallback=self.allow_nominal_feature_fallback, warn=False,
+                ))
             if divide_dy_sample and self.dy_matched_jets == "reco_012":
                 needed_cols.update(RECO_MATCH_FIELDS)
             if self.use_transformer_vbf_channel:
@@ -1140,11 +1207,9 @@ if __name__ == "__main__":
         "--jj_eta_region",
         dest="jj_eta_region",
         default="all",
-        # Only the two-jet (PAIR_JJ_ETA_REGIONS) options are offered here, not
-        # SINGLE_JET_ETA_REGIONS: this script's VBF category always requires >=2 real jets
-        # (jj_mass/jj_dEta in vbf_cut), so a njets==1 single-jet region would silently select
-        # zero events rather than doing anything useful.
-        choices=["all"] + selection.PAIR_JJ_ETA_REGIONS,
+        # No SINGLE_JET_ETA_REGIONS: the kinematic vbf_cut needs >=2 jets. NJETS_REGIONS only make
+        # sense on ntuples with vbf_tag_override (selection raises otherwise).
+        choices=["all"] + selection.PAIR_JJ_ETA_REGIONS + selection.NJETS_REGIONS,
         action="store",
         help=(
             "Restrict the VBF category selection to a dijet |eta| phase space "

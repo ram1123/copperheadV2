@@ -12,8 +12,20 @@ Design goals:
 - Deterministic CV split based on event number (optionally hashed shuffle)
 - Supports per-year process names (DY etc)
 - Produces ONE combined dataset across requested years
+- Derived features listed in modules/vbf_dnn_features.py (e.g. mmj1_mass_nominal) are built
+  from their stored inputs by the same function stage-2 uses (nominal only here)
 
-Example:
+How to run (repo root, default pixi env; --use-dask-gateway needs a running Gateway cluster):
+    ./run_in_pixi.sh default python MVA_training/VBF_run3/preprocess_dnn.py --config <yaml> \\
+        --base-path <.../stage1_output> --tag <label> --years <years> [--use-dask-gateway]
+
+Example (2024, new-feature superset):
+    ./run_in_pixi.sh default python MVA_training/VBF_run3/preprocess_dnn.py \\
+        --config configs/dnn_run3_vbf_newfeat_superset.yaml --use-dask-gateway --years 2024 \\
+        --base-path /work/projects/hmm/shar1172/hmm_ntuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Oct26_tightPassLepVeto_OfficialRecomendation_Systematics_LumiSplit/stage1_output \\
+        --tag Run3_nanoAODv15_FilterEvents_Oct26_tightPassLepVeto_OfficialRecomendation_Systematics_LumiSplit_DNN2024NewFeat
+
+Older example:
 python preprocess_dnn.py \
   --config configs/dnn_run3_vbf.yaml \
   --base-path /depot/cms/hmm/shar1172/hmm_ntuples/copperheadV1clean/Run3_nanoAODv12_23Jan_JVMFilterJets/stage1_output \
@@ -27,6 +39,8 @@ import glob as _glob
 import json
 import os
 import pickle
+import time
+from concurrent.futures import CancelledError
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
@@ -38,6 +52,7 @@ import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 import yaml
+from distributed.comm.core import CommClosedError
 from modules.dask_utils import close_dask_client, get_dask_client
 from modules.git_utils import get_git_commit, get_git_state
 from modules.selection import applyRegionCatCuts
@@ -48,10 +63,18 @@ from modules.systematics import (
     canonical_variation_name,
     resolve_variation_columns,
     select_variations,
+    split_variation,
     stage2_shape_variations,
     variation_column_name,
 )
 from modules.utils import logger
+from modules.vbf_dnn_features import (
+    STORED_EXTRA,
+    compute_extra_features,
+    fill_stored_extra,
+    is_extra_feature,
+    nominal_input_columns,
+)
 from MVA_training.VBF_run3.utils.pre_scale_cleaning import pre_scaling_clean
 
 # Optional: keep your existing diagnostic plots (safe to disable from CLI)
@@ -235,6 +258,69 @@ class VariationPlan:
     nominal_of: Dict[str, str]
 
 
+_LOGGED_NOMINAL_ONLY: set = set()
+
+
+def _log_nominal_only_summary(
+    physical_features: List[str], variations: List[str], resolved: Dict[str, Dict[str, str]]
+) -> None:
+    """Log once per distinct pattern which features stay nominal under each variation source.
+
+    Replaces Stage-2's per-feature fallback warnings (which repeat for every sample).
+    Expected: JES/JER leave the dimuon features nominal and muon sources leave jet
+    features nominal; a feature stage-1 never stores shifted (CS angles, the mixed
+    muon+jet features under mu_scale/mu_resol) also lands here, as in Stage-2.
+    """
+    by_source: Dict[str, Tuple[str, ...]] = {}
+    for variation in variations:
+        source, _ = split_variation(variation)
+        by_source[source] = tuple(
+            f for f in physical_features if f not in resolved[variation]
+        )
+    groups: Dict[Tuple[str, ...], List[str]] = {}
+    for source, feats in by_source.items():
+        groups.setdefault(feats, []).append(source)
+    for feats, sources in groups.items():
+        key = (tuple(sorted(sources)), feats)
+        if key in _LOGGED_NOMINAL_ONLY:
+            continue
+        _LOGGED_NOMINAL_ONLY.add(key)
+        logger.info(
+            "[variations] %d source(s) %s keep %d feature(s) at nominal: %s",
+            len(sources), sorted(sources), len(feats), list(feats),
+        )
+
+
+# Connection drops to a Dask Gateway scheduler (via its proxy) seen in stage-1 and preprocessing.
+_TRANSIENT_DASK_ERRORS = (CancelledError, CommClosedError, TimeoutError)
+_RECONNECT = None  # set by main(): re-creates the Dask client after a dropped connection
+
+
+def _compute_with_retry(coll, what: str, tries: int = 4, wait_s: float = 60.0):
+    """coll.compute(), retried after a dropped scheduler connection (one chunk, not the run, is lost)."""
+    for attempt in range(1, tries + 1):
+        try:
+            return coll.compute()
+        except _TRANSIENT_DASK_ERRORS as exc:
+            if attempt == tries:
+                raise
+            logger.warning(
+                "[dask] %s: %s: %s -- retry %d/%d in %.0f s",
+                what, type(exc).__name__, str(exc).splitlines()[0][:200], attempt, tries - 1, wait_s,
+            )
+            time.sleep(wait_s)
+            if _RECONNECT is not None:
+                try:
+                    from distributed import get_client
+
+                    alive = get_client().status == "running"
+                except ValueError:
+                    alive = False
+                if not alive:
+                    _RECONNECT()
+    raise AssertionError("unreachable")
+
+
 def plan_variations(
     example_file: str,
     physical_features: List[str],
@@ -256,6 +342,7 @@ def plan_variations(
     assert_matches_stage2(physical_features, variations, fields)
 
     resolved = resolve_variation_columns(physical_features, variations, fields)
+    _log_nominal_only_summary(physical_features, variations, resolved)
 
     load_columns: List[str] = []
     rename: Dict[str, str] = {}
@@ -269,6 +356,10 @@ def plan_variations(
             load_columns.append(col)
             rename[col] = aug
             nominal_of[aug] = feat
+        # varied njets gates the sentinels only (_clean_variation_columns); not in nominal_of = not a feature
+        if f"njets_{variation}" in fields:
+            load_columns.append(f"njets_{variation}")
+            rename[f"njets_{variation}"] = variation_column_name("njets_nominal", canon)
 
     return VariationPlan(
         variations=tuple(variations),
@@ -292,8 +383,8 @@ def _clean_variation_columns(
     variation shifts a feature, nominal values elsewhere), run the untouched
     cleaning function on it, and write the result back.  Reusing the function
     rather than reimplementing its sentinels is what keeps varied and nominal
-    inputs on the same footing -- a varied jet feature for an event with
-    ``njets_nominal < 2`` gets the identical sentinel its nominal sibling gets.
+    inputs on the same footing.  The sentinels are gated on the *varied* njets
+    (``njets_<variation>``), as stage-2 inference does, falling back to nominal njets.
     """
     for canon in canonical_variations:
         # Group by an EXACT separator split, matching
@@ -313,7 +404,13 @@ def _clean_variation_columns(
             {feat: df[feat].to_numpy(copy=True) for feat in physical_features},
             index=df.index,
         )
-        view["njets_nominal"] = df["njets_nominal"].to_numpy(copy=False)
+        # njets of this variation (rows/inputs without it keep nominal njets)
+        nj = df["njets_nominal"].to_numpy(dtype=np.float64, copy=True)
+        nj_aug = variation_column_name("njets_nominal", canon)
+        if nj_aug in df.columns:
+            nj_var = df[nj_aug].to_numpy(dtype=np.float64, copy=False)
+            nj = np.where(np.isfinite(nj_var), nj_var, nj)
+        view["njets_nominal"] = nj
         for aug, feat in cols_for_var.items():
             view[feat] = df[aug].to_numpy(copy=True)
         view = pre_scaling_clean(view)
@@ -454,9 +551,11 @@ def events_to_dataframe(
     group: str,
     year: str,
     variation_rename: Dict[str, str] | None = None,
+    stitch_dy_vbf_filter: bool = False,
 ) -> pd.DataFrame:
     """
     Apply selection, convert to pandas, attach label + group + process (+ year if requested).
+    stitch_dy_vbf_filter: GEN-mjj stitching of dy_VBF_filter with the other DY samples, as stage 2.
     """
     events = applyRegionCatCuts(
         events,
@@ -464,12 +563,13 @@ def events_to_dataframe(
         region_name=cfg.region,
         process=process,
         variation="nominal",
-        do_vbf_filter_study=False,
+        do_vbf_filter_study=stitch_dy_vbf_filter,
         do_VH_veto=False,
         jj_eta_region=cfg.jj_eta_region,
+        year=year,  # only sets the stitching gjj threshold (Run 3: 300, Run 2: 350)
     )
 
-    arr = events.compute()
+    arr = _compute_with_retry(events, f"{year} {process}")
     arr = arr[~ak.is_none(arr)]
 
     present_cols = [c for c in keep_cols if c in arr.fields]
@@ -495,6 +595,7 @@ def events_to_dataframe(
     df["label"] = float(label_int)
     df["process"] = str(process)
     df["process_group"] = str(group)
+    df["_year"] = str(year)  # per-row year for derived features (jj_btag_* tagger); dropped after use
 
     # One-hot year encoding: `year` is exact for every row built in this call,
     # so it's set directly from the loop variable rather than round-tripped
@@ -591,6 +692,13 @@ def preprocess_output_is_complete(out_dir: str, n_folds: int) -> bool:
     return True
 
 
+def _has_variation_set(out_dir: str, variation_set: str) -> bool:
+    """True if out_dir's manifest says it already holds `variation_set`'s variation columns."""
+    with open(Path(out_dir) / "preprocess_manifest.json") as f:
+        block = json.load(f).get("systematic_variations") or {}
+    return bool(block.get("enabled")) and block.get("variation_set") == variation_set
+
+
 def save_feature_list(save_dir: str, features: List[str]) -> None:
     with open(os.path.join(save_dir, "training_features.pkl"), "wb") as f:
         pickle.dump(features, f)
@@ -646,7 +754,17 @@ def preprocess(
     physical_training_features = [
         f for f in cfg.training_features if not f.startswith("year_")
     ]
-    features2load = physical_training_features + ["event", cfg.weight_col]
+    # derived features (modules/vbf_dnn_features.py) are built after loading, from their inputs
+    extra_features = [f for f in physical_training_features if is_extra_feature(f)]
+    if extra_features and include_variations:
+        raise NotImplementedError(
+            f"Derived features {extra_features} are nominal-only in preprocessing; "
+            "--include-systematic-variations does not build their shifted columns."
+        )
+    stored_features = [f for f in physical_training_features if f not in extra_features]
+    features2load = list(dict.fromkeys(
+        stored_features + nominal_input_columns(extra_features, years_list) + ["event", cfg.weight_col]
+    ))
 
     logger.info("[preprocess] years: %s", years_list)
     logger.info("[preprocess] base_path: %s", base_path)
@@ -667,6 +785,10 @@ def preprocess(
     plans: List[VariationPlan] = []
 
     for year in years_list:
+        # per-year load list: jj_btag_* reads this year's b-score only (PNet 2022-23, UParT 2024-26)
+        year_load = list(dict.fromkeys(
+            stored_features + nominal_input_columns(extra_features, [year]) + ["event", cfg.weight_col]
+        ))
         # resolve processes per year
         sig_label = int(cfg.signal_spec["label"])
         sig_procs = procs_for_year(cfg.signal_spec, year)
@@ -677,6 +799,12 @@ def preprocess(
             procs = procs_for_year(gspec, year)
             for p in procs:
                 all_bkg_procs.append((group_name, p))
+        # dy_VBF_filter in the training set -> stitch it with the other DY samples on gjj_mass
+        stitch_dy = any(p.lower() == "dy_vbf_filter" for _, p in all_bkg_procs)
+        # without dy_VBF_filter files the other DY would still lose gjj > threshold: fail instead
+        for _, p in all_bkg_procs:
+            if stitch_dy and p.lower() == "dy_vbf_filter" and not resolve_glob(base_path, year, cfg.glob_template, p):
+                raise FileNotFoundError(f"[year {year}] no files for {p}: DY gjj_mass stitching would drop phase space")
 
         logger.info("------------------------------------------------------------")
         logger.info("[year %s] signal procs: %s", year, sig_procs)
@@ -685,6 +813,7 @@ def preprocess(
             year,
             {g: procs_for_year(s, year) for g, s in bkg_groups.items()},
         )
+        logger.info("[year %s] DY / dy_VBF_filter gjj_mass stitching: %s", year, stitch_dy)
 
         # signal
         for proc in sig_procs:
@@ -709,7 +838,7 @@ def preprocess(
                     len(extra_cols),
                 )
             events = dak.from_parquet(
-                files, columns=features2load + cfg.required_columns + extra_cols
+                files, columns=year_load + cfg.required_columns + extra_cols
             )
 
             # required columns check (best effort)
@@ -724,7 +853,7 @@ def preprocess(
 
             df = events_to_dataframe(
                 events=events,
-                keep_cols=features2load + cfg.required_columns + extra_cols,
+                keep_cols=year_load + cfg.required_columns + extra_cols,
                 cfg=cfg,
                 process=proc,
                 label_int=sig_label,
@@ -764,6 +893,7 @@ def preprocess(
             # frame is retained until the end either way). The augmented column
             # set is 2x (sweep) to 10x (full) wider per file, so the default
             # shrinks when augmentation is on; --files-per-chunk overrides it.
+            stitch_cols = ["gjj_mass"] if (stitch_dy and proc.lower().startswith("dy")) else []
             chunk_size = files_per_chunk if files_per_chunk else (25 if include_variations else 50)
             for ichunk, files_chunk in enumerate(chunk_list(files, chunk_size=chunk_size)):
                 logger.info(
@@ -775,7 +905,7 @@ def preprocess(
                     len(files_chunk),
                 )
                 events = dak.from_parquet(
-                    files_chunk, columns=features2load + cfg.required_columns + extra_cols
+                    files_chunk, columns=year_load + cfg.required_columns + extra_cols + stitch_cols
                 )
 
                 if cfg.required_columns:
@@ -789,13 +919,14 @@ def preprocess(
 
                 df = events_to_dataframe(
                     events=events,
-                    keep_cols=features2load + cfg.required_columns + extra_cols,
+                    keep_cols=year_load + cfg.required_columns + extra_cols,
                     cfg=cfg,
                     process=proc,
                     label_int=cfg.background_label,
                     group=str(group_name).lower(),
                     year=year,
                     variation_rename=(plan.rename if plan else None),
+                    stitch_dy_vbf_filter=bool(stitch_cols),
                 )
                 dfs.append(df)
 
@@ -813,20 +944,29 @@ def preprocess(
             f"Weight column '{cfg.weight_col}' not found in merged dataframe."
         )
 
-    # numeric coercion check (training features only)
-    # print("df_total[year].head():")
-    # print(df_total["year"].head())
+    row_years = df_total.pop("_year").to_numpy()
+    if extra_features:
+        df_total = df_total.assign(**compute_extra_features(df_total, extra_features, "nominal", year=row_years))
+        logger.info("[preprocess] Built %d derived features: %s", len(extra_features), extra_features)
+    stored_extra = [f for f in physical_training_features if f in STORED_EXTRA]
+    if stored_extra:
+        # empty jet sets are None in stage-1; same fill as run_stage2_vbf.add_extra_features
+        df_total = df_total.assign(**fill_stored_extra(df_total, stored_extra))
+
     for f in cfg.training_features:
         if f not in df_total.columns:
             raise KeyError(
                 f"Training feature '{f}' missing from merged dataframe. (Check year feature or parquet columns.)"
             )
-        non_numeric = pd.to_numeric(df_total[f], errors="coerce").isna().any()
-        if non_numeric:
-            raise ValueError(f"Non-numeric values found in feature column '{f}'.")
 
     logger.info("[preprocess] Running pre_scaling_clean...")
     df_total = pre_scaling_clean(df_total)
+
+    # numeric check AFTER cleaning: missing-jet nulls (njets<2 regions) get their sentinels first
+    for f in cfg.training_features:
+        non_numeric = pd.to_numeric(df_total[f], errors="coerce").isna().any()
+        if non_numeric:
+            raise ValueError(f"Non-numeric values found in feature column '{f}'.")
 
     # ---- systematic-variation columns: complete, clean, and register ----
     variation_columns: List[str] = []
@@ -1318,15 +1458,15 @@ def main() -> None:
         cfg.category, cfg.region, cfg.jj_eta_region, args.years,
     )
 
-    # If the exact preprocess output already exists and is complete -- unless
-    # --include-systematic-variations is requested, whose own (pre-existing) guard
-    # right below handles that combination by refusing rather than skipping (mixing
-    # nominal-only and variation-augmented output under one tag is a different,
-    # more consequential failure mode than "nothing to do").
+    # Skip when the output is already complete. With --include-systematic-variations only if it
+    # already holds that variation set; nominal-only parquets there hit the refusal below instead.
     if (
         not args.force
-        and not args.include_systematic_variations
         and preprocess_output_is_complete(out_dir, cfg.n_folds)
+        and (
+            not args.include_systematic_variations
+            or _has_variation_set(out_dir, args.variation_set)
+        )
     ):
         logger.info(
             "[main] Complete output already found in %s (preprocess_manifest.json + "
@@ -1338,6 +1478,8 @@ def main() -> None:
         return
 
     client = get_dask_client(args.use_dask_gateway, cluster_index=args.cluster_index)
+    global _RECONNECT
+    _RECONNECT = lambda: get_dask_client(args.use_dask_gateway, cluster_index=args.cluster_index)  # noqa: E731
 
     if args.include_systematic_variations:
         existing = sorted(Path(out_dir).glob("data_df_train_*.parquet"))
