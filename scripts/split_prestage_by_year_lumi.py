@@ -59,6 +59,18 @@ def load_lumis(dataset_yaml, years):
     return {y: get_total_lumi(dataset_yaml, y) for y in years}
 
 
+def bucket_provenance(mc_source, data_json, samples):
+    """Source prestage runs of one output JSON, each source only for the samples taken from it:
+    the per-year JSONs also hold same-named MC, and data names (data_C, ...) repeat across years."""
+    mc_names = {n for n, s in samples_only(samples).items() if s["metadata"]["is_mc"]}
+    data_names = set(samples_only(samples)) - mc_names
+    provenance = merged_provenance([mc_source], mc_names)
+    for key, entry in merged_provenance([data_json], data_names).items():
+        merged = provenance.setdefault(key, {**entry, "samples": []})
+        merged["samples"] = sorted(set(merged["samples"]) | set(entry["samples"]))
+    return provenance
+
+
 def per_file_metadata(fnames, sample_name, n_workers):
     fn = _minnlo_genweight_metadata_for_file if "MiNNLO" in sample_name else _runs_tree_metadata_for_file
     # negGenWgtFrac is a full-sample fraction, carried over unchanged by deepcopy: no Events re-read
@@ -219,7 +231,7 @@ def main():
     for y in years:
         names = set(outs[y])
         # run info once per file: the source prestage runs, and this split (bucket = year y)
-        outs[y][PROVENANCE_KEY] = merged_provenance([mc_source, data_jsons[y]], names)
+        outs[y][PROVENANCE_KEY] = bucket_provenance(mc_source, data_jsons[y], outs[y])
         outs[y]["_split_provenance"] = {
             **split_provenance, "bucket": y,
             "samples": sorted(n for n in names if "split_provenance" in outs[y][n]["metadata"]),
