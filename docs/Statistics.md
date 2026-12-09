@@ -73,7 +73,9 @@ components share one `DY` nuisance, EWK is excluded because its nominal sample i
    `ps_{isr,fsr}_{up,down}`; samples with a dummy or absent PSWeight (e.g. Herwig7) get unity ratios,
    and a sample with a real PSWeight but no `psSumwRatio` stops stage-1 with an error.
 3. Stage-2 with `--ps_weights` (Snakemake `ps_weights=True`, or `STAGE2_PS_WEIGHTS=1`) turns them
-   into `wgt_ps_*` variations; stage-3 then adds the nuisances by itself.
+   into `wgt_ps_*` variations; stage-3 then adds the nuisances by itself. A Run-3 MC sample without the
+   four columns stops stage-2 with an error, because one such sample would drop its group's PS nuisances.
+   Run-2 years only get a warning (`do_ps_wgt` is off for Run 2).
 
 **Alternative-sample two-point systematics** (`run_stage3_vbf.py --alt_sample_systs`):
 
