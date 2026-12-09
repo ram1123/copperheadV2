@@ -87,7 +87,8 @@ components share one `DY` nuisance, EWK is excluded because its nominal sample i
 Stage-2 must histogram the alternative samples (nominal only) with `--alt_samples <samples>`
 (Snakemake `alt_samples=...`, or `STAGE2_ALT_SAMPLES=a,b`); stage-3 needs `--alt_sample_systs`
 (Snakemake `alt_sample_systs=True`, or `ALT_SAMPLE_SYSTS=1`). A nuisance whose input histograms are
-missing is skipped with a warning.
+missing is skipped with a warning. In Snakemake, `ps_weights`, `alt_samples` and `alt_sample_systs` are
+rule params: changing them reruns stage-2/stage-3 even for an existing `run_tag` and postfix.
 
 ```bash
 snakemake -s workflow/Snakefile stage23_all -j 2 --resources gateway=1 --rerun-incomplete --restart-times 3 --latency-wait 60 \
