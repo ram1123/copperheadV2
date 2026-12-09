@@ -1,7 +1,8 @@
 # FINAL-RESULTS stage-1 switches: switches_official_systematics_FatJet.yaml plus
 #  - do_ps_wgt on for Run 3 (needs psSumwRatio in the prestage JSON: written by run_prestage.py)
 #  - do_getFatJet_vars also on for Run 2
-#  - do_lepton_ip_veto on: selected-muon IP + exactly-2 loose muons (the electron veto is always on in every profile)
+#  - do_lepton_ip_veto on: selected-muon IP + exactly-2 loose muons; in Run 2 it also adds iso/IP cuts to the electron
+#    veto and lowers its pT cut to 10 GeV (as on main). The electron veto itself is always on; Run 3 always applies iso/IP.
 switches:
     save_full_muon_detail:
         '2016preVFP': false
@@ -15,7 +16,7 @@ switches:
         "2024": false
         "2025": false
         "2026": false
-    do_lepton_ip_veto: # muon IP cut + exactly-2-loose-muons veto (configs/parameters/muon.yaml); electron veto is always on, independent of this switch
+    do_lepton_ip_veto: # muon IP cut + exactly-2-loose-muons veto (configs/parameters/muon.yaml); the electron veto is always on, but in Run 2 its pfRelIso03 + IP cuts and pT > electron_pt_cut_lepton_ip_veto apply only with this switch (electron.yaml); Run 3 always applies iso + IP
         '2016preVFP': true
         '2016postVFP': true
         '2017': true
@@ -557,7 +558,7 @@ switches:
         "2024": false
         "2025": false
         "2026": false
-    do_btag_wgt: # NOTE: for nanoAODv15 Run2, it should be false for now
+    do_btag_wgt: # Run 3 off until the BTV fixedWP b-tag SFs land (split/12-btag-fixedwp-sf). NOTE: for nanoAODv15 Run2, it should be false for now (no DeepJet shape SFs, only UParT)
         '2016preVFP': true
         '2016postVFP': true
         '2017': true
