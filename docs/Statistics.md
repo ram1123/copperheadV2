@@ -79,7 +79,7 @@ components share one `DY` nuisance, EWK is excluded because its nominal sample i
 
 | Nuisance | Group | Nominal vs alternative | Mode |
 | --- | --- | --- | --- |
-| `ps_herwig_VBF` | qqH | `vbf_powheg` vs `vbf_powheg_herwig` | shape (Down mirrors Up) |
+| `ps_herwig_VBF` | qqH | `vbf_powheg` (2022: `vbf_powheg_dipole`) vs `vbf_powheg_herwig` | shape (Down mirrors Up) |
 | `tune_CP5_VBF` | qqH | `vbf_aMCatNLO` vs `vbf_aMCatNLO_TuneCP5Up/Down` | normalization |
 | `tune_CP5_ggH` | ggH | `ggh_amcatnlo` vs `ggh_amcatnlo_TuneCP5Up/Down` | normalization |
 | `ps_pythia_EWK` | EWK | `ewk_mmjj_mll_105_160` (Herwig7) vs `ewk_mmjj_mll_105_160_mjj120` (Pythia8) | shape (Down mirrors Up) |
