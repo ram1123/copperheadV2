@@ -138,6 +138,8 @@ years:
                 skip_sample: True
                 datasets:
                     - /DYto2Mu-2Jets_Bin-0J-MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v3/NANOAODSIM
+                    - /DYto2Mu-2Jets_Bin-0J-MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
+                    - /DYto2Mu-2Jets_Bin-0J-MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext2-v2/NANOAODSIM
                 cross_section_pb: 5387
                 cross_section_source: "using gen script"
                 kfactor:
@@ -151,6 +153,8 @@ years:
                 skip_sample: True
                 datasets:
                     - /DYto2Mu-2Jets_Bin-1J-MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v1/NANOAODSIM
+                    - /DYto2Mu-2Jets_Bin-1J-MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
+                    - /DYto2Mu-2Jets_Bin-1J-MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext2-v2/NANOAODSIM
                 cross_section_pb: 978.8
                 cross_section_source: "using gen script"
                 kfactor:
@@ -164,6 +168,8 @@ years:
                 skip_sample: True
                 datasets:
                     - /DYto2Mu-2Jets_Bin-2J-MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v3/NANOAODSIM
+                    - /DYto2Mu-2Jets_Bin-2J-MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
+                    - /DYto2Mu-2Jets_Bin-2J-MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext2-v2/NANOAODSIM
                 cross_section_pb: 378.9
                 cross_section_source: "using gen script"
                 kfactor:
@@ -177,6 +183,7 @@ years:
                 skip_sample: False
                 datasets:
                     - /DYto2Mu-2Jets_Bin-MLL-105to160_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
+                    - /DYto2Mu-2Jets_Bin-MLL-105to160_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
                 cross_section_pb: 49.21
                 cross_section_source: https://xsecdb-xsdb-official.app.cern.ch/xsdb/?columns=67108863&currentPage=0&pageSize=10&searchQuery=DAS%3DDYto2Mu-2Jets_MLL-105To160_TuneCP5_13p6TeV_amcatnloFXFX-pythia8
                 kfactor:
@@ -290,6 +297,8 @@ years:
                 skip_sample: False
                 datasets:
                     - /TTtoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
+                    - /TTtoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
+                    - /TTtoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext2-v2/NANOAODSIM
                 cross_section_pb: 405.69
                 cross_section_source: https://twiki.cern.ch/twiki/bin/view/LHCPhysics/TtbarNNLO
                 notes: NNLO+NNLL top-quark-pair cross sections 923.6; multiplied by the branching ratio of SL = 923.6*0.3258*0.6741*2 = 405.69
@@ -304,6 +313,7 @@ years:
                 skip_sample: False
                 datasets:
                     - /TTto2L2Nu_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v3/NANOAODSIM
+                    - /TTto2L2Nu_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
                 cross_section_pb: 98.04
                 cross_section_source: "Top++v2.0 (NNLO+NNLL)"
                 notes: NONE
@@ -343,7 +353,7 @@ years:
                     - "POWHEG"
 
             st_tw_top_lnu2q:
-                skip_sample: True  # not in samples.yaml yet; enable together with ST
+                skip_sample: False  # not in the samples.yaml ST group yet
                 datasets:
                     - /TWminustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
                     - /TWminustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
@@ -358,7 +368,7 @@ years:
                     - "POWHEG"
 
             st_tw_antitop_lnu2q:
-                skip_sample: True  # not in samples.yaml yet; enable together with ST
+                skip_sample: False  # not in the samples.yaml ST group yet
                 datasets:
                     - /TbarWplustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
                     - /TbarWplustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
@@ -375,7 +385,7 @@ years:
             st_t_top:
                 skip_sample: False
                 datasets:
-                    - /TBbarQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
+                    - /TBbarQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v8/NANOAODSIM
                 cross_section_pb: 47.241
                 cross_section_source: https://twiki.cern.ch/twiki/bin/view/LHCPhysics/SingleTopNNLORef
                 notes: "LHC Top WG NNLO (MCFM/Liu et al.), 13.6 TeV, mt=172.5 GeV, page r26 (2026-10-02): sigma(tq) t-channel = 145.0 pb; times BR(W->lnu, l=e,mu,tau) = 0.3258 (same convention as ttjets_*) = 47.241"
@@ -389,7 +399,7 @@ years:
             st_t_antitop:
                 skip_sample: False
                 datasets:
-                    - /TbarBQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
+                    - /TbarBQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v8/NANOAODSIM
                 cross_section_pb: 28.40976
                 cross_section_source: https://twiki.cern.ch/twiki/bin/view/LHCPhysics/SingleTopNNLORef
                 notes: "LHC Top WG NNLO (MCFM/Liu et al.), 13.6 TeV, mt=172.5 GeV, page r26 (2026-10-02): sigma(tbar q) t-channel = 87.2 pb; times BR(W->lnu, l=e,mu,tau) = 0.3258 (same convention as ttjets_*) = 28.40976"
@@ -482,9 +492,10 @@ years:
                     - NONE
 
             zz:
-                skip_sample: True
+                skip_sample: False
                 datasets:
                     - /ZZ_TuneCP5_13p6TeV_pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
+                    - /ZZ_TuneCP5_13p6TeV_pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
                 cross_section_pb: 12.75
                 cross_section_source: https://xsecdb-xsdb-official.app.cern.ch/xsdb/?columns=67108863&currentPage=0&pageSize=10&searchQuery=DAS%3DZZ_TuneCP5_13p6TeV_pythia8
                 kfactor:
@@ -633,12 +644,12 @@ years:
                     - "aMC@NLO"
 
             ttz_qq:
-                skip_sample: True
+                skip_sample: False
                 datasets:
                     - /TTZ-ZtoQQ-1Jets_TuneCP5_13p6TeV_amcatnloFXFXold-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
-                cross_section_pb: null
-                cross_section_source: null
-                notes: "Cross section not yet set: McM generator_parameters hold only placeholders (1/-1) for this request and XSDB needs CERN SSO. Fill cross_section_pb (XSDB or a theory reference) before setting skip_sample: False."
+                cross_section_pb: 0.6603
+                cross_section_source: "XSDB TTZ-ZtoQQ-1Jets_TuneCP5_13p6TeV_amcatnloFXFX-pythia8, modifiedOn 2024-04-03 (unc 0.003767 pb)"
+                notes: "XSDB value of the Run3Summer22 TTZ-ZtoQQ-1Jets amcatnloFXFX request (same process); the Summer24 dataset is labelled amcatnloFXFXold and was not checked separately in XSDB."
                 kfactor:
                     value: 1.0
                     source: null
@@ -676,12 +687,12 @@ years:
 
         WJets:
             wjets_munu:
-                skip_sample: True
+                skip_sample: False
                 datasets:
                     - /WtoMuNu-2Jets_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v3/NANOAODSIM
-                cross_section_pb: null
-                cross_section_source: null
-                notes: "Cross section not yet set: McM generator_parameters hold only placeholders (1/-1) for this request and XSDB needs CERN SSO. Fill cross_section_pb (XSDB or a theory reference) before setting skip_sample: False."
+                cross_section_pb: 21141.7
+                cross_section_source: "MATRIX NNLO QCD + NLO EW, one lepton flavour (W->munu): https://twiki.cern.ch/twiki/bin/viewauth/CMS/MATRIXCrossSectionsat13p6TeV"
+                notes: "NNLO normalisation, as for DY; one flavour = 63425.1 / 3."
                 kfactor:
                     value: 1.0
                     source: null
@@ -690,12 +701,12 @@ years:
                     - "aMC@NLO FxFx"
 
             wjets_taunu:
-                skip_sample: True
+                skip_sample: False
                 datasets:
                     - /WtoTauNu-2Jets_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v3/NANOAODSIM
-                cross_section_pb: null
-                cross_section_source: null
-                notes: "Cross section not yet set: McM generator_parameters hold only placeholders (1/-1) for this request and XSDB needs CERN SSO. Fill cross_section_pb (XSDB or a theory reference) before setting skip_sample: False."
+                cross_section_pb: 21141.7
+                cross_section_source: "MATRIX NNLO QCD + NLO EW, one lepton flavour (W->taunu): https://twiki.cern.ch/twiki/bin/viewauth/CMS/MATRIXCrossSectionsat13p6TeV"
+                notes: "NNLO normalisation, as for DY; one flavour = 63425.1 / 3."
                 kfactor:
                     value: 1.0
                     source: null
@@ -718,11 +729,12 @@ years:
                     - NONE
 
             ewk_lljj_mll50_mjj120:
-                skip_sample: True
+                skip_sample: False
                 datasets:
                     - /EWK-2L2J_Bin-MLL-50-MJJ-120_TuneCH3_13p6TeV_madgraph-herwig7/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
-                cross_section_pb: None
-                cross_section_source: "computed using gen cross-section analyzer script"
+                    - /EWK-2L2J_Bin-MLL-50-MJJ-120_TuneCH3_13p6TeV_madgraph-herwig7/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
+                cross_section_pb: 1.418
+                cross_section_source: "gridpack generation log (MadGraph LO, MLL>50, MJJ>120; unc 0.002142 pb): /cvmfs/cms.cern.ch/phys_generator/gridpacks/RunIII/13p6TeV/slc7_amd64_gcc10/MadGraph5_aMCatNLO/LLJJ_50-Inf_EWK_SM_5f_LO_slc7_amd64_gcc10_CMSSW_12_4_8_tarball.tar.xz"
                 kfactor:
                     value: 1.00
                     source: NONE
@@ -734,6 +746,7 @@ years:
                 skip_sample: False
                 datasets:
                     - /EWK-2Mu2J_Bin-MLL-105to160_TuneCH3_13p6TeV_madgraph-herwig7/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
+                    - /EWK-2Mu2J_Bin-MLL-105to160_TuneCH3_13p6TeV_madgraph-herwig7/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
                 cross_section_pb: 0.06445
                 cross_section_source: "computed using gen cross-section analyzer script"
                 kfactor:
@@ -762,6 +775,7 @@ years:
                 skip_sample: False
                 datasets:
                     - /GluGluH-Hto2Mu_Par-M-125_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
+                    - /GluGluH-Hto2Mu_Par-M-125_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
                 cross_section_pb: 0.0110834
                 notes: "total cross-section = cross-section TIMES branching ratio = 51.45 * 2.1542e-4; LHCHXSWG1 crosssections repo @cbb6cf65 (R5 v1.1.3 xsec + YR4 BR), mH=125.38; was 51.96*2.6e-4 (BR typo) until 2026-10-08"
                 cross_section_source: "LHCHXSWG1 crosssections @cbb6cf65c1423183d16a057b18456804c0d002d8: R5/data/Higgs_cross_sections.csv v1.1.3 (13.6 TeV ggF N3LO QCD+NLO EW, mH=125.38) x YR4/data/YR4_SM_branching_ratios.csv (mumu)" # https://gitlab.cern.ch/LHCHIGGSXS/LHCHXSWG1/crosssections
@@ -1113,6 +1127,8 @@ years:
                 skip_sample: True
                 datasets:
                     - /DYto2Mu-2Jets_Bin-0J-MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v3/NANOAODSIM
+                    - /DYto2Mu-2Jets_Bin-0J-MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
+                    - /DYto2Mu-2Jets_Bin-0J-MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext2-v2/NANOAODSIM
                 cross_section_pb: 5387
                 cross_section_source: "using gen script"
                 kfactor:
@@ -1126,6 +1142,8 @@ years:
                 skip_sample: True
                 datasets:
                     - /DYto2Mu-2Jets_Bin-1J-MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v1/NANOAODSIM
+                    - /DYto2Mu-2Jets_Bin-1J-MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
+                    - /DYto2Mu-2Jets_Bin-1J-MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext2-v2/NANOAODSIM
                 cross_section_pb: 978.8
                 cross_section_source: "using gen script"
                 kfactor:
@@ -1139,6 +1157,8 @@ years:
                 skip_sample: True
                 datasets:
                     - /DYto2Mu-2Jets_Bin-2J-MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v3/NANOAODSIM
+                    - /DYto2Mu-2Jets_Bin-2J-MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
+                    - /DYto2Mu-2Jets_Bin-2J-MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext2-v2/NANOAODSIM
                 cross_section_pb: 378.9
                 cross_section_source: "using gen script"
                 kfactor:
@@ -1152,6 +1172,7 @@ years:
                 skip_sample: False
                 datasets:
                     - /DYto2Mu-2Jets_Bin-MLL-105to160_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
+                    - /DYto2Mu-2Jets_Bin-MLL-105to160_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
                 cross_section_pb: 49.21
                 cross_section_source: https://xsecdb-xsdb-official.app.cern.ch/xsdb/?columns=67108863&currentPage=0&pageSize=10&searchQuery=DAS%3DDYto2Mu-2Jets_MLL-105To160_TuneCP5_13p6TeV_amcatnloFXFX-pythia8
                 kfactor:
@@ -1265,6 +1286,8 @@ years:
                 skip_sample: False
                 datasets:
                     - /TTtoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
+                    - /TTtoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
+                    - /TTtoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext2-v2/NANOAODSIM
                 cross_section_pb: 405.69
                 cross_section_source: https://twiki.cern.ch/twiki/bin/view/LHCPhysics/TtbarNNLO
                 notes: NNLO+NNLL top-quark-pair cross sections 923.6; multiplied by the branching ratio of SL = 923.6*0.3258*0.6741*2 = 405.69
@@ -1279,6 +1302,7 @@ years:
                 skip_sample: False
                 datasets:
                     - /TTto2L2Nu_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v3/NANOAODSIM
+                    - /TTto2L2Nu_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
                 cross_section_pb: 98.04
                 cross_section_source: "Top++v2.0 (NNLO+NNLL)"
                 notes: NONE
@@ -1318,7 +1342,7 @@ years:
                     - "POWHEG"
 
             st_tw_top_lnu2q:
-                skip_sample: True  # not in samples.yaml yet; enable together with ST
+                skip_sample: False  # not in the samples.yaml ST group yet
                 datasets:
                     - /TWminustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
                     - /TWminustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
@@ -1333,7 +1357,7 @@ years:
                     - "POWHEG"
 
             st_tw_antitop_lnu2q:
-                skip_sample: True  # not in samples.yaml yet; enable together with ST
+                skip_sample: False  # not in the samples.yaml ST group yet
                 datasets:
                     - /TbarWplustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
                     - /TbarWplustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
@@ -1350,7 +1374,7 @@ years:
             st_t_top:
                 skip_sample: False
                 datasets:
-                    - /TBbarQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
+                    - /TBbarQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v8/NANOAODSIM
                 cross_section_pb: 47.241
                 cross_section_source: https://twiki.cern.ch/twiki/bin/view/LHCPhysics/SingleTopNNLORef
                 notes: "LHC Top WG NNLO (MCFM/Liu et al.), 13.6 TeV, mt=172.5 GeV, page r26 (2026-10-02): sigma(tq) t-channel = 145.0 pb; times BR(W->lnu, l=e,mu,tau) = 0.3258 (same convention as ttjets_*) = 47.241"
@@ -1364,7 +1388,7 @@ years:
             st_t_antitop:
                 skip_sample: False
                 datasets:
-                    - /TbarBQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
+                    - /TbarBQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v8/NANOAODSIM
                 cross_section_pb: 28.40976
                 cross_section_source: https://twiki.cern.ch/twiki/bin/view/LHCPhysics/SingleTopNNLORef
                 notes: "LHC Top WG NNLO (MCFM/Liu et al.), 13.6 TeV, mt=172.5 GeV, page r26 (2026-10-02): sigma(tbar q) t-channel = 87.2 pb; times BR(W->lnu, l=e,mu,tau) = 0.3258 (same convention as ttjets_*) = 28.40976"
@@ -1457,9 +1481,10 @@ years:
                     - NONE
 
             zz:
-                skip_sample: True
+                skip_sample: False
                 datasets:
                     - /ZZ_TuneCP5_13p6TeV_pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
+                    - /ZZ_TuneCP5_13p6TeV_pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
                 cross_section_pb: 12.75
                 cross_section_source: https://xsecdb-xsdb-official.app.cern.ch/xsdb/?columns=67108863&currentPage=0&pageSize=10&searchQuery=DAS%3DZZ_TuneCP5_13p6TeV_pythia8
                 kfactor:
@@ -1608,12 +1633,12 @@ years:
                     - "aMC@NLO"
 
             ttz_qq:
-                skip_sample: True
+                skip_sample: False
                 datasets:
                     - /TTZ-ZtoQQ-1Jets_TuneCP5_13p6TeV_amcatnloFXFXold-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
-                cross_section_pb: null
-                cross_section_source: null
-                notes: "Cross section not yet set: McM generator_parameters hold only placeholders (1/-1) for this request and XSDB needs CERN SSO. Fill cross_section_pb (XSDB or a theory reference) before setting skip_sample: False."
+                cross_section_pb: 0.6603
+                cross_section_source: "XSDB TTZ-ZtoQQ-1Jets_TuneCP5_13p6TeV_amcatnloFXFX-pythia8, modifiedOn 2024-04-03 (unc 0.003767 pb)"
+                notes: "XSDB value of the Run3Summer22 TTZ-ZtoQQ-1Jets amcatnloFXFX request (same process); the Summer24 dataset is labelled amcatnloFXFXold and was not checked separately in XSDB."
                 kfactor:
                     value: 1.0
                     source: null
@@ -1651,12 +1676,12 @@ years:
 
         WJets:
             wjets_munu:
-                skip_sample: True
+                skip_sample: False
                 datasets:
                     - /WtoMuNu-2Jets_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v3/NANOAODSIM
-                cross_section_pb: null
-                cross_section_source: null
-                notes: "Cross section not yet set: McM generator_parameters hold only placeholders (1/-1) for this request and XSDB needs CERN SSO. Fill cross_section_pb (XSDB or a theory reference) before setting skip_sample: False."
+                cross_section_pb: 21141.7
+                cross_section_source: "MATRIX NNLO QCD + NLO EW, one lepton flavour (W->munu): https://twiki.cern.ch/twiki/bin/viewauth/CMS/MATRIXCrossSectionsat13p6TeV"
+                notes: "NNLO normalisation, as for DY; one flavour = 63425.1 / 3."
                 kfactor:
                     value: 1.0
                     source: null
@@ -1665,12 +1690,12 @@ years:
                     - "aMC@NLO FxFx"
 
             wjets_taunu:
-                skip_sample: True
+                skip_sample: False
                 datasets:
                     - /WtoTauNu-2Jets_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v3/NANOAODSIM
-                cross_section_pb: null
-                cross_section_source: null
-                notes: "Cross section not yet set: McM generator_parameters hold only placeholders (1/-1) for this request and XSDB needs CERN SSO. Fill cross_section_pb (XSDB or a theory reference) before setting skip_sample: False."
+                cross_section_pb: 21141.7
+                cross_section_source: "MATRIX NNLO QCD + NLO EW, one lepton flavour (W->taunu): https://twiki.cern.ch/twiki/bin/viewauth/CMS/MATRIXCrossSectionsat13p6TeV"
+                notes: "NNLO normalisation, as for DY; one flavour = 63425.1 / 3."
                 kfactor:
                     value: 1.0
                     source: null
@@ -1693,11 +1718,12 @@ years:
                     - NONE
 
             ewk_lljj_mll50_mjj120:
-                skip_sample: True
+                skip_sample: False
                 datasets:
                     - /EWK-2L2J_Bin-MLL-50-MJJ-120_TuneCH3_13p6TeV_madgraph-herwig7/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
-                cross_section_pb: None
-                cross_section_source: "computed using gen cross-section analyzer script"
+                    - /EWK-2L2J_Bin-MLL-50-MJJ-120_TuneCH3_13p6TeV_madgraph-herwig7/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
+                cross_section_pb: 1.418
+                cross_section_source: "gridpack generation log (MadGraph LO, MLL>50, MJJ>120; unc 0.002142 pb): /cvmfs/cms.cern.ch/phys_generator/gridpacks/RunIII/13p6TeV/slc7_amd64_gcc10/MadGraph5_aMCatNLO/LLJJ_50-Inf_EWK_SM_5f_LO_slc7_amd64_gcc10_CMSSW_12_4_8_tarball.tar.xz"
                 kfactor:
                     value: 1.00
                     source: NONE
@@ -1709,6 +1735,7 @@ years:
                 skip_sample: False
                 datasets:
                     - /EWK-2Mu2J_Bin-MLL-105to160_TuneCH3_13p6TeV_madgraph-herwig7/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
+                    - /EWK-2Mu2J_Bin-MLL-105to160_TuneCH3_13p6TeV_madgraph-herwig7/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
                 cross_section_pb: 0.06445
                 cross_section_source: "computed using gen cross-section analyzer script"
                 kfactor:
@@ -1737,6 +1764,7 @@ years:
                 skip_sample: False
                 datasets:
                     - /GluGluH-Hto2Mu_Par-M-125_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
+                    - /GluGluH-Hto2Mu_Par-M-125_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
                 cross_section_pb: 0.0110834
                 notes: "total cross-section = cross-section TIMES branching ratio = 51.45 * 2.1542e-4; LHCHXSWG1 crosssections repo @cbb6cf65 (R5 v1.1.3 xsec + YR4 BR), mH=125.38; was 51.96*2.6e-4 (BR typo) until 2026-10-08"
                 cross_section_source: "LHCHXSWG1 crosssections @cbb6cf65c1423183d16a057b18456804c0d002d8: R5/data/Higgs_cross_sections.csv v1.1.3 (13.6 TeV ggF N3LO QCD+NLO EW, mH=125.38) x YR4/data/YR4_SM_branching_ratios.csv (mumu)" # https://gitlab.cern.ch/LHCHIGGSXS/LHCHXSWG1/crosssections
@@ -2034,6 +2062,7 @@ years:
                 datasets:
                     # 2026-conditions MC not yet available; reusing 2025's (2024-conditions) files.
                     - /DYto2Mu-2Jets_Bin-MLL-105to160_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
+                    - /DYto2Mu-2Jets_Bin-MLL-105to160_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
                 cross_section_pb: 49.21
                 cross_section_source: https://xsecdb-xsdb-official.app.cern.ch/xsdb/?columns=67108863&currentPage=0&pageSize=10&searchQuery=DAS%3DDYto2Mu-2Jets_MLL-105To160_TuneCP5_13p6TeV_amcatnloFXFX-pythia8
                 kfactor:
@@ -2108,6 +2137,8 @@ years:
                 datasets:
                     # 2026-conditions MC not yet available; reusing 2025's (2024-conditions) files.
                     - /TTtoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
+                    - /TTtoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
+                    - /TTtoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext2-v2/NANOAODSIM
                 cross_section_pb: 405.69
                 cross_section_source: https://twiki.cern.ch/twiki/bin/view/LHCPhysics/TtbarNNLO
                 notes: NNLO+NNLL top-quark-pair cross sections 923.6; multiplied by the branching ratio of SL = 923.6*0.3258*0.6741*2 = 405.69
@@ -2125,6 +2156,7 @@ years:
                     # process (same caveat as the DY MLL_10To50/50To120 samples above) -- not used.
                     # Reusing 2025's (2024-conditions) files.
                     - /TTto2L2Nu_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v3/NANOAODSIM
+                    - /TTto2L2Nu_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
                 cross_section_pb: 98.04
                 cross_section_source: "Top++v2.0 (NNLO+NNLL)"
                 notes: NONE
@@ -2166,7 +2198,7 @@ years:
                     - "POWHEG"
 
             st_tw_top_lnu2q:
-                skip_sample: True  # not in samples.yaml yet; enable together with ST
+                skip_sample: False  # not in the samples.yaml ST group yet
                 datasets:
                     # 2026-conditions MC not yet available; reusing 2025's (2024-conditions) files.
                     - /TWminustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
@@ -2182,7 +2214,7 @@ years:
                     - "POWHEG"
 
             st_tw_antitop_lnu2q:
-                skip_sample: True  # not in samples.yaml yet; enable together with ST
+                skip_sample: False  # not in the samples.yaml ST group yet
                 datasets:
                     # 2026-conditions MC not yet available; reusing 2025's (2024-conditions) files.
                     - /TbarWplustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
@@ -2201,7 +2233,7 @@ years:
                 skip_sample: False
                 datasets:
                     # 2026-conditions MC not yet available; reusing 2025's (2024-conditions) files.
-                    - /TBbarQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
+                    - /TBbarQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v8/NANOAODSIM
                 cross_section_pb: 47.241
                 cross_section_source: https://twiki.cern.ch/twiki/bin/view/LHCPhysics/SingleTopNNLORef
                 notes: "LHC Top WG NNLO (MCFM/Liu et al.), 13.6 TeV, mt=172.5 GeV, page r26 (2026-10-02): sigma(tq) t-channel = 145.0 pb; times BR(W->lnu, l=e,mu,tau) = 0.3258 (same convention as ttjets_*) = 47.241"
@@ -2216,7 +2248,7 @@ years:
                 skip_sample: False
                 datasets:
                     # 2026-conditions MC not yet available; reusing 2025's (2024-conditions) files.
-                    - /TbarBQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
+                    - /TbarBQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v8/NANOAODSIM
                 cross_section_pb: 28.40976
                 cross_section_source: https://twiki.cern.ch/twiki/bin/view/LHCPhysics/SingleTopNNLORef
                 notes: "LHC Top WG NNLO (MCFM/Liu et al.), 13.6 TeV, mt=172.5 GeV, page r26 (2026-10-02): sigma(tbar q) t-channel = 87.2 pb; times BR(W->lnu, l=e,mu,tau) = 0.3258 (same convention as ttjets_*) = 28.40976"
@@ -2463,13 +2495,13 @@ years:
                     - "aMC@NLO"
 
             ttz_qq:
-                skip_sample: True
+                skip_sample: False
                 datasets:
                     # 2026-conditions MC not yet available; reusing 2025's (2024-conditions) files.
                     - /TTZ-ZtoQQ-1Jets_TuneCP5_13p6TeV_amcatnloFXFXold-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
-                cross_section_pb: null
-                cross_section_source: null
-                notes: "Cross section not yet set: McM generator_parameters hold only placeholders (1/-1) for this request and XSDB needs CERN SSO. Fill cross_section_pb (XSDB or a theory reference) before setting skip_sample: False."
+                cross_section_pb: 0.6603
+                cross_section_source: "XSDB TTZ-ZtoQQ-1Jets_TuneCP5_13p6TeV_amcatnloFXFX-pythia8, modifiedOn 2024-04-03 (unc 0.003767 pb)"
+                notes: "XSDB value of the Run3Summer22 TTZ-ZtoQQ-1Jets amcatnloFXFX request (same process); the Summer24 dataset is labelled amcatnloFXFXold and was not checked separately in XSDB."
                 kfactor:
                     value: 1.0
                     source: null
@@ -2509,13 +2541,13 @@ years:
 
         WJets:
             wjets_munu:
-                skip_sample: True
+                skip_sample: False
                 datasets:
                     # 2026-conditions MC not yet available; reusing 2025's (2024-conditions) files.
                     - /WtoMuNu-2Jets_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v3/NANOAODSIM
-                cross_section_pb: null
-                cross_section_source: null
-                notes: "Cross section not yet set: McM generator_parameters hold only placeholders (1/-1) for this request and XSDB needs CERN SSO. Fill cross_section_pb (XSDB or a theory reference) before setting skip_sample: False."
+                cross_section_pb: 21141.7
+                cross_section_source: "MATRIX NNLO QCD + NLO EW, one lepton flavour (W->munu): https://twiki.cern.ch/twiki/bin/viewauth/CMS/MATRIXCrossSectionsat13p6TeV"
+                notes: "NNLO normalisation, as for DY; one flavour = 63425.1 / 3."
                 kfactor:
                     value: 1.0
                     source: null
@@ -2524,13 +2556,13 @@ years:
                     - "aMC@NLO FxFx"
 
             wjets_taunu:
-                skip_sample: True
+                skip_sample: False
                 datasets:
                     # 2026-conditions MC not yet available; reusing 2025's (2024-conditions) files.
                     - /WtoTauNu-2Jets_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v3/NANOAODSIM
-                cross_section_pb: null
-                cross_section_source: null
-                notes: "Cross section not yet set: McM generator_parameters hold only placeholders (1/-1) for this request and XSDB needs CERN SSO. Fill cross_section_pb (XSDB or a theory reference) before setting skip_sample: False."
+                cross_section_pb: 21141.7
+                cross_section_source: "MATRIX NNLO QCD + NLO EW, one lepton flavour (W->taunu): https://twiki.cern.ch/twiki/bin/viewauth/CMS/MATRIXCrossSectionsat13p6TeV"
+                notes: "NNLO normalisation, as for DY; one flavour = 63425.1 / 3."
                 kfactor:
                     value: 1.0
                     source: null
@@ -2544,6 +2576,7 @@ years:
                 datasets:
                     # 2026-conditions MC not yet available; reusing 2025's (2024-conditions) files.
                     - /EWK-2Mu2J_Bin-MLL-105to160_TuneCH3_13p6TeV_madgraph-herwig7/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
+                    - /EWK-2Mu2J_Bin-MLL-105to160_TuneCH3_13p6TeV_madgraph-herwig7/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
                 cross_section_pb: 0.06445
                 cross_section_source: "computed using gen cross-section analyzer script"
                 kfactor:
@@ -2574,6 +2607,7 @@ years:
                 datasets:
                     # 2026-conditions MC not yet available; reusing 2025's (2024-conditions) files.
                     - /GluGluH-Hto2Mu_Par-M-125_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
+                    - /GluGluH-Hto2Mu_Par-M-125_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
                 cross_section_pb: 0.0110834
                 notes: "total cross-section = cross-section TIMES branching ratio = 51.45 * 2.1542e-4; LHCHXSWG1 crosssections repo @cbb6cf65 (R5 v1.1.3 xsec + YR4 BR), mH=125.38; was 51.96*2.6e-4 (BR typo) until 2026-10-08"
                 cross_section_source: "LHCHXSWG1 crosssections @cbb6cf65c1423183d16a057b18456804c0d002d8: R5/data/Higgs_cross_sections.csv v1.1.3 (13.6 TeV ggF N3LO QCD+NLO EW, mH=125.38) x YR4/data/YR4_SM_branching_ratios.csv (mumu)" # https://gitlab.cern.ch/LHCHIGGSXS/LHCHXSWG1/crosssections

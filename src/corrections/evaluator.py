@@ -564,7 +564,7 @@ def lhe_weights(events, dataset, year):
 
 # PS ISR/FSR SF------------------------------------------------------------------
 
-# Whole-sample mean of PSWeight[i] (Runs/PSSumw), filled by scripts/add_ps_sumw_to_prestage.py.
+# Whole-sample mean of PSWeight[i] (Runs/PSSumw), written by run_prestage.py.
 PS_SUMW_METADATA_KEY = "psSumwRatio"
 PS_N_WEIGHTS = 4
 # NanoAOD PSWeight layout: [0] isr x2, [1] fsr x2, [2] isr x0.5, [3] fsr x0.5
@@ -603,10 +603,19 @@ def ps_weights(events, dataset, year):
         title = layout.parameters.get("__doc__")
         layout = getattr(layout, "content", None)
     expected = [r"\[0\]\s*isr\S*=2", r"\[1\]\s*fsr\S*=2", r"\[2\]\s*isr\S*=0\.5", r"\[3\]\s*fsr\S*=0\.5"]
-    if not all(re.search(p, title or "") for p in expected):
+    # Same layout, other wording (e.g. 2022-23 NanoAODv12 DY): "[0] is ISR=2 FSR=1; [1] is ISR=1 FSR=2; ..."
+    expected_alt = [
+        rf"\[{i}\]\s*is\s+ISR\s*=\s*{isr}(?![\d.])\s*FSR\s*=\s*{fsr}(?![\d.])"
+        for i, (isr, fsr) in enumerate([("2", "1"), ("1", "2"), (r"0\.5", "1"), ("1", r"0\.5")])
+    ]
+    if not (
+        all(re.search(p, title or "") for p in expected)
+        or all(re.search(p, title or "") for p in expected_alt)
+    ):
         raise ValueError(
             f"ps_weights: '{dataset}' ({year}) PSWeight title {title!r} does not match the "
-            f"assumed layout [0] isr x2, [1] fsr x2, [2] isr x0.5, [3] fsr x0.5."
+            f"assumed layout [0] isr x2, [1] fsr x2, [2] isr x0.5, [3] fsr x0.5 "
+            f"(worded '[i] isr...=a' or '[i] is ISR=a FSR=b')."
         )
 
     metadata = getattr(events, "metadata", None) or {}
@@ -614,8 +623,8 @@ def ps_weights(events, dataset, year):
     if ratio is None or len(ratio) != PS_N_WEIGHTS:
         raise ValueError(
             f"ps_weights: '{dataset}' ({year}) has a {PS_N_WEIGHTS}-entry PSWeight but "
-            f"'{PS_SUMW_METADATA_KEY}' in its dataset metadata is {ratio!r}. Add it to the "
-            f"prestage JSON with scripts/add_ps_sumw_to_prestage.py."
+            f"'{PS_SUMW_METADATA_KEY}' in its dataset metadata is {ratio!r}. Rerun the prestage "
+            f"(run_prestage.py / scripts/split_prestage_by_year_lumi.py), which writes it."
         )
     ratio = np.asarray(ratio, dtype=np.float64)
     if not np.all(np.isfinite(ratio)) or np.any(ratio <= 0):

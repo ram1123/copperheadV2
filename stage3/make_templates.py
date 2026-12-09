@@ -46,7 +46,91 @@ decorrelation_scheme = {
         "EWK", "VBF", "ggH", "TT+ST", "VV",
     ],
     # "pdf_unc": ["DY", "qqH_hmm", "ggH_hmm"],
+    # PS ISR/FSR (stage-2 --ps_weights): one nuisance per process; DY matched components share "DY".
+    # No EWK: its nominal is Herwig7 (PSWeight == 1); EWK shower = ps_pythia_EWK two-point below.
+    "ps_isr": ["DY", "DYVBF", "VBF", "ggH", "TT+ST", "VV"],
+    "ps_fsr": ["DY", "DYVBF", "VBF", "ggH", "TT+ST", "VV"],
 }
+PS_VARIATION_CORES = ("ps_isr", "ps_fsr")
+
+# Two-point generator-model systematics from alternate samples (run_stage3_vbf.py --alt_sample_systs;
+# stage-2 --alt_samples). Up = group nominal x (up/ref) per bin ("shape") or x the ratio of integrals
+# ("norm", for statistically small alternates); without a "down" sample, Down mirrors Up.
+# "ref" may list candidates: the first with histograms is used (era-specific nominal names).
+ALT_SAMPLE_SYSTS = {
+    "qqH_hmm": [
+        # 2022preEE/postEE VBF nominal is vbf_powheg_dipole, 2023+ vbf_powheg
+        {"name": "ps_herwig_VBF", "ref": ("vbf_powheg", "vbf_powheg_dipole"), "up": "vbf_powheg_herwig",
+         "down": None, "mode": "shape"},
+        {"name": "tune_CP5_VBF", "ref": "vbf_aMCatNLO", "up": "vbf_aMCatNLO_TuneCP5Up",
+         "down": "vbf_aMCatNLO_TuneCP5Down", "mode": "norm"},
+    ],
+    "ggH_hmm": [
+        {"name": "tune_CP5_ggH", "ref": "ggh_amcatnlo", "up": "ggh_amcatnlo_TuneCP5Up",
+         "down": "ggh_amcatnlo_TuneCP5Down", "mode": "norm"},
+    ],
+    "EWK": [
+        # nominal EWK is Herwig7; the _mjj120 sample is its Pythia8 counterpart
+        {"name": "ps_pythia_EWK", "ref": "ewk_mmjj_mll_105_160", "up": "ewk_mmjj_mll_105_160_mjj120",
+         "down": None, "mode": "shape"},
+    ],
+}
+
+
+def _ref_candidates(entry):
+    ref = entry["ref"]
+    return (ref,) if isinstance(ref, str) else tuple(ref)
+
+
+def alt_sample_datasets():
+    """Every dataset ALT_SAMPLE_SYSTS reads (refs that are not a group's nominal included)."""
+    names = []
+    for entries in ALT_SAMPLE_SYSTS.values():
+        for e in entries:
+            names += [d for d in (*_ref_candidates(e), e["up"], e["down"]) if d and d not in names]
+    return names
+
+
+def _dataset_nominal_values(hist_df, dataset, region, channel, var_name):
+    """Summed nominal bin contents of one dataset, or None if it has no histograms."""
+    hists = hist_df.loc[hist_df.dataset == dataset, "hist"].tolist()
+    if not hists:
+        return None
+    total = hists[0]
+    for h in hists[1:]:
+        total = total + h
+    slicer = {"region": region, "channel": channel, "variation": "nominal", "val_sumw2": "value"}
+    return np.asarray(total[slicer].project(var_name).values(), dtype=np.float64)
+
+
+def alt_sample_variations(group, nominal, hist_df, region, channel, var_name):
+    """[(nuisance name, up, down)] for `group` from ALT_SAMPLE_SYSTS; entries with missing inputs are skipped."""
+    out = []
+    for e in ALT_SAMPLE_SYSTS.get(group, []):
+        ref = next(
+            (v for v in (_dataset_nominal_values(hist_df, d, region, channel, var_name) for d in _ref_candidates(e))
+             if v is not None),
+            None,
+        )
+        alts = {d: _dataset_nominal_values(hist_df, e[d], region, channel, var_name) for d in ("up", "down") if e[d]}
+        if ref is None or any(v is None for v in alts.values()):
+            logger.warning(f"alt-sample syst {e['name']} ({group} {region} {channel}): missing input histograms; skipped")
+            continue
+        shifted = {}
+        for d, alt in alts.items():
+            if e["mode"] == "norm":
+                ratio = alt.sum() / ref.sum() if ref.sum() > 0 else 1.0
+            else:
+                ratio = np.divide(alt, ref, out=np.ones_like(ref), where=ref > 0)
+            shifted[d] = np.clip(nominal * ratio, 0.0, None)
+        if "down" not in shifted:
+            shifted["down"] = np.clip(2.0 * nominal - shifted["up"], 0.0, None)
+        logger.info(
+            f"alt-sample syst {e['name']} {group} {region} {channel}: yield up/nom={shifted['up'].sum() / max(nominal.sum(), 1e-12):.4f} "
+            f"down/nom={shifted['down'].sum() / max(nominal.sum(), 1e-12):.4f}"
+        )
+        out.append((e["name"], shifted["up"], shifted["down"]))
+    return out
 
 # Interim, opt-in (--signal_xsec_rescale): Run-3 signal stage-1 used BR(H->mumu) = 2.6e-4.
 # Ratio of corrected sigma x BR (LHCHXSWG R5 + YR4 BR, mH = 125.38) to the value used; see stats skill signal-xsec-br.md.
@@ -155,7 +239,11 @@ def load_stage2_output_hists(argset, parameters, dataset):
         path = stage2_histogram_directory(
             global_path, var_name, global_path_postfix, no_variations, comp_year
         )
-        paths = sorted(glob.glob(f"{path}/{dataset}*.pkl"))
+        # exact name: a prefix glob would add e.g. vbf_powheg_herwig_hist.pkl to vbf_powheg
+        paths = sorted(
+            p for p in glob.glob(f"{path}/{dataset}*.pkl")
+            if os.path.basename(p) in (f"{dataset}_hist.pkl", f"{dataset}.pkl")
+        )
         logger.debug(f"dataset: {dataset}, var_name: {var_name}, path: {path}, paths: {paths}")
         for pkl_path in paths:
             with open(pkl_path, "rb") as handle:
@@ -229,6 +317,8 @@ def to_templates(parameters, hist_df=None):
     # datasets = list(parameters["datasets"]) # original
     # datasets = list(parameters["datasets"]) + ["ewk_lljj_mll105_160_py_dipole", "vbf_powheg_herwig"] # manually add partonShower
     datasets = list(parameters["datasets"])
+    if parameters.get("alt_sample_systs", False):
+        datasets += [d for d in alt_sample_datasets() if d not in datasets]
     log_level = parameters.get("log_level", "INFO")
     # reset logger with new log level
     logger.setLevel(log_level)
@@ -825,6 +915,8 @@ def make_templates(args, parameters={}):
                     logger.debug(f"group_LHE: {group_LHE}")
                     if group_LHE == "DYJ2" or group_LHE == "DYJ01" :
                         group_LHE = "DY"
+                    elif variation_core in PS_VARIATION_CORES and group_LHE in ALL_MATCHED_DY_PROCESSES:
+                        group_LHE = "DY"
                     elif "qqH" in group_LHE :
                         group_LHE = "VBF"
                     elif "ggH" in group_LHE :
@@ -886,6 +978,21 @@ def make_templates(args, parameters={}):
                     "yield": group_hist.sum(),
                 }
             )
+
+        # ---- two-point generator-model systematics (Herwig/Pythia, CP5 tune) ----
+        if parameters.get("alt_sample_systs", False) and group in ALT_SAMPLE_SYSTS and pdf_nominal is not None:
+            nom_hist, nom_sumw2, nom_edges, nom_centers = pdf_nominal
+            for syst_name, up_hist, down_hist in alt_sample_variations(
+                group, nom_hist, hist_df, region, channel, var.name
+            ):
+                for direction, shifted in (("Up", up_hist), ("Down", down_hist)):
+                    templates.append(getTH1D_from_numpy(
+                        shifted, nom_edges, nom_sumw2.copy(), nom_centers, f"{group}_{syst_name}{direction}"
+                    ))
+                    yield_rows.append({
+                        "var_name": var_name, "group": group, "region": region, "channel": channel,
+                        "year": year, "variation": f"{syst_name}{direction}", "yield": shifted.sum(),
+                    })
 
         # ---- PDF member collapse, taken on the observable ----------------------
         # Estimator selected by PDF_UNC_COMBINATION; the shape below is Eq. (6.5).
