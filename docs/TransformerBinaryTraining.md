@@ -5,7 +5,7 @@ title: Transformer training
 # Training the binary ggH-vs-VBF transformer
 
 `MVA_training/transformer_binary` trains the binary transformer that defines the transformer VBF channel
-([Transformer VBF channel](TransformerVBF.md)). It reimplements the Sep08 recipe of
+(VBF = `score < cutoff` after the b-tag veto). It reimplements the Sep08 recipe of
 [b-hive-h-mu-mu](https://gitlab.cern.ch/xudongh/b-hive-h-mu-mu): same inputs, architecture, fold hash and training
 defaults.
 
@@ -143,8 +143,7 @@ validation loss.
 
 ## 5. Next steps
 
-Score stage 1 into a copy, derive the cutoff and run the channel as in [Transformer VBF channel](TransformerVBF.md)
-(steps 2–5), with the run period's years:
+Score stage 1 into a copy, with the run period's years:
 
 ```bash
 python -m MVA_training.transformer_binary.ray_score submit --stage1 <stage1_output> \
@@ -153,7 +152,21 @@ python -m MVA_training.transformer_binary.ray_score submit --stage1 <stage1_outp
     --out-root <scored root>/stage1_output --out-subdir compacted --mass-window 110,150
 ```
 
-The Run-3 cutoff (`cutoff.run3` in `transformer_categorizer.yaml`) is still `null`.
+Then derive the cutoff on the scored copy with `cutoff_scan.py` (significance, h-sideband data/MC flatness and
+background-yield floor per cutoff; details in the script's docstring) and write it into `cutoff.run2` or
+`cutoff.run3` of `transformer_categorizer.yaml`. The scan is set up for Run 2: its default years
+(`cutoff_scan.years`) and reference significances (`cutoff_scan.combine_reference`, from mva-categorizer-10) are
+Run-2 values, so a Run-3 scan needs Run-3 references in the yaml first. `--compare <cutoff>` also reports a given
+cutoff.
+
+```bash
+python -m MVA_training.transformer_binary.cutoff_scan --scored <scored root>/stage1_output --out <scan dir> \
+    --years 2016preVFP,2016postVFP,2017,2018 --weight analysis
+```
+
+The Run-3 cutoff (`cutoff.run3`) is still `null`. Nothing on `main` reads `cutoff` yet: stage-2 categorisation
+with this score (and the VBF DNN trained in that channel) is on green-cabbage's
+`dev_Oct2026_TransformerIntegration` branch.
 
 !!! note "Run-to-run noise"
     Two trainings with the same settings and seed are not bit-identical on GPU (cuDNN, TF32, mixed precision).
