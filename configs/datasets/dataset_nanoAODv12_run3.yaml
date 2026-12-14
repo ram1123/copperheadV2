@@ -256,7 +256,7 @@ years:
                     - "POWHEG"
 
             st_tw_top_lnu2q:
-                skip_sample: True  # not in samples.yaml yet; enable together with ST
+                skip_sample: False  # not in the samples.yaml ST group yet
                 datasets:
                     - /TWminustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer22NanoAODv12-130X_mcRun3_2022_realistic_v5-v2/NANOAODSIM
                     - /TWminustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer22NanoAODv12-130X_mcRun3_2022_realistic_v5_ext1-v2/NANOAODSIM
@@ -271,7 +271,7 @@ years:
                     - "POWHEG"
 
             st_tw_antitop_lnu2q:
-                skip_sample: True  # not in samples.yaml yet; enable together with ST
+                skip_sample: False  # not in the samples.yaml ST group yet
                 datasets:
                     - /TbarWplustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer22NanoAODv12-130X_mcRun3_2022_realistic_v5-v2/NANOAODSIM
                     - /TbarWplustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer22NanoAODv12-130X_mcRun3_2022_realistic_v5_ext1-v2/NANOAODSIM
@@ -288,7 +288,7 @@ years:
             st_t_top:
                 skip_sample: False
                 datasets:
-                    - /TBbarQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/Run3Summer22NanoAODv12-130X_mcRun3_2022_realistic_v5-v2/NANOAODSIM
+                    - /TBbarQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/Run3Summer22NanoAODv12-130X_mcRun3_2022_realistic_v5-v8/NANOAODSIM
                 cross_section_pb: 47.241
                 cross_section_source: https://twiki.cern.ch/twiki/bin/view/LHCPhysics/SingleTopNNLORef
                 notes: "LHC Top WG NNLO (MCFM/Liu et al.), 13.6 TeV, mt=172.5 GeV, page r26 (2026-10-02): sigma(tq) t-channel = 145.0 pb; times BR(W->lnu, l=e,mu,tau) = 0.3258 (same convention as ttjets_*) = 47.241"
@@ -302,7 +302,7 @@ years:
             st_t_antitop:
                 skip_sample: False
                 datasets:
-                    - /TbarBQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/Run3Summer22NanoAODv12-130X_mcRun3_2022_realistic_v5-v2/NANOAODSIM
+                    - /TbarBQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/Run3Summer22NanoAODv12-130X_mcRun3_2022_realistic_v5-v8/NANOAODSIM
                 cross_section_pb: 28.40976
                 cross_section_source: https://twiki.cern.ch/twiki/bin/view/LHCPhysics/SingleTopNNLORef
                 notes: "LHC Top WG NNLO (MCFM/Liu et al.), 13.6 TeV, mt=172.5 GeV, page r26 (2026-10-02): sigma(tbar q) t-channel = 87.2 pb; times BR(W->lnu, l=e,mu,tau) = 0.3258 (same convention as ttjets_*) = 28.40976"
@@ -554,12 +554,12 @@ years:
                     - "aMC@NLO"
 
             ttz_qq:
-                skip_sample: True
+                skip_sample: False
                 datasets:
                     - /TTZ-ZtoQQ-1Jets_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer22NanoAODv12-130X_mcRun3_2022_realistic_v5-v2/NANOAODSIM
-                cross_section_pb: null
-                cross_section_source: null
-                notes: "Cross section not yet set: McM generator_parameters hold only placeholders (1/-1) for this request and XSDB needs CERN SSO. Fill cross_section_pb (XSDB or a theory reference) before setting skip_sample: False."
+                cross_section_pb: 0.6603
+                cross_section_source: "XSDB TTZ-ZtoQQ-1Jets_TuneCP5_13p6TeV_amcatnloFXFX-pythia8, modifiedOn 2024-04-03 (unc 0.003767 pb)"
+                notes: "XSDB value for this exact dataset."
                 kfactor:
                     value: 1.0
                     source: null
@@ -597,12 +597,12 @@ years:
 
         WJets:
             wjets_lnu:
-                skip_sample: True
+                skip_sample: False
                 datasets:
                     - /WtoLNu-2Jets_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer22NanoAODv12-130X_mcRun3_2022_realistic_v5-v2/NANOAODSIM
-                cross_section_pb: null
-                cross_section_source: null
-                notes: "Cross section not yet set: McM generator_parameters hold only placeholders (1/-1) for this request and XSDB needs CERN SSO. Fill cross_section_pb (XSDB or a theory reference) before setting skip_sample: False. Inclusive W->lnu (l=e,mu,tau); no per-flavour samples in Run3Summer22/23."
+                cross_section_pb: 63425.1
+                cross_section_source: "MATRIX NNLO QCD + NLO EW, W->lnu summed over l=e,mu,tau: https://twiki.cern.ch/twiki/bin/viewauth/CMS/MATRIXCrossSectionsat13p6TeV"
+                notes: "NNLO normalisation, as for DY; the XSDB FxFx jet-bin sum (0J+1J+2J = 68821 pb) is 8.5% higher. Inclusive W->lnu (l=e,mu,tau); no per-flavour samples in Run3Summer22/23."
                 kfactor:
                     value: 1.0
                     source: null
@@ -628,8 +628,8 @@ years:
                 skip_sample: True
                 datasets:
                     - None
-                cross_section_pb: None
-                cross_section_source: "computed using gen cross-section analyzer script"
+                cross_section_pb: 1.418
+                cross_section_source: "gridpack generation log (MadGraph LO, MLL>50, MJJ>120; unc 0.002142 pb): /cvmfs/cms.cern.ch/phys_generator/gridpacks/RunIII/13p6TeV/slc7_amd64_gcc10/MadGraph5_aMCatNLO/LLJJ_50-Inf_EWK_SM_5f_LO_slc7_amd64_gcc10_CMSSW_12_4_8_tarball.tar.xz"
                 kfactor:
                     value: 1.00
                     source: NONE
@@ -1123,7 +1123,7 @@ years:
                     - "POWHEG"
 
             st_tw_top_lnu2q:
-                skip_sample: True  # not in samples.yaml yet; enable together with ST
+                skip_sample: False  # not in the samples.yaml ST group yet
                 datasets:
                     - /TWminustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer22EENanoAODv12-130X_mcRun3_2022_realistic_postEE_v6-v2/NANOAODSIM
                     - /TWminustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer22EENanoAODv12-130X_mcRun3_2022_realistic_postEE_v6_ext1-v2/NANOAODSIM
@@ -1138,7 +1138,7 @@ years:
                     - "POWHEG"
 
             st_tw_antitop_lnu2q:
-                skip_sample: True  # not in samples.yaml yet; enable together with ST
+                skip_sample: False  # not in the samples.yaml ST group yet
                 datasets:
                     - /TbarWplustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer22EENanoAODv12-130X_mcRun3_2022_realistic_postEE_v6-v2/NANOAODSIM
                     - /TbarWplustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer22EENanoAODv12-130X_mcRun3_2022_realistic_postEE_v6_ext1-v2/NANOAODSIM
@@ -1155,7 +1155,7 @@ years:
             st_t_top:
                 skip_sample: False
                 datasets:
-                    - /TBbarQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/Run3Summer22EENanoAODv12-130X_mcRun3_2022_realistic_postEE_v6-v2/NANOAODSIM
+                    - /TBbarQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/Run3Summer22EENanoAODv12-130X_mcRun3_2022_realistic_postEE_v6-v8/NANOAODSIM
                 cross_section_pb: 47.241
                 cross_section_source: https://twiki.cern.ch/twiki/bin/view/LHCPhysics/SingleTopNNLORef
                 notes: "LHC Top WG NNLO (MCFM/Liu et al.), 13.6 TeV, mt=172.5 GeV, page r26 (2026-10-02): sigma(tq) t-channel = 145.0 pb; times BR(W->lnu, l=e,mu,tau) = 0.3258 (same convention as ttjets_*) = 47.241"
@@ -1169,7 +1169,7 @@ years:
             st_t_antitop:
                 skip_sample: False
                 datasets:
-                    - /TbarBQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/Run3Summer22EENanoAODv12-130X_mcRun3_2022_realistic_postEE_v6-v2/NANOAODSIM
+                    - /TbarBQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/Run3Summer22EENanoAODv12-130X_mcRun3_2022_realistic_postEE_v6-v8/NANOAODSIM
                 cross_section_pb: 28.40976
                 cross_section_source: https://twiki.cern.ch/twiki/bin/view/LHCPhysics/SingleTopNNLORef
                 notes: "LHC Top WG NNLO (MCFM/Liu et al.), 13.6 TeV, mt=172.5 GeV, page r26 (2026-10-02): sigma(tbar q) t-channel = 87.2 pb; times BR(W->lnu, l=e,mu,tau) = 0.3258 (same convention as ttjets_*) = 28.40976"
@@ -1421,12 +1421,12 @@ years:
                     - "aMC@NLO"
 
             ttz_qq:
-                skip_sample: True
+                skip_sample: False
                 datasets:
                     - /TTZ-ZtoQQ-1Jets_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer22EENanoAODv12-130X_mcRun3_2022_realistic_postEE_v6-v2/NANOAODSIM
-                cross_section_pb: null
-                cross_section_source: null
-                notes: "Cross section not yet set: McM generator_parameters hold only placeholders (1/-1) for this request and XSDB needs CERN SSO. Fill cross_section_pb (XSDB or a theory reference) before setting skip_sample: False."
+                cross_section_pb: 0.6603
+                cross_section_source: "XSDB TTZ-ZtoQQ-1Jets_TuneCP5_13p6TeV_amcatnloFXFX-pythia8, modifiedOn 2024-04-03 (unc 0.003767 pb)"
+                notes: "XSDB value of the Run3Summer22 request of this process; assumed to hold for this campaign (same gridpack, not checked)."
                 kfactor:
                     value: 1.0
                     source: null
@@ -1464,12 +1464,12 @@ years:
 
         WJets:
             wjets_lnu:
-                skip_sample: True
+                skip_sample: False
                 datasets:
                     - /WtoLNu-2Jets_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer22EENanoAODv12-130X_mcRun3_2022_realistic_postEE_v6-v2/NANOAODSIM
-                cross_section_pb: null
-                cross_section_source: null
-                notes: "Cross section not yet set: McM generator_parameters hold only placeholders (1/-1) for this request and XSDB needs CERN SSO. Fill cross_section_pb (XSDB or a theory reference) before setting skip_sample: False. Inclusive W->lnu (l=e,mu,tau); no per-flavour samples in Run3Summer22/23."
+                cross_section_pb: 63425.1
+                cross_section_source: "MATRIX NNLO QCD + NLO EW, W->lnu summed over l=e,mu,tau: https://twiki.cern.ch/twiki/bin/viewauth/CMS/MATRIXCrossSectionsat13p6TeV"
+                notes: "NNLO normalisation, as for DY; the XSDB FxFx jet-bin sum (0J+1J+2J = 68821 pb) is 8.5% higher. Inclusive W->lnu (l=e,mu,tau); no per-flavour samples in Run3Summer22/23."
                 kfactor:
                     value: 1.0
                     source: null
@@ -1495,8 +1495,8 @@ years:
                 skip_sample: True
                 datasets:
                     - None
-                cross_section_pb: None
-                cross_section_source: "computed using gen cross-section analyzer script"
+                cross_section_pb: 1.418
+                cross_section_source: "gridpack generation log (MadGraph LO, MLL>50, MJJ>120; unc 0.002142 pb): /cvmfs/cms.cern.ch/phys_generator/gridpacks/RunIII/13p6TeV/slc7_amd64_gcc10/MadGraph5_aMCatNLO/LLJJ_50-Inf_EWK_SM_5f_LO_slc7_amd64_gcc10_CMSSW_12_4_8_tarball.tar.xz"
                 kfactor:
                     value: 1.00
                     source: NONE
@@ -1973,7 +1973,7 @@ years:
                     - "POWHEG"
 
             st_tw_top_lnu2q:
-                skip_sample: True  # not in samples.yaml yet; enable together with ST
+                skip_sample: False  # not in the samples.yaml ST group yet
                 datasets:
                     - /TWminustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v14-v2/NANOAODSIM
                 cross_section_pb: 19.3048
@@ -1987,7 +1987,7 @@ years:
                     - "POWHEG"
 
             st_tw_antitop_lnu2q:
-                skip_sample: True  # not in samples.yaml yet; enable together with ST
+                skip_sample: False  # not in the samples.yaml ST group yet
                 datasets:
                     - /TbarWplustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v15-v6/NANOAODSIM
                 cross_section_pb: 19.3048
@@ -2003,7 +2003,7 @@ years:
             st_t_top:
                 skip_sample: False
                 datasets:
-                    - /TBbarQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v15-v1/NANOAODSIM
+                    - /TBbarQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v15-v7/NANOAODSIM
                 cross_section_pb: 47.241
                 cross_section_source: https://twiki.cern.ch/twiki/bin/view/LHCPhysics/SingleTopNNLORef
                 notes: "LHC Top WG NNLO (MCFM/Liu et al.), 13.6 TeV, mt=172.5 GeV, page r26 (2026-10-02): sigma(tq) t-channel = 145.0 pb; times BR(W->lnu, l=e,mu,tau) = 0.3258 (same convention as ttjets_*) = 47.241"
@@ -2017,7 +2017,7 @@ years:
             st_t_antitop:
                 skip_sample: False
                 datasets:
-                    - /TbarBQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v15-v1/NANOAODSIM
+                    - /TbarBQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v15-v7/NANOAODSIM
                 cross_section_pb: 28.40976
                 cross_section_source: https://twiki.cern.ch/twiki/bin/view/LHCPhysics/SingleTopNNLORef
                 notes: "LHC Top WG NNLO (MCFM/Liu et al.), 13.6 TeV, mt=172.5 GeV, page r26 (2026-10-02): sigma(tbar q) t-channel = 87.2 pb; times BR(W->lnu, l=e,mu,tau) = 0.3258 (same convention as ttjets_*) = 28.40976"
@@ -2263,12 +2263,12 @@ years:
                     - "aMC@NLO"
 
             ttz_qq:
-                skip_sample: True
+                skip_sample: False
                 datasets:
                     - /TTZ-ZtoQQ-1Jets_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v15-v3/NANOAODSIM
-                cross_section_pb: null
-                cross_section_source: null
-                notes: "Cross section not yet set: McM generator_parameters hold only placeholders (1/-1) for this request and XSDB needs CERN SSO. Fill cross_section_pb (XSDB or a theory reference) before setting skip_sample: False."
+                cross_section_pb: 0.6603
+                cross_section_source: "XSDB TTZ-ZtoQQ-1Jets_TuneCP5_13p6TeV_amcatnloFXFX-pythia8, modifiedOn 2024-04-03 (unc 0.003767 pb)"
+                notes: "XSDB value of the Run3Summer22 request of this process; assumed to hold for this campaign (same gridpack, not checked)."
                 kfactor:
                     value: 1.0
                     source: null
@@ -2306,12 +2306,12 @@ years:
 
         WJets:
             wjets_lnu:
-                skip_sample: True
+                skip_sample: False
                 datasets:
                     - /WtoLNu-2Jets_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v15-v2/NANOAODSIM
-                cross_section_pb: null
-                cross_section_source: null
-                notes: "Cross section not yet set: McM generator_parameters hold only placeholders (1/-1) for this request and XSDB needs CERN SSO. Fill cross_section_pb (XSDB or a theory reference) before setting skip_sample: False. Inclusive W->lnu (l=e,mu,tau); no per-flavour samples in Run3Summer22/23."
+                cross_section_pb: 63425.1
+                cross_section_source: "MATRIX NNLO QCD + NLO EW, W->lnu summed over l=e,mu,tau: https://twiki.cern.ch/twiki/bin/viewauth/CMS/MATRIXCrossSectionsat13p6TeV"
+                notes: "NNLO normalisation, as for DY; the XSDB FxFx jet-bin sum (0J+1J+2J = 68821 pb) is 8.5% higher. Inclusive W->lnu (l=e,mu,tau); no per-flavour samples in Run3Summer22/23."
                 kfactor:
                     value: 1.0
                     source: null
@@ -2337,8 +2337,8 @@ years:
                 skip_sample: True
                 datasets:
                     - None
-                cross_section_pb: None
-                cross_section_source: "computed using gen cross-section analyzer script"
+                cross_section_pb: 1.418
+                cross_section_source: "gridpack generation log (MadGraph LO, MLL>50, MJJ>120; unc 0.002142 pb): /cvmfs/cms.cern.ch/phys_generator/gridpacks/RunIII/13p6TeV/slc7_amd64_gcc10/MadGraph5_aMCatNLO/LLJJ_50-Inf_EWK_SM_5f_LO_slc7_amd64_gcc10_CMSSW_12_4_8_tarball.tar.xz"
                 kfactor:
                     value: 1.00
                     source: NONE
@@ -2828,7 +2828,7 @@ years:
                     - "POWHEG"
 
             st_tw_top_lnu2q:
-                skip_sample: True  # not in samples.yaml yet; enable together with ST
+                skip_sample: False  # not in the samples.yaml ST group yet
                 datasets:
                     - /TWminustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer23BPixNanoAODv12-130X_mcRun3_2023_realistic_postBPix_v2-v3/NANOAODSIM
                 cross_section_pb: 19.3048
@@ -2842,7 +2842,7 @@ years:
                     - "POWHEG"
 
             st_tw_antitop_lnu2q:
-                skip_sample: True  # not in samples.yaml yet; enable together with ST
+                skip_sample: False  # not in the samples.yaml ST group yet
                 datasets:
                     - /TbarWplustoLNu2Q_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer23BPixNanoAODv12-130X_mcRun3_2023_realistic_postBPix_v6-v2/NANOAODSIM
                 cross_section_pb: 19.3048
@@ -2858,7 +2858,7 @@ years:
             st_t_top:
                 skip_sample: False
                 datasets:
-                    - /TBbarQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/Run3Summer23BPixNanoAODv12-130X_mcRun3_2023_realistic_postBPix_v6-v1/NANOAODSIM
+                    - /TBbarQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/Run3Summer23BPixNanoAODv12-130X_mcRun3_2023_realistic_postBPix_v6-v6/NANOAODSIM
                 cross_section_pb: 47.241
                 cross_section_source: https://twiki.cern.ch/twiki/bin/view/LHCPhysics/SingleTopNNLORef
                 notes: "LHC Top WG NNLO (MCFM/Liu et al.), 13.6 TeV, mt=172.5 GeV, page r26 (2026-10-02): sigma(tq) t-channel = 145.0 pb; times BR(W->lnu, l=e,mu,tau) = 0.3258 (same convention as ttjets_*) = 47.241"
@@ -2872,7 +2872,7 @@ years:
             st_t_antitop:
                 skip_sample: False
                 datasets:
-                    - /TbarBQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/Run3Summer23BPixNanoAODv12-130X_mcRun3_2023_realistic_postBPix_v6-v1/NANOAODSIM
+                    - /TbarBQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/Run3Summer23BPixNanoAODv12-130X_mcRun3_2023_realistic_postBPix_v6-v7/NANOAODSIM
                 cross_section_pb: 28.40976
                 cross_section_source: https://twiki.cern.ch/twiki/bin/view/LHCPhysics/SingleTopNNLORef
                 notes: "LHC Top WG NNLO (MCFM/Liu et al.), 13.6 TeV, mt=172.5 GeV, page r26 (2026-10-02): sigma(tbar q) t-channel = 87.2 pb; times BR(W->lnu, l=e,mu,tau) = 0.3258 (same convention as ttjets_*) = 28.40976"
@@ -3118,12 +3118,12 @@ years:
                     - "aMC@NLO"
 
             ttz_qq:
-                skip_sample: True
+                skip_sample: False
                 datasets:
                     - /TTZ-ZtoQQ-1Jets_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer23BPixNanoAODv12-130X_mcRun3_2023_realistic_postBPix_v6-v2/NANOAODSIM
-                cross_section_pb: null
-                cross_section_source: null
-                notes: "Cross section not yet set: McM generator_parameters hold only placeholders (1/-1) for this request and XSDB needs CERN SSO. Fill cross_section_pb (XSDB or a theory reference) before setting skip_sample: False."
+                cross_section_pb: 0.6603
+                cross_section_source: "XSDB TTZ-ZtoQQ-1Jets_TuneCP5_13p6TeV_amcatnloFXFX-pythia8, modifiedOn 2024-04-03 (unc 0.003767 pb)"
+                notes: "XSDB value of the Run3Summer22 request of this process; assumed to hold for this campaign (same gridpack, not checked)."
                 kfactor:
                     value: 1.0
                     source: null
@@ -3161,12 +3161,12 @@ years:
 
         WJets:
             wjets_lnu:
-                skip_sample: True
+                skip_sample: False
                 datasets:
                     - /WtoLNu-2Jets_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer23BPixNanoAODv12-130X_mcRun3_2023_realistic_postBPix_v6-v2/NANOAODSIM
-                cross_section_pb: null
-                cross_section_source: null
-                notes: "Cross section not yet set: McM generator_parameters hold only placeholders (1/-1) for this request and XSDB needs CERN SSO. Fill cross_section_pb (XSDB or a theory reference) before setting skip_sample: False. Inclusive W->lnu (l=e,mu,tau); no per-flavour samples in Run3Summer22/23."
+                cross_section_pb: 63425.1
+                cross_section_source: "MATRIX NNLO QCD + NLO EW, W->lnu summed over l=e,mu,tau: https://twiki.cern.ch/twiki/bin/viewauth/CMS/MATRIXCrossSectionsat13p6TeV"
+                notes: "NNLO normalisation, as for DY; the XSDB FxFx jet-bin sum (0J+1J+2J = 68821 pb) is 8.5% higher. Inclusive W->lnu (l=e,mu,tau); no per-flavour samples in Run3Summer22/23."
                 kfactor:
                     value: 1.0
                     source: null
@@ -3192,8 +3192,8 @@ years:
                 skip_sample: True
                 datasets:
                     - None
-                cross_section_pb: None
-                cross_section_source: "computed using gen cross-section analyzer script"
+                cross_section_pb: 1.418
+                cross_section_source: "gridpack generation log (MadGraph LO, MLL>50, MJJ>120; unc 0.002142 pb): /cvmfs/cms.cern.ch/phys_generator/gridpacks/RunIII/13p6TeV/slc7_amd64_gcc10/MadGraph5_aMCatNLO/LLJJ_50-Inf_EWK_SM_5f_LO_slc7_amd64_gcc10_CMSSW_12_4_8_tarball.tar.xz"
                 kfactor:
                     value: 1.00
                     source: NONE

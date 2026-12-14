@@ -30,6 +30,7 @@ from src.stage1.runner_adapter import CopperheadRunnerAdapter
 from modules.dask_utils import close_dask_client, enable_safe_coffea_progress, get_dask_client
 from modules.get_sample_info import get_golden_json
 from modules.job_status import JobStatus, write_stage1_summary
+from modules.prestage_json import load_samples
 from modules.utils import absolutize_config, get_git_info, logger
 from modules.xrootd_utils import AAA_ERROR_FRAGMENTS, AAA_REDIRECTORS, normalize_paths
 from scripts.build_processed_lumi_json import build_report as build_processed_lumi_report
@@ -443,8 +444,7 @@ if __name__ == "__main__":
         if args.sync:
             sample_path = sample_path.replace(".json", "_sync.json") # INFO: Hardcoded sample_path
         logger.info(f"Sample path: {sample_path}")
-        with open(sample_path) as file:
-            samples = json.loads(file.read())
+        samples = load_samples(sample_path)  # drops the top-level "_provenance" block
 
         logger.debug(f'samples: {samples}')
         # add in NanoAODv info into samples metadata for coffea processor
@@ -676,8 +676,7 @@ if __name__ == "__main__":
     else:
         # FIXME: update this for /store usage
         sample_path = "./prestage_output/fraction_processor_samples_"+args.year+"_NanoAODv"+str(args.NanoAODv)+".json" # INFO: Hardcoded filename
-        with open(sample_path) as file:
-            samples = json.loads(file.read())
+        samples = load_samples(sample_path)  # drops the top-level "_provenance" block
         logger.debug(f'samples: {samples}')
 
         for dataset in samples.keys():

@@ -357,7 +357,8 @@ def stage1_details(job, alive):
     samples = []
     if year and nano:
         try:
-            samples = list(json.load(open(REPO / "prestage_output" / f"processor_samples_{year}_NanoAODv{nano}{'_' + tag if tag else ''}.json")))
+            prestage = json.load(open(REPO / "prestage_output" / f"processor_samples_{year}_NanoAODv{nano}{'_' + tag if tag else ''}.json"))
+            samples = [k for k in prestage if not k.startswith("_")]  # skip the "_provenance" block
         except (OSError, ValueError):
             pass
     now, rows = time.time(), []
