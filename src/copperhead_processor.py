@@ -1427,9 +1427,11 @@ class EventProcessor(processor.ProcessorABC):
         logger.debug(f"electron_id: {electron_id}")
         # Veto events with good quality electrons; VBF and ggH categories need zero electrons
         ecal_gap = (1.44 < abs(events.Electron.eta)) & (1.57 > abs(events.Electron.eta)) # Source: line 460 of https://cms.cern.ch/iCMS/analysisadmin/cadilines?id=1973&ancode=EGM-17-001&tp=an&line=EGM-17-001
-        # Run 3: one veto for every switch profile (miniPFRelIso_all + EGM IP cuts always on).
+        # Run 3: one veto for every switch profile (miniPFRelIso_all + EGM IP cuts always on), unless legacy_electron_veto.
         # Run 2 (incl. RERECO, for which is_run2 is False): kept as on main, iso/IP cuts only with do_lepton_ip_veto.
-        run2_ele_veto = is_run2(year) or "RERECO" in year
+        # legacy_electron_veto (opt-in, default false): Run 3 takes the Run-2 branch too, i.e. the pre-#236 veto
+        # of the Sep22/Oct23 productions, kept only to reproduce them.
+        run2_ele_veto = is_run2(year) or "RERECO" in year or self.config["switches"].get("legacy_electron_veto", False)
         apply_ele_iso_ip = do_lepton_ip_veto or not run2_ele_veto
         electron_pt_cut = (
             self.config["electron_pt_cut_lepton_ip_veto"] if (run2_ele_veto and do_lepton_ip_veto)

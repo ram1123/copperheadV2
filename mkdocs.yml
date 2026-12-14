@@ -140,6 +140,7 @@ nav:
     - Validation:
           - Cut Flow Cross Check Before PR: cut-flow_beforePR.md
           - 2024 Sync Ntuples: sync_2024_ntuples.md
+          - Reproducing Sep22 / Oct23 Stage-1: reproduce_old_stage1.md
     - Tools:
           - Failed Jobs Check: FailedJobsCheck.md
           - Merge NanoAOD ROOT Files: MergeNanoAODRootFiles.md
