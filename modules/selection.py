@@ -1,4 +1,4 @@
-from functools import reduce
+from functools import lru_cache, reduce
 from pathlib import Path
 from typing import NamedTuple
 
@@ -12,6 +12,7 @@ from modules.utils import logger
 # repo_root/modules/selection.py -> repo_root
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DNN_BINNING_YAML = REPO_ROOT / "configs" / "MVA" / "VBF" / "dnn_binning.yaml"
+TRANSFORMER_CATEGORIZER_YAML = REPO_ROOT / "configs" / "MVA" / "transformer_categorizer.yaml"
 
 # Each kind of option is defined once, in the dict below that implements it; the
 # public name lists/tuples are derived from those dicts.
@@ -88,6 +89,20 @@ VBF_TAG_FIELD = "vbf_tag_override"
 
 # applyRegionCatCutsByScore: VBF if vbf_score / (vbf_score + ggh_score) is above this
 TRANSFORMER_VBF_FRACTION_CUT = 0.92522
+
+
+# Binary ggH-vs-VBF transformer (MVA_training/transformer_binary); its own score column, separate from the
+# vbf/ggh-score fraction cut above.
+@lru_cache(maxsize=None)
+def transformer_config() -> dict:
+    """TRANSFORMER_CATEGORIZER_YAML, read once."""
+    with open(TRANSFORMER_CATEGORIZER_YAML) as stream:
+        return yaml.safe_load(stream)
+
+
+def transformer_score_field() -> str:
+    """Stage-1 column of the binary transformer score (yaml score_field)."""
+    return transformer_config()["score_field"]
 
 
 def _quoted(names):
