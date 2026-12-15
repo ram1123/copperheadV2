@@ -3,6 +3,7 @@
 1D: ggH/VBF overlay with stat. errors and a VBF/ggH ratio panel, as unit-area shapes ("norm") and
 as sigma x B per bin in fb ("xsec"). 2D: per-sample unit-area maps on a common z range plus the
 normalised difference VBF - ggH. ROC overlays per study. PDF + PNG for everything.
+Sample-comparison mode (overlay(compare=True)): N samples, ratio panel = each / reference, linear.
 """
 
 import os
@@ -66,9 +67,20 @@ def _apply_bin_labels(h, labels):
             h.GetXaxis().SetBinLabel(i + 1, lab)
 
 
-def overlay(hists, samples, var, outbase, mode, extra_lines, metrics_line=None):
+def _auto_ratio_range(ratios):
+    """Linear ratio-panel range from points with < 30% relative error (low-stat tails would set it), within [0, 3]."""
+    vals = [r.GetBinContent(i) for r in ratios for i in range(1, r.GetNbinsX() + 1)
+            if r.GetBinContent(i) > 0 and r.GetBinError(i) < 0.3 * r.GetBinContent(i)]
+    lo, hi = (min(vals + [0.8]), max(vals + [1.2])) if vals else (0.5, 1.5)
+    pad = 0.1 * (hi - lo)
+    return max(0.0, lo - pad), min(3.0, hi + pad)
+
+
+def overlay(hists, samples, var, outbase, mode, extra_lines, metrics_line=None, compare=False, ratio_range=None):
     """hists: {sample: TH1 (already folded/rebinned)}; samples: sample config dict (legend, color).
-    mode: "norm" (unit area) or "xsec" (fb per bin, as filled)."""
+    mode: "norm" (unit area) or "xsec" (fb per bin, as filled).
+    compare: first sample is the reference; ratio panel = every other sample / reference, linear
+    (ratio_range [lo, hi], or automatic if None). Otherwise: last / first on a log scale (VBF/ggH)."""
     names = list(hists)
     hs = {}
     for n in names:
@@ -81,6 +93,8 @@ def overlay(hists, samples, var, outbase, mode, extra_lines, metrics_line=None):
         h.SetLineColor(c)
         h.SetMarkerColor(c)
         h.SetLineWidth(3)
+        if compare and n != names[0]:
+            h.SetLineStyle(7)  # dashed, so a sample identical to the reference stays visible
         h.SetMarkerSize(0)
         hs[n] = h
 
@@ -108,7 +122,7 @@ def overlay(hists, samples, var, outbase, mode, extra_lines, metrics_line=None):
         ymin = max(min(pos) * 0.5, ymax * 1e-6)
         ymax_draw = ymax * 300
     else:
-        ymin = 0.0
+        ymin = min(0.0, 1.2 * min(vals)) if vals else 0.0  # NLO net-negative bins stay visible
         ymax_draw = ymax * (1.6 if var.get("ymin0") else 1.45)
     first = True
     for n in names:
@@ -123,31 +137,44 @@ def overlay(hists, samples, var, outbase, mode, extra_lines, metrics_line=None):
         _apply_bin_labels(h, var.get("bin_labels"))
         h.Draw("HIST E" if first else "HIST E SAME")
         first = False
-    leg = ROOT.TLegend(0.60, 0.70, 0.93, 0.88)
+    leg = ROOT.TLegend(0.60, 0.88 - 0.06 * max(3, len(names)), 0.93, 0.88)
     leg.SetBorderSize(0)
     leg.SetFillStyle(0)
     leg.SetTextSize(0.038)
-    for n in names:
-        leg.AddEntry(hs[n], samples[n]["legend"], "l")
+    for i, n in enumerate(names):
+        leg.AddEntry(hs[n], samples[n]["legend"] + (" (ref.)" if compare and i == 0 else ""), "l")
     leg.Draw()
     lines = list(extra_lines) + ([metrics_line] if metrics_line else [])
     lat = _header(top, lines)
 
     bot.cd()
-    bot.SetLogy(True)
-    sig, bkg = names[-1], names[0]
-    r = hs[sig].Clone("ratio")
-    r.SetDirectory(0)
-    if hs[bkg].Integral() > 0:
-        r.Divide(hs[bkg])
-    r.SetLineColor(ROOT.kBlack)
-    r.SetMarkerColor(ROOT.kBlack)
-    r.SetMarkerStyle(20)
-    r.SetMarkerSize(0.8)
-    r.SetLineWidth(1)
-    r.SetMinimum(RATIO_RANGE[0])
-    r.SetMaximum(RATIO_RANGE[1])
-    r.GetYaxis().SetTitle(f"{sig} / {bkg}")
+    ref = names[0]
+    num = names[1:] if compare else [names[-1]]
+    ratios = []
+    for n in num:
+        r = hs[n].Clone(f"ratio_{n}")
+        r.SetDirectory(0)
+        if hs[ref].Integral() > 0:
+            r.Divide(hs[ref])
+        col = hs[n].GetLineColor() if compare else ROOT.kBlack
+        r.SetLineColor(col)
+        r.SetMarkerColor(col)
+        r.SetMarkerStyle(20)
+        r.SetMarkerSize(0.8)
+        r.SetLineWidth(1 if not compare else 2)
+        ratios.append(r)
+    if compare:
+        bot.SetLogy(False)
+        rlo, rhi = ratio_range if ratio_range else _auto_ratio_range(ratios)
+        ytitle = "Ratio to ref."
+    else:
+        bot.SetLogy(True)
+        rlo, rhi = RATIO_RANGE
+        ytitle = f"{names[-1]} / {ref}"
+    r = ratios[0]
+    r.SetMinimum(rlo)
+    r.SetMaximum(rhi)
+    r.GetYaxis().SetTitle(ytitle)
     r.GetYaxis().SetNdivisions(505)
     r.GetYaxis().SetTitleSize(0.12)
     r.GetYaxis().SetTitleOffset(0.55)
@@ -159,6 +186,8 @@ def overlay(hists, samples, var, outbase, mode, extra_lines, metrics_line=None):
     r.GetXaxis().SetLabelOffset(0.02)
     _apply_bin_labels(r, var.get("bin_labels"))
     r.Draw("E1")
+    for rr in ratios[1:]:
+        rr.Draw("E1 SAME")
     line = ROOT.TLine(r.GetXaxis().GetXmin(), 1.0, r.GetXaxis().GetXmax(), 1.0)
     line.SetLineStyle(2)
     line.Draw()
