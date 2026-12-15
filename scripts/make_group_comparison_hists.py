@@ -20,6 +20,10 @@ DY_MLL105to160 is an alternative to MLL50 and is not in the DY sum. A stage-1 sa
 no compacted output, or whose compaction is not finished (f1_0 still present), is skipped and listed
 under "missing" in the outputs.
 
+Plots: one .png + .pdf per histogram in <out-dir>/plots/<region>__<category>/<sample>__<var>.*, with an
+index.html per folder (PNG shown whole, linked to the PDF). Each plot shows one sample, so Data are never
+drawn against MC here (Data/MC plots: plotter/validation_plotter_unified.py).
+
 How to run (worktree root; reads local parquet only, no Dask):
     ./run_in_pixi.sh default python scripts/make_group_comparison_hists.py \
         --label <stage-1 label> --year <year> --binning binning.json [--workers N] [--no-zpt]
@@ -30,6 +34,9 @@ Example:
         --binning binning.json --workers 16
     # -> validation/group_comparison/Run3_nanoAODv15_FilterJets_Dec14_UsingBaseline_NoSyst/2024/
     # quick test: add --max-files 2 --out-dir validation/group_comparison/test_max2files
+    # plots only, redrawn from the JSON written by an earlier run (no parquet read); add --plot-log for log-y too
+    ./run_in_pixi.sh default python scripts/make_group_comparison_hists.py \
+        --label Run3_nanoAODv15_FilterJets_Dec14_UsingBaseline_NoSyst --year 2024 --binning binning.json --plots-only
 """
 
 import argparse
@@ -281,6 +288,105 @@ def write_outputs(out_dir, year, hists, meta, binning, write_root, write_json):
     return out_dir / f"{tag}.root", out_dir / f"{tag}.json"
 
 
+def specs_from_hists(hists, binning):
+    """Plot inputs from the in-memory histograms: name -> (edges, sumw, sumw2, underflow sumw, x label)."""
+    out = {}
+    for name, (arr, var, edges) in hists.items():
+        nb = len(edges) - 1
+        out[name] = (list(map(float, edges)), arr[0, 1:nb + 1], arr[1, 1:nb + 1], float(arr[0, 0]),
+                     binning["variables"][var].get("label", var))
+    return out
+
+
+def specs_from_json(path):
+    j = json.load(open(path))
+    out = {name: (h["edges"], np.asarray(h["sumw"]), np.asarray(h["sumw2"]), h["underflow"]["sumw"], h["label"])
+           for name, h in j["histograms"].items()}
+    return out, j["metadata"]
+
+
+def _plot_one(task):
+    """Draw one histogram (step + sqrt(sumw2) errors; Data as points) to every requested format."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import mplhep as hep
+
+    plt.style.use(hep.style.CMS)
+    name, (edges, sumw, sumw2, under, xlabel), base, formats, log, lumi_fb, status, region_text = task
+    sample, region, category, _ = name.split("__")
+    is_data = sample == "Data"
+    sumw, err = np.asarray(sumw, dtype=float), np.sqrt(np.clip(np.asarray(sumw2, dtype=float), 0, None))
+    written = []
+    for logy in ([False, True] if log else [False]):
+        if logy and not np.any(sumw > 0):
+            continue
+        fig, ax = plt.subplots(figsize=(10, 8))
+        if is_data:
+            centers = 0.5 * (np.asarray(edges[1:]) + np.asarray(edges[:-1]))
+            ax.errorbar(centers, sumw, yerr=err, fmt="o", color="black", markersize=4, label=sample)
+        else:
+            hep.histplot(sumw, edges, yerr=err, ax=ax, histtype="step", color="tab:blue", label=sample)
+        ax.set_xlim(edges[0], edges[-1])
+        ax.set_xlabel(xlabel)
+        ax.set_ylabel("Events / bin")
+        if logy:
+            ax.set_yscale("log")
+            ax.set_ylim(bottom=max(sumw[sumw > 0].min() * 0.5, 1e-6))
+        else:
+            ax.set_ylim(bottom=0)
+        note = [f"{region}: {region_text}", f"category {category}", f"integral {sumw.sum():.4g} (overflow in last bin)"]
+        if under:
+            note.append(f"underflow {under:.4g} (not drawn)")
+        ax.legend(title="\n".join(note), title_fontsize=13, fontsize=15, loc="upper right")
+        try:  # mplhep >= 1.0 renamed label= to text=
+            hep.cms.label(text=status, data=is_data, lumi=lumi_fb, com=13.6, ax=ax, fontsize=18)
+        except TypeError:
+            hep.cms.label(label=status, data=is_data, lumi=lumi_fb, com=13.6, ax=ax, fontsize=18)
+        for fmt in formats:
+            out = f"{base}{'_log' if logy else ''}.{fmt}"
+            fig.savefig(out, bbox_inches="tight")
+            written.append(out)
+        plt.close(fig)
+    return written
+
+
+def _write_index(folder, formats):
+    """index.html showing every PNG whole (scaled, linked to the PDF when there is one)."""
+    pngs = sorted(f for f in os.listdir(folder) if f.endswith(".png"))
+    cells = []
+    for png in pngs:
+        stem = png[:-4]
+        target = f"{stem}.pdf" if "pdf" in formats else png
+        cells.append(f'<figure><a href="{target}"><img src="{png}" loading="lazy" '
+                     f'style="max-width:100%;max-height:85vh;height:auto"></a><figcaption>{stem}</figcaption></figure>')
+    with open(os.path.join(folder, "index.html"), "w") as fh:
+        fh.write("<!DOCTYPE html><html><head><meta charset='utf-8'><title>" + os.path.basename(folder) + "</title>"
+                 "<style>body{font-family:sans-serif}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));"
+                 "gap:12px}figure{margin:0}figcaption{font-size:13px}</style></head><body><h2>" + os.path.basename(folder)
+                 + "</h2><main>" + "".join(cells) + "</main></body></html>")
+
+
+def make_plots(specs, meta, out_dir, formats, log, status, workers):
+    lumi_fb = round(meta["lumi_pb"] / 1000.0, 1)
+    region_text = {r: " + ".join(f"{lo:g}-{hi:g}" for lo, hi in v["windows_GeV"]) + " GeV" for r, v in meta["regions"].items()}
+    tasks = []
+    for name, spec in specs.items():
+        sample, region, category, var = name.split("__")
+        folder = out_dir / "plots" / f"{region}__{category}"
+        folder.mkdir(parents=True, exist_ok=True)
+        tasks.append((name, spec, str(folder / f"{sample}__{var}"), formats, log, lumi_fb, status, region_text.get(region, "")))
+    n_files = 0
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        for written in pool.map(_plot_one, tasks, chunksize=8):
+            n_files += len(written)
+    if "png" in formats:
+        for folder in sorted((out_dir / "plots").iterdir()):
+            if folder.is_dir():
+                _write_index(str(folder), formats)
+    print(f"wrote {n_files} plot files for {len(tasks)} histograms under {out_dir / 'plots'}")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--label", required=True, help="stage-1 label, e.g. Run3_nanoAODv15_FilterJets_Dec14_UsingBaseline_NoSyst")
@@ -299,12 +405,21 @@ def main():
     p.add_argument("--include-unverified", action="store_true", help="also read samples whose f1_0 still exists")
     p.add_argument("--workers", type=int, default=min(16, os.cpu_count() or 1))
     p.add_argument("--max-files", type=int, default=0, help="test mode: first N files per sample (normalisation wrong)")
+    p.add_argument("--plot-formats", nargs="+", default=["png", "pdf"], help="plot file formats")
+    p.add_argument("--plot-log", action="store_true", help="also write log-y versions (<name>_log.*)")
+    p.add_argument("--no-plots", action="store_true", help="histogram files only")
+    p.add_argument("--plots-only", action="store_true", help="redraw the plots from <out-dir>/group_hists_<year>.json")
+    p.add_argument("--status", default="Private Work", help="CMS label text")
     args = p.parse_args()
 
     year = str(args.year)
     binning = json.load(open(args.binning))
     stage1_dir = Path(args.stage1_dir or f"{args.ntuple_base}/{args.label}/stage1_output/{year}")
     out_dir = Path(args.out_dir or REPO_ROOT / "validation" / "group_comparison" / args.label / year)
+    if args.plots_only:
+        specs, meta = specs_from_json(out_dir / f"group_hists_{year}.json")
+        make_plots(specs, meta, out_dir, args.plot_formats, args.plot_log, args.status, args.workers)
+        return
     region_map = _parse_map(args.region_map, DEFAULT_REGION_MAP)
     category_map = _parse_map(args.category_map, DEFAULT_CATEGORY_MAP)
     for name in binning.get("regions", []):
@@ -453,6 +568,9 @@ def main():
     }
     root_path, json_path = write_outputs(out_dir, year, hists, meta, binning,
                                          args.format in ("root", "both"), args.format in ("json", "both"))
+    if not args.no_plots:
+        make_plots(specs_from_hists(hists, binning), meta, out_dir, args.plot_formats, args.plot_log,
+                   args.status, args.workers)
 
     print(f"\nwrote {len(hists)} histograms to {out_dir}")
     print(f"{'sample':16s} " + " ".join(f"{r}/{c:>4s}".rjust(18) for r in region_map for c in category_map))
