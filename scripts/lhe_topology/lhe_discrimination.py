@@ -6,8 +6,9 @@ Everything works on histogram bin contents (never on per-event arrays):
   - likelihood-ratio-ordered ROC: bins ordered by p_s/p_b measured on the TRAIN half, efficiencies
     evaluated on the independent TEST half (optimal for non-monotonic variables, unbiased);
   - operating points: ggH rejection at fixed VBF efficiency, best one-sided cut (Youden J and
-    eps_s/sqrt(eps_b)), AUC uncertainty (Hanley-McNeil with effective event counts).
-Negative-weight bins (aMC@NLO) are clipped to zero after summing.
+    eps_s/sqrt(eps_b)), AUC uncertainty (Hanley-McNeil with effective event counts);
+  - sample-comparison mode (`reference:` in the config): shape chi2/ndf, p-value and KS vs the reference.
+Negative-weight bins (aMC@NLO) are clipped to zero after summing (not in the comparison chi2).
 """
 
 import numpy as np
@@ -147,3 +148,33 @@ def evaluate(h_s_tr, h_b_tr, h_s_te, h_b_te, edges=None):
         res["cut"] = threshold_scan(s_all, b_all, edges)
         res["auc_cut"] = res["cut"]["auc"]
     return res
+
+
+def shape_compare(h, h_ref):
+    """Unit-area shape agreement of h with h_ref (same binning, flow folded): chi2 over bins with
+    sigma from sum w^2 (normalisation uncertainty neglected), its p-value, KS distance (negatives clipped)."""
+    from scipy.stats import chi2 as chi2_dist
+
+    def folded(x):
+        n = x.GetNbinsX()
+        c = np.array([x.GetBinContent(i) for i in range(n + 2)])
+        e2 = np.array([x.GetBinError(i) ** 2 for i in range(n + 2)])
+        c[1] += c[0]
+        c[n] += c[n + 1]
+        e2[1] += e2[0]
+        e2[n] += e2[n + 1]
+        return c[1 : n + 1], e2[1 : n + 1]
+
+    c, e2 = folded(h)
+    r, r2 = folded(h_ref)
+    if c.sum() <= 0 or r.sum() <= 0:
+        return None
+    p, pr = c / c.sum(), r / r.sum()
+    v = e2 / c.sum() ** 2 + r2 / r.sum() ** 2
+    m = v > 0
+    chi2 = float(np.sum((p[m] - pr[m]) ** 2 / v[m]))
+    ndf = int(m.sum()) - 1
+    return dict(chi2=chi2, ndf=ndf, chi2_ndf=chi2 / ndf if ndf > 0 else float("nan"),
+                p_value=float(chi2_dist.sf(chi2, ndf)) if ndf > 0 else float("nan"),
+                ks=ks_distance(hist_arrays(h)[0], hist_arrays(h_ref)[0]),
+                neg_clip_frac=max(neg_fraction(h), neg_fraction(h_ref)))

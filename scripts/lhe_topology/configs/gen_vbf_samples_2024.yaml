@@ -1,0 +1,45 @@
+# VBF H->mumu generator comparison at GEN level (after the shower), sample-comparison mode (`reference`).
+# RunIII2024Summer24 NanoAODv15, M-125: POWHEG+Pythia8 (reference), aMC@NLO+Pythia8, POWHEG+Herwig7.
+# Physical counterpart of the LHE comparison (vbf_samples_2024.yaml): aMC@NLO S/H events are showered here.
+# Run once per phase space (outputs differ by {phase_space}):
+#   ./run_in_pixi.sh default python scripts/lhe_topology/lhe_topology.py --config scripts/lhe_topology/configs/gen_vbf_samples_2024.yaml --phase-space full
+#   ./run_in_pixi.sh default python scripts/lhe_topology/lhe_topology.py --config scripts/lhe_topology/configs/gen_vbf_samples_2024.yaml --phase-space fiducial
+label: gen_vbf_samples_2024_{phase_space}
+output_dir: validation/lhe_topology/gen_vbf_samples_2024_{phase_space}   # symlink -> /work/projects/hmm/shar1172/lhe_topology/ (/work/users over quota)
+histograms: scripts/lhe_topology/configs/histograms_gen.yaml
+level: gen
+phase_space: full           # full | fiducial (overridden by --phase-space)
+year: "2024"                 # jet/muon thresholds read from configs/parameters/{jet,muon}.yaml for this year
+gen:                         # GEN-only settings; any jet_pt/jet_eta/mu_pt/mu_lead_pt/mu_eta here overrides configs/parameters
+  dress_cone: 0.1            # photon dressing cone (same as NanoAOD GenDressedLepton)
+  jet_mu_cone: 0.4           # GenJet-muon cleaning and GenJet-LHE quark matching (AN-19-124 l.465 jet cleaning)
+  m_lo: 115.0                # fiducial m_mumu window [GeV]
+  m_hi: 135.0
+  vbf_j1_pt: 35.0            # VBF-like region: configs/categories/category_cuts.py (AN-19-124 l.827)
+  vbf_mjj: 400.0
+  vbf_deta: 2.5
+nthreads: 16
+max_files: null              # int: use only the first N files per sample (quick tests)
+ebeam: 6800.0                # GeV, for the Collins-Soper frame
+roc_fine_factor: 4
+ratio_range: null            # [lo, hi] for the linear ratio panel; null = automatic
+x509_proxy: voms_proxy.txt
+xrootd_prefix: root://eos.cms.rcac.purdue.edu/   # /eos/purdue/store/... globs are read as <prefix>/store/...
+xsec_yaml: configs/datasets/dataset_nanoAODv15_run3.yaml
+reference: powheg
+samples:
+  powheg:
+    legend: "POWHEG+Pythia8"
+    color: "#e42536"
+    xsec_key: vbf_powheg
+    files: ["/eos/purdue/store/mc/RunIII2024Summer24NanoAODv15/VBFH-Hto2Mu_Par-M-125_TuneCP5_13p6TeV_powheg-pythia8/**/*.root"]
+  amcatnlo:
+    legend: "aMC@NLO+Pythia8"
+    color: "#5790fc"
+    xsec_key: vbf_aMCatNLO
+    files: ["/eos/purdue/store/mc/RunIII2024Summer24NanoAODv15/VBF-Hto2Mu_Par-M-125_TuneCP5_13p6TeV_amcatnlo-pythia8/**/*.root"]
+  herwig:
+    legend: "POWHEG+Herwig7"
+    color: "#f89c20"
+    xsec_key: vbf_powheg_herwig
+    files: ["/eos/purdue/store/mc/RunIII2024Summer24NanoAODv15/VBFH-Hto2Mu_Par-M-125_TuneCH3_13p6TeV_powheg-herwig7/**/*.root"]

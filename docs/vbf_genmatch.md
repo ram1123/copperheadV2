@@ -207,6 +207,69 @@ Production notes: launched with `logs/plans/snakemake_vbfgenmatch_2024.yaml` (ta
 parquet file after a lost scheduler connection and a retry, which compaction caught. The sample was moved to
 `aside_corrupt_aMC_Dec14/` (next to `stage1_output`), its done markers removed, and the same command rerun.
 
+### Simple pair-truth definitions (2026-12-15)
+
+Same production, h-peak, `wgt_nominal`, reco jets, all events in the selection (not only 2-quark events). A pair
+counts as both matched if (1) both jets have a GenJet (`Jet_genJetIdx`), or (2) each jet has an outgoing LHE quark or
+gluon within ΔR < 0.4 (as in the Nov 19 report), two different partons. The gluon (or third quark) counts as truth
+in (2), so it sits between the GenJet definition and the VBF-quark one. Cells: b-veto, njets ≥ 2 / the pair's own VBF
+category.
+
+| both pair jets matched | pair | Powheg+Py8 | Powheg+Hw7 | aMC@NLO |
+|---|---|---|---|---|
+| (1) `Jet_genJetIdx` | leading pT | 0.92 / 0.95 | 0.91 / 0.95 | 0.92 / 0.95 |
+| | max m_jj | 0.89 / 0.91 | 0.88 / 0.90 | 0.89 / 0.90 |
+| (2) LHE q or g, ΔR < 0.4 | leading pT | 0.84 / 0.92 | 0.83 / 0.92 | 0.51 / 0.56 |
+| | max m_jj | 0.81 / 0.85 | 0.80 / 0.85 | 0.49 / 0.51 |
+| VBF quarks only, ΔR < 0.4 (2-quark events) | leading pT | 0.73 / 0.84 | 0.71 / 0.84 | 0.52 / 0.58 |
+| | max m_jj | 0.70 / 0.77 | 0.68 / 0.76 | 0.50 / 0.52 |
+
+- The leading-pT pair is ahead in every definition (Powheg, VBF category: +0.045 GenJet, +0.06 LHE q/g, +0.07 VBF quarks).
+- The VBF-quark row reproduces the Nov 19 Powheg headline (VBF category 0.839 / 0.768 there, with GenPart quarks).
+- The matching is offline, on the stored pair-jet and LHE-parton η/φ. A pair jet counts if a parton lies within ΔR,
+  even when that parton is closer to another jet, so it is slightly looser than stage-1 (closest jet, one-to-one):
+  0.001–0.004 above `pair_truth.csv`. aMC@NLO's LHE partons come before the first emission (cross-check only).
+- With ΔR < 0.5 (first version, kept in `h-peak_pair_simple_dr0p5/`) the LHE rows are 0.01–0.02 higher for Powheg.
+- Table and beamer frame: `validation/vbf_genmatch/Dec14_2024_signal/h-peak_pair_simple_dr0p4/`
+  (`pair_truth_simple.csv`, `frame_gen_matching_algorithm.tex`, written by the script).
+
+```bash
+I=/work/projects/hmm/shar1172/hmm_ntuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Dec14_VBFGenMatch_Signal/stage1_output/2024
+./run_in_pixi.sh default python scripts/vbf_genmatch/pair_truth_simple.py --input $I --label Dec14_2024_signal --region h-peak --dr 0.4
+```
+
+### When the pairs differ (Nov 19 layout, 2026-12-15)
+
+The Nov 19 "When the Pairs Differ" table, redone on the Dec14 production with the two simple truths. Recipe as
+Nov 19 (`compare_pairs_vs_leadpt_truth.py`): vbf_powheg, unweighted, no m_µµ window, b-veto + njets ≥ 2, events where
+the leading-pT and max-m_jj pairs differ (407,361, 11.3%; Nov 19: 178,868 from the smaller Nov16 production, 11.3%);
+cuts on each pair's own m_jj > 400, |Δη| > 2.5, both (no jet1 pT cut); pass = of all differing events; correct / one /
+none = of the passing events (all events for the GenJet and LHE q/g truths, 2-quark events for the quark truths).
+
+| truth | pair | correct, no cut | pass both cuts | correct after both cuts |
+|---|---|---|---|---|
+| GenJet (`Jet_genJetIdx`) | leading / max m_jj | 88.6% / 63.6% | 37.4% / 78.8% | 93.3% / 60.3% |
+| LHE q or g, ΔR < 0.4 | leading / max m_jj | 69.6% / 39.5% | 37.4% / 78.8% | 84.7% / 39.4% |
+| LHE VBF quarks (stage-1 `dr`) | leading / max m_jj | 42.9% / 17.2% | 37.4% / 78.8% | 73.3% / 17.2% |
+| Nov 19: GenPart quarks via GenJet | leading / max m_jj | 43.1% / 17.6% | 37.4% / 78.8% | 73.3% / 17.5% |
+
+- The Nov 19 truth on the Dec14 production reproduces the Nov 19 table within 0.3 points (43.3 / 17.8 there); the
+  new script's `genq` rows equal `compare_pairs_vs_leadpt_truth.py` run on the same files in all 24 numbers.
+- In the events where the pairs differ, max-m_jj picks a jet without a GenJet in 36% of them (leading: 11%), and a
+  jet with no LHE parton nearby in 60% (leading: 30%).
+- Full table (pass / correct / one / none per cut) and beamer frame: `validation/vbf_genmatch/Dec14_2024_signal/
+  pairs_differ_vbf_powheg_all_dr0p4/` (`pairs_differ.csv`, `frame_pairs_differ.tex`); Nov 19 script output on the same
+  production: `pairs_differ_nov19recipe/`.
+
+```bash
+I=/work/projects/hmm/shar1172/hmm_ntuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Dec14_VBFGenMatch_Signal/stage1_output/2024
+./run_in_pixi.sh default python scripts/vbf_genmatch/pairs_differ_table.py --input $I --label Dec14_2024_signal
+# cross-check with the Nov 19 script (lives in copperheadV2_develop, branch dev_MissingSystematic; run from that repo root)
+cd /work/users/shar1172/copperheadV2_develop && ./run_in_pixi.sh default python scripts/vbf_jet_selection/compare_pairs_vs_leadpt_truth.py \
+  --input "$I/compacted/vbf_powheg/*/*.parquet" --methods maxmjj --no-plots \
+  --out /work/users/shar1172/copperhead_vbfGenMatch/validation/vbf_genmatch/Dec14_2024_signal/pairs_differ_nov19recipe
+```
+
 ## Validation
 
 - **Closure**: one file each of 2024 vbf_powheg, vbf_aMCatNLO, vbf_powheg_herwig and ggh_powhegPS, with
@@ -294,6 +357,32 @@ cp test/reference/*_category_yields.json $T/sync_evidence/; git checkout -- test
 # study tables and plots on the test output
 ./run_in_pixi.sh default python scripts/vbf_genmatch/genmatch_study.py \
   --input $T/A3/stage1_output/2024 --label test_A3 --region all
+
+# LHE-level distributions of the 2024 VBF samples vs POWHEG+Pythia8 (2026-12-15; sample-comparison mode of
+# scripts/lhe_topology, output symlinked to /work/projects/hmm/shar1172/lhe_topology/). Test: 2 files/sample, ~2 min.
+./run_in_pixi.sh default python scripts/lhe_topology/lhe_topology.py --config scripts/lhe_topology/configs/vbf_samples_2024.yaml \
+  --max-files 2 --output-dir validation/lhe_topology/vbf_samples_2024_test
+./run_in_pixi.sh default python scripts/lhe_topology/lhe_topology.py --config scripts/lhe_topology/configs/vbf_samples_2024.yaml --nthreads 32
+# same at GEN level (dressed muons, AK4 GenJets with 2024 cuts; aMC@NLO S/H events showered), once per phase space
+for ps in full fiducial; do
+  ./run_in_pixi.sh default python scripts/lhe_topology/lhe_topology.py --config scripts/lhe_topology/configs/gen_vbf_samples_2024.yaml \
+    --phase-space $ps --nthreads 56
+done
+# same LHE quantities after the stage-1 selection (Dec14 production, wgt_nominal; 2026-12-15, ~40 s each). The plots are
+# identical; the fraction tables put the stage-1 fractions next to the 2-file test / the full-sample LHE fractions.
+I=/work/projects/hmm/shar1172/hmm_ntuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Dec14_VBFGenMatch_Signal/stage1_output/2024
+O=validation/lhe_topology/vbf_samples_2024_stage1   # symlink -> /work/projects/hmm/shar1172/lhe_topology/
+./run_in_pixi.sh default python scripts/vbf_genmatch/lhe_content_stage1.py --input $I --output-dir $O \
+  --lhe-histograms validation/lhe_topology/vbf_samples_2024_test/histograms.root --fractions-name fractions_vs_lhe_test
+./run_in_pixi.sh default python scripts/vbf_genmatch/lhe_content_stage1.py --input $I --output-dir $O \
+  --lhe-histograms validation/lhe_topology/vbf_samples_2024/histograms.root --fractions-name fractions_vs_lhe_full
+./run_in_pixi.sh default python scripts/vbf_genmatch/lhe_content_stage1.py --input $I --output-dir $O/hpeak --region h-peak \
+  --lhe-histograms validation/lhe_topology/vbf_samples_2024/histograms.root --fractions-name fractions_vs_lhe_full
+# GenJet counterpart of the LHE parton-content plots (2026-12-15; all files, no selection, ~3 min). Closure of the shared
+# variables vs the full GEN study <= 3.8e-13; output symlinked to /work/projects/hmm/shar1172/lhe_topology/
+./run_in_pixi.sh default python scripts/vbf_genmatch/genjet_content.py --nthreads 32 \
+  --gen-histograms validation/lhe_topology/gen_vbf_samples_2024_full/histograms.root \
+  --output-dir validation/lhe_topology/vbf_samples_2024_genjets
 ```
 
 ## Next steps

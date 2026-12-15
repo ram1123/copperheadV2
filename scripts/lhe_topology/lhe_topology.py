@@ -25,6 +25,11 @@ and the switches YAML for `year`, plus GEN truth on the same events for resoluti
 `--phase-space presel|selected` = dimuon preselection or full stage-1 event selection + stage-2 b-veto.
 Conventions and results: docs/reco_topology.md.
 
+Sample-comparison mode (`reference: <sample>` in the config instead of signal/background, any number of
+samples, e.g. VBF generators): every sample is overlaid on the reference with a linear each/reference ratio
+panel (`ratio_range: [lo, hi]` or automatic), and tables/compare_<study>.md list the shape chi2/ndf, p-value
+and KS vs the reference; ROC/AUC and likelihood-ratio sets are not computed.
+
 How to run (repo root, default pixi env; files are read over XRootD, so a valid VOMS proxy is
 needed at the config's x509_proxy; outputs go to the config's output_dir):
     ./run_in_pixi.sh default python scripts/lhe_topology/lhe_topology.py --config <cfg.yaml> \
@@ -35,6 +40,9 @@ Example (POWHEG ggH vs POWHEG VBF, Run3Summer22; quick test with 2 files per sam
         --config scripts/lhe_topology/configs/powheg.yaml --max-files 2 --output-dir validation/lhe_topology/test
     ./run_in_pixi.sh default python scripts/lhe_topology/lhe_topology.py \
         --config scripts/lhe_topology/configs/amcatnlo.yaml
+VBF generator comparison (2024: POWHEG+Pythia8 reference, aMC@NLO+Pythia8, POWHEG+Herwig7):
+    ./run_in_pixi.sh default python scripts/lhe_topology/lhe_topology.py \
+        --config scripts/lhe_topology/configs/vbf_samples_2024.yaml --nthreads 56
 GEN level (run once per phase space):
     ./run_in_pixi.sh default python scripts/lhe_topology/lhe_topology.py \
         --config scripts/lhe_topology/configs/gen_powheg.yaml --phase-space fiducial
@@ -813,6 +821,36 @@ def write_validation_md(path, val, cfg, muon_modes):
         f.write("\n".join(L))
 
 
+def write_compare_tables(tdir, comparison, plan_by_key, bk, order, cfg, hcfg, counts, muon_mode):
+    """tables/compare_<study>.md: per variable and region, shape chi2/ndf (p) and KS of every sample vs the reference."""
+    ref, others = order[0], order[1:]
+
+    def cell(m):
+        if not m:
+            return "-"
+        return f"{m['chi2_ndf']:.2f} ({m['p_value']:.2g}), KS {m['ks']:.3f}" + dag(m)
+
+    for sk, res in comparison.items():
+        st = plan_by_key[sk]
+        L = [f"# {sk}: {st['title']}" + (f" ({st['label']})" if st["label"] else ""), "",
+             f"Reference: **{ref}** ({cfg['samples'][ref]['legend']}). Muon source: {muon_mode}. Event counts (inclusive): " + ", ".join(
+                 f"{s} {counts.get((sk, 'inclusive', s), (0, 0))[0]} ev / {counts.get((sk, 'inclusive', s), (0, 0))[1]:.4g} fb" for s in order), "",
+             "Cell: chi2/ndf (p-value), KS of the unit-area shape vs the reference, in the plotted binning (flow folded). "
+             "sigma from sum w^2 of both samples, normalisation uncertainty neglected. A small p-value means the shapes differ "
+             "beyond MC statistics. Sorted by the largest chi2/ndf in the row. "
+             f"Cells marked † have more than {NEG_FLAG:.0%} of their bin content in net-negative bins (KS uses clipped bins).", ""]
+        for region in [r for r in bk.meta[sk]["regions"] if res.get(r)]:
+            rr = res[region]
+            L += [f"## {hcfg['regions'][region]['label']}", "",
+                  "| variable | " + " | ".join(f"{s} vs {ref}" for s in others) + " |", "|---|" + "---|" * len(others)]
+            key = lambda v: -max((m["chi2_ndf"] for m in rr[v].values() if m and not np.isnan(m["chi2_ndf"])), default=0.0)  # noqa: E731
+            for v in sorted(rr, key=key):
+                L.append(f"| {v} | " + " | ".join(cell(rr[v].get(s)) for s in others) + " |")
+            L.append("")
+        with open(os.path.join(tdir, f"compare_{sk}.md"), "w") as f:
+            f.write("\n".join(L) + "\n")
+
+
 def summarise_validation(v, xsec_pb):
     n = v["n"].GetValue()
     h = v["h_npart_init"].GetPtr()
@@ -857,8 +895,14 @@ def main():
     os.makedirs(out, exist_ok=True)
     nthreads = args.nthreads if args.nthreads is not None else int(cfg.get("nthreads", 0))
     max_files = args.max_files if args.max_files is not None else cfg.get("max_files")
-    sig, bkg = cfg["signal"], cfg["background"]
-    order = [bkg, sig]
+    compare = "reference" in cfg  # N-sample comparison vs a reference instead of signal/background discrimination
+    if compare:
+        ref = cfg["reference"]
+        order = [ref] + [s for s in cfg["samples"] if s != ref]
+        sig = bkg = None
+    else:
+        sig, bkg = cfg["signal"], cfg["background"]
+        order = [bkg, sig]
     if cfg.get("x509_proxy"):
         os.environ.setdefault("X509_USER_PROXY", os.path.abspath(cfg["x509_proxy"]))
     if nthreads > 0:
@@ -971,6 +1015,8 @@ def main():
     plan_by_key = {p["key"]: p for p in plan}
     bk = Booker(cfg, hcfg)
     for st in plan:
+        if compare:  # likelihood-ratio sets are discriminants; not booked when comparing samples
+            st["lr"], st["lr_regions"] = {}, []
         bk.add_study(st["key"], st["title"], st["label"], st["require"], st["vars"], st["regions_by_var"], st["lr"], st["lr_regions"])
 
     hist_path = os.path.join(out, "histograms.root")
@@ -1047,14 +1093,14 @@ def main():
     muon_line = {"emulate": "#mu from isotropic decay of LHE H", "lhe": "LHE H#rightarrow#mu#mu muons",
                  "gen_dressed": "dressed GEN #mu" + (", fiducial" if cfg.get("phase_space") == "fiducial" else ", full phase space"),
                  "reco": "RECO, " + ("full event selection" if cfg.get("phase_space") == "selected" else "dimuon preselection")}.get(muon_mode, "")
-    results = {}
+    results, comparison = {}, {}
     pdir = os.path.join(out, "plots")
     for st in plan:
         sk = st["key"]
         meta = bk.meta[sk]
-        results[sk] = {}
+        results[sk], comparison[sk] = {}, {}
         for region in meta["regions"]:
-            rres = {}
+            rres, cres = {}, {}
             rlabel = hcfg["regions"][region]["label"]
             head = [st["title"] + (f": {st['label']}" if st["label"] else ""), rlabel]
             if (sk.startswith(("A", "B")) or level in ("gen", "reco")) and muon_line:
@@ -1070,9 +1116,9 @@ def main():
                 spec = st["vars"].get(v, {})
                 edges = None
                 if not is_lr:
-                    ax = hs[sig][0].GetXaxis()
+                    ax = hs[order[0]][0].GetXaxis()
                     edges = np.array([ax.GetBinLowEdge(i) for i in range(1, ax.GetNbins() + 2)])
-                m = None if spec.get("noroc") else disc.evaluate(hs[sig][0], hs[bkg][0], hs[sig][1], hs[bkg][1], edges)
+                m = None if compare or spec.get("noroc") else disc.evaluate(hs[sig][0], hs[bkg][0], hs[sig][1], hs[bkg][1], edges)
                 if m is not None:
                     rres[v] = m
                 if is_lr:
@@ -1086,11 +1132,15 @@ def main():
                 if min(h.Integral() for h in full.values()) == 0:
                     continue
                 mline = f"AUC_{{LR}} = {m['auc_lr']:.3f}, #LTS^{{2}}#GT = {m['separation']:.3f}" if m else None
+                if compare:
+                    cres[v] = {s: disc.shape_compare(full[s], full[ref]) for s in order[1:]}
                 sub = os.path.join(pdir, sk) if region == "inclusive" else os.path.join(pdir, sk, "regions", region)
-                lplot.overlay(full, cfg["samples"], spec, os.path.join(sub, f"{v}_norm"), "norm", head, mline)
+                rr = cfg.get("ratio_range")
+                lplot.overlay(full, cfg["samples"], spec, os.path.join(sub, f"{v}_norm"), "norm", head, mline, compare, rr)
                 if region == "inclusive":
-                    lplot.overlay(full, cfg["samples"], spec, os.path.join(sub, f"{v}_xsec"), "xsec", head, mline)
+                    lplot.overlay(full, cfg["samples"], spec, os.path.join(sub, f"{v}_xsec"), "xsec", head, mline, compare, rr)
             results[sk][region] = rres
+            comparison[sk][region] = cres
             # ROC overlay: best single variables + LR sets
             singles = sorted([(v, r) for v, r in rres.items() if v not in st["lr"]], key=lambda t: -t[1]["auc_lr"])[:N_TOP_ROC]
             curves = [(f"LR[{v}]", *r["roc"], r["auc_lr"]) for v, r in rres.items() if v in st["lr"]]
@@ -1099,7 +1149,7 @@ def main():
                 lplot.roc_overlay(curves, os.path.join(pdir, "roc", f"roc_{sk}_{region}"), head, sig, bkg)
         for name, spec in st["h2"].items():
             hs = {s: h2[(sk, name, s)][0] for s in order if (sk, name, s) in h2}
-            if len(hs) == 2 and min(h.Integral() for h in hs.values()) > 0:
+            if len(hs) == len(order) and min(h.Integral() for h in hs.values()) > 0:
                 _, xs, ys = h2[(sk, name, order[0])]
                 head = [st["title"] + (f": {st['label']}" if st["label"] else "")]
                 lplot.hist2d(hs, cfg["samples"], xs, ys, os.path.join(pdir, sk, "2d", name), head)
@@ -1110,8 +1160,11 @@ def main():
     clean = {sk: {r: {v: {k: x for k, x in m.items() if k != "roc"} for v, m in rr.items()} for r, rr in res.items()} for sk, res in results.items()}
     with open(os.path.join(out, "results.json"), "w") as f:
         json.dump(dict(config=cfg, muon_mode=muon_mode, muon_notes=muon_notes, validation=vals,
-                       counts={f"{k[0]}|{k[1]}|{k[2]}": c for k, c in counts.items()}, metrics=clean), f, indent=1, default=str)
-    for sk, res in clean.items():
+                       counts={f"{k[0]}|{k[1]}|{k[2]}": c for k, c in counts.items()}, metrics=clean,
+                       comparison=comparison if compare else None), f, indent=1, default=str)
+    if compare:
+        write_compare_tables(tdir, comparison, plan_by_key, bk, order, cfg, hcfg, counts, muon_mode)
+    for sk, res in ({} if compare else clean).items():
         st = plan_by_key[sk]
         inc = res.get("inclusive", {})
         L = [f"# {sk}: {st['title']}" + (f" ({st['label']})" if st["label"] else ""), "",
