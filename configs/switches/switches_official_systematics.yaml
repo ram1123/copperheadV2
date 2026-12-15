@@ -602,3 +602,15 @@ switches:
         "2024": true
         "2025": true
         "2026": true
+    do_ps_wgt: # save ps_{isr,fsr}_{up,down} ratio columns (PSWeight / whole-sample mean); prestage needs psSumwRatio
+        '2016preVFP': false
+        '2016postVFP': false
+        '2017': false
+        '2018': false
+        "2022preEE": true
+        "2022postEE": true
+        "2023": true
+        "2023BPix": true
+        "2024": true
+        "2025": true
+        "2026": true
