@@ -132,6 +132,7 @@ nav:
                 - DNN: DNN_VBF.md
                 - Systematic-aware DNN: vbf_dnn_systematic_aware.md
                 - Transformer Training: TransformerBinaryTraining.md
+                - Gen Matching of VBF Jets: vbf_genmatch.md
                 - Statistics Pipeline: Statistics.md
           - ggH:
                 - Steps After Stage-1: ggH_steps_after_stage1_v2.md
