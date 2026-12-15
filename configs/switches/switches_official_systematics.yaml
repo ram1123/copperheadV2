@@ -216,18 +216,18 @@ switches:
         "2024": false
         "2025": false
         "2026": false
-    do_jet_veto_maps_filterEvents: # remove the events
+    do_jet_veto_maps_filterEvents: # remove the events; Run 3 uses the jet mode below (group selection: keep the event, drop the flagged jet)
         '2016preVFP': false
         '2016postVFP': false
         '2017': false
         '2018': false
-        '2022preEE': true
-        '2022postEE': true
-        "2023": true
-        "2023BPix": true
-        "2024": true
-        "2025": true
-        "2026": true
+        '2022preEE': false
+        '2022postEE': false
+        "2023": false
+        "2023BPix": false
+        "2024": false
+        "2025": false
+        "2026": false
     do_met_xy_correction: # PuppiMET xy-shift (phi modulation) correction, see src/corrections/met_xy_correction.py
         # Full Run 2 UL enabled (implement-met-phi-modulation-correction task,
         # Run3 is not implemented (no sourced coefficients).
@@ -242,18 +242,18 @@ switches:
         "2024": false
         "2025": false
         "2026": false
-    do_jet_veto_maps_filterJets: # remove the jets not events
+    do_jet_veto_maps_filterJets: # remove the jets not events; Run 3 (group selection)
         '2016preVFP': false
         '2016postVFP': false
         '2017': false
         '2018': false
-        '2022preEE': false
-        '2022postEE': false
-        "2023": false
-        "2023BPix": false
-        "2024": false
-        "2025": false
-        "2026": false
+        '2022preEE': true
+        '2022postEE': true
+        "2023": true
+        "2023BPix": true
+        "2024": true
+        "2025": true
+        "2026": true
     do_jet_horn_ptcut: # Applies ONLY to the HE region (2.5 < |eta| <= 3.0, see jetHorn_region in
         # jet_loop) -- it never touches HF (3 < |eta| < 5) regardless of value.
         # Official JME per-year/per-region guidance ("Mitigation techniques", Anna Benecke slide 14):
@@ -597,6 +597,18 @@ switches:
         '2018': true
         '2022preEE': true
         '2022postEE': true
+        "2023": true
+        "2023BPix": true
+        "2024": true
+        "2025": true
+        "2026": true
+    do_ps_wgt: # save ps_{isr,fsr}_{up,down} ratio columns (PSWeight / whole-sample mean); prestage needs psSumwRatio
+        '2016preVFP': false
+        '2016postVFP': false
+        '2017': false
+        '2018': false
+        "2022preEE": true
+        "2022postEE": true
         "2023": true
         "2023BPix": true
         "2024": true

@@ -50,7 +50,7 @@ samples_to_skip = [
     "dyTo2Mu_MLL_10To50",
     "dyTo2Mu_MLL_50To120",
     "dyTo2Mu_MLL_120To200",
-    "dyTo2Mu_M-105To160",
+    # "dyTo2Mu_M-105To160",  # run for the group comparison (2026-12-15)
     # --- EWK Z ---
     # "ewk_mmjj_mll_105_160",
     "ewk_lljj",
@@ -58,7 +58,7 @@ samples_to_skip = [
     # "ewk_mmjj_mll_105_160_mjj120",  # Pythia8 counterpart of the Herwig7 nominal: EWK PS variation
     # --- top ---
     # "ttjets_dl",
-    "ttjets_fh",
+    # "ttjets_fh",  # run for the group comparison (2026-12-15)
     "tt_inclusive",
     # "st_tw_top",
     # "st_tw_antitop",

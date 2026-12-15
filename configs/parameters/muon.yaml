@@ -58,7 +58,7 @@ muon_id:
     "2024": mediumId
     "2025": mediumId
     "2026": mediumId
-muon_id_pt_split: # corrected pT [GeV] below which muon_id_lowpt / muon_iso_cut_lowpt apply; 0 = off (2024-26: Tight below 30)
+muon_id_pt_split: # corrected pT [GeV] below which muon_id_lowpt / muon_iso_cut_lowpt apply; 0 = off (group Run-3 selection: Tight below 30 for 2024-26 only)
     2016preVFP: 0.0
     2016postVFP: 0.0
     "2017": 0.0
@@ -66,10 +66,10 @@ muon_id_pt_split: # corrected pT [GeV] below which muon_id_lowpt / muon_iso_cut_
     2016_RERECO: 0.0
     "2017_RERECO": 0.0
     "2018_RERECO": 0.0
-    2022preEE: 30.0
-    2022postEE: 30.0
-    "2023": 30.0
-    "2023BPix": 30.0
+    2022preEE: 0.0
+    2022postEE: 0.0
+    "2023": 0.0
+    "2023BPix": 0.0
     "2024": 30.0
     "2025": 30.0
     "2026": 30.0
@@ -81,10 +81,10 @@ muon_id_lowpt: # muon ID for pT < muon_id_pt_split
     2016_RERECO: mediumId
     "2017_RERECO": mediumId
     "2018_RERECO": mediumId
-    2022preEE: tightId
-    2022postEE: tightId
-    "2023": tightId
-    "2023BPix": tightId
+    2022preEE: mediumId
+    2022postEE: mediumId
+    "2023": mediumId
+    "2023BPix": mediumId
     "2024": tightId
     "2025": tightId
     "2026": tightId
@@ -96,10 +96,10 @@ muon_iso_cut_lowpt: # pfRelIso04_all (after FSR) cut for pT < muon_id_pt_split; 
     2016_RERECO: 0.25
     "2017_RERECO": 0.25
     "2018_RERECO": 0.25
-    2022preEE: 0.15
-    2022postEE: 0.15
-    "2023": 0.15
-    "2023BPix": 0.15
+    2022preEE: 0.25
+    2022postEE: 0.25
+    "2023": 0.25
+    "2023BPix": 0.25
     "2024": 0.15
     "2025": 0.15
     "2026": 0.15
@@ -268,3 +268,93 @@ loose_muon_iso_cut: # pfRelIso04_all (after FSR)
     "2024": 0.25
     "2025": 0.25
     "2026": 0.25
+veto_muon_pt_cut: # extra-muon veto (Run 3, group selection): any muon besides the two candidates with ScaRe+FSR pT above this, |eta| < muon_eta_cut, global|tracker
+    2016preVFP: 10.0
+    2016postVFP: 10.0
+    "2017": 10.0
+    "2018": 10.0
+    2016_RERECO: 10.0
+    "2017_RERECO": 10.0
+    "2018_RERECO": 10.0
+    2022preEE: 10.0
+    2022postEE: 10.0
+    "2023": 10.0
+    "2023BPix": 10.0
+    "2024": 10.0
+    "2025": 10.0
+    "2026": 10.0
+veto_muon_id: # extra-muon veto ID
+    2016preVFP: mediumId
+    2016postVFP: mediumId
+    "2017": mediumId
+    "2018": mediumId
+    2016_RERECO: mediumId
+    "2017_RERECO": mediumId
+    "2018_RERECO": mediumId
+    2022preEE: mediumId
+    2022postEE: mediumId
+    "2023": mediumId
+    "2023BPix": mediumId
+    "2024": mediumId
+    "2025": mediumId
+    "2026": mediumId
+veto_muon_miniiso_cut: # extra-muon veto: FSR-corrected miniPFRelIso_all (Muon.miniiso_fsr) below this
+    2016preVFP: 0.4
+    2016postVFP: 0.4
+    "2017": 0.4
+    "2018": 0.4
+    2016_RERECO: 0.4
+    "2017_RERECO": 0.4
+    "2018_RERECO": 0.4
+    2022preEE: 0.4
+    2022postEE: 0.4
+    "2023": 0.4
+    "2023BPix": 0.4
+    "2024": 0.4
+    "2025": 0.4
+    "2026": 0.4
+muon_fsr_max_dr: # FSR recovery: also require dR(muon, photon) below this; null = NanoAOD association only (dR < 0.5). Run 3: group round 2
+    2016preVFP: null
+    2016postVFP: null
+    "2017": null
+    "2018": null
+    2016_RERECO: null
+    "2017_RERECO": null
+    "2018_RERECO": null
+    2022preEE: 0.4
+    2022postEE: 0.4
+    "2023": 0.4
+    "2023BPix": 0.4
+    "2024": 0.4
+    "2025": 0.4
+    "2026": 0.4
+muon_fsr_iso_round2: # group round-2 FSR iso/miniIso: sums from NanoAOD pT, photon removed only inside the cone, ScaRe(+photon) pT denominator
+    2016preVFP: false
+    2016postVFP: false
+    "2017": false
+    "2018": false
+    2016_RERECO: false
+    "2017_RERECO": false
+    "2018_RERECO": false
+    2022preEE: true
+    2022postEE: true
+    "2023": true
+    "2023BPix": true
+    "2024": true
+    "2025": true
+    "2026": true
+muon_scare_pt_min: # KIT ScaRe (Run 3 only; Run-2 values unused) leaves pT below this uncorrected; muonscarekit default 26, group: 20 (validity below 26 not yet checked, docs/known_issues.md)
+    2016preVFP: 26.0
+    2016postVFP: 26.0
+    "2017": 26.0
+    "2018": 26.0
+    2016_RERECO: 26.0
+    "2017_RERECO": 26.0
+    "2018_RERECO": 26.0
+    2022preEE: 20.0
+    2022postEE: 20.0
+    "2023": 20.0
+    "2023BPix": 20.0
+    "2024": 20.0
+    "2025": 20.0
+    "2026": 20.0
