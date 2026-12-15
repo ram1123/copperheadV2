@@ -20,6 +20,15 @@ DY_MLL105to160 is an alternative to MLL50 and is not in the DY sum. A stage-1 sa
 no compacted output, or whose compaction is not finished (f1_0 still present), is skipped and listed
 under "missing" in the outputs.
 
+--unweighted: the same histograms filled with weight 1 (raw counts), in group_hists_unweighted_<year>.*.
+--trees: per-event TTrees, one file per dataset (<trees-dir>/<dataset>.root), one tree per
+<dataset>__<region>__<category> (same selection as the histograms; no Data tree in SR), with branches
+run, luminosityBlock, event, the binning variables (-999 when the event lacks that jet), njets and the weights
+wgt_nominal = wgt_norm * wgt_zpt * wgt_rest: wgt_norm = xsec * kfactor * lumi / sum(genWeight) (per sample),
+wgt_zpt = DY Z-pT weight (1 otherwise), wgt_rest = genWeight * pileup * muon ID/iso/trigger SFs (* NNLOPS for ggH);
+the existing ntuples do not store those last factors separately. gen_sign = sign(wgt_rest) (= sign(genWeight)).
+in_process_sum = 1 if the event enters the merged-process histogram (DY stitching), else 0.
+
 Plots: one .png + .pdf per histogram in <out-dir>/plots/<region>__<category>/<sample>__<var>.*, with an
 index.html per folder (PNG shown whole, linked to the PDF). Each plot shows one sample, so Data are never
 drawn against MC here (Data/MC plots: plotter/validation_plotter_unified.py).
@@ -37,6 +46,10 @@ Example:
     # plots only, redrawn from the JSON written by an earlier run (no parquet read); add --plot-log for log-y too
     ./run_in_pixi.sh default python scripts/make_group_comparison_hists.py \
         --label Run3_nanoAODv15_FilterJets_Dec14_UsingBaseline_NoSyst --year 2024 --binning binning.json --plots-only
+    # unweighted histograms + per-event trees with the weights as branches (trees: several GB)
+    ./run_in_pixi.sh default python scripts/make_group_comparison_hists.py \
+        --label Run3_nanoAODv15_FilterJets_Dec14_UsingBaseline_NoSyst --year 2024 --binning binning.json \
+        --unweighted --trees --workers 16
 """
 
 import argparse
@@ -48,7 +61,7 @@ import os
 import subprocess
 import sys
 from collections import defaultdict
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -111,6 +124,19 @@ SELECTION_COLUMNS = [
     "jj_mass_nominal", "jj_dEta_nominal", "jet1_pt_nominal",
 ]
 WEIGHT_COLUMNS = ["wgt_nominal", "fraction", "separate_wgt_zpt", "gjj_mass"]
+TREE_ID_COLUMNS = ["run", "luminosityBlock", "event"]
+DEFAULT_PRESTAGE = "prestage_output/processor_samples_{year}_NanoAODv15_LumiSplit.json"
+TREE_MISSING = -999.0
+# factors that are not in wgt_rest (their own branches, or not a weight)
+NOT_IN_REST = {"1/sum(genWeight)", "xs * lumi", "DY pT(ll) (Z-pT) reweighting", "not applied"}
+
+
+def tree_branch_types(var_names):
+    types = {"run": np.uint32, "luminosityBlock": np.uint32, "event": np.uint64}
+    types.update({v: np.float32 for v in var_names})
+    types.update({"njets": np.int32, "wgt_nominal": np.float64, "wgt_norm": np.float64, "wgt_zpt": np.float64,
+                  "wgt_rest": np.float64, "gen_sign": np.int8, "in_process_sum": np.int8})
+    return types
 
 
 def _now_eastern():
@@ -149,10 +175,40 @@ def bin_values(values, weights, edges):
     return np.stack([sumw, sumw2, entries])
 
 
+def tree_arrays(sel, task, reg_name):
+    """Branch arrays of one (region, category) selection for the per-event trees."""
+    arrs = {c: ak.to_numpy(sel[c]).astype(t) for c, t in
+            (("run", np.uint32), ("luminosityBlock", np.uint32), ("event", np.uint64))}
+    for var, spec in task["var_specs"].items():
+        arrs[var] = ak.to_numpy(ak.fill_none(sel[spec["column"]], TREE_MISSING)).astype(np.float32)
+    arrs["njets"] = ak.to_numpy(ak.fill_none(sel["njets_nominal"], 0)).astype(np.int32)
+    wn = ak.to_numpy(ak.fill_none(sel["wgt_nominal"], 0.0)).astype(np.float64)
+    ones = np.ones(len(wn))
+    if task["is_data"]:
+        norm, zpt, rest = ones, ones, wn
+    else:
+        norm = ones * task["wgt_norm"]
+        zpt = ak.to_numpy(sel["separate_wgt_zpt"]).astype(np.float64) if "separate_wgt_zpt" in sel.fields else ones
+        rest = np.divide(wn, norm * zpt, out=np.zeros_like(wn), where=(norm * zpt) != 0)
+    comp = task["component"]
+    if comp in STITCHED_COMPONENTS:
+        if reg_name in task["stitchable"]:
+            flag = ak.to_numpy(ak.fill_none(sel["__stitch"], False))
+        else:  # outside the filter sample's m_ll range the DY sum is MLL50 alone
+            flag = ones.astype(bool) if comp == "DY_MLL50" else ~ones.astype(bool)
+    else:
+        flag = ones.astype(bool) if COMPONENTS[comp][0] is not None else ~ones.astype(bool)
+    arrs.update({"wgt_nominal": wn, "wgt_norm": norm, "wgt_zpt": zpt, "wgt_rest": rest,
+                 "gen_sign": np.sign(rest).astype(np.int8), "in_process_sum": flag.astype(np.int8)})
+    return arrs
+
+
 def fill_file(task):
-    """Histogram one parquet file: {(variant, region, category, var): array[3, nb+2]}."""
+    """Histogram one parquet file: {(variant, region, category, var): array[3, nb+2]}, plus tree arrays if asked."""
     events = ak.from_parquet(task["path"], columns=task["columns"])
-    out = {}
+    if task["trees"] and task["component"] in STITCHED_COMPONENTS:
+        events["__stitch"] = selection._dy_vbf_filter_mask(events, task["sample"], task["year"])
+    out, trees = {}, {}
     for variant in task["variants"]:
         for reg_name, reg_key in task["region_map"].items():
             if task["is_data"] and reg_name in BLINDED_DATA_REGIONS:
@@ -168,11 +224,46 @@ def fill_file(task):
                     w = w / ak.to_numpy(sel["fraction"]).astype(np.float64)
                 elif task["no_zpt"] and "separate_wgt_zpt" in sel.fields:
                     w = w / ak.to_numpy(sel["separate_wgt_zpt"]).astype(np.float64)
+                if task["unweighted"]:
+                    w = np.ones_like(w)
+                if task["trees"] and variant == "raw":
+                    trees[(reg_name, cat_name)] = tree_arrays(sel, task, reg_name)
                 for var, spec in task["var_specs"].items():
                     v = ak.to_numpy(ak.fill_none(sel[spec["column"]], np.nan)).astype(np.float64)
                     ok = np.isfinite(v)  # jet variables are None when the event has fewer jets
                     out[(variant, reg_name, cat_name, var)] = bin_values(v[ok], w[ok], spec["edges"])
-    return task["component"], task["sample"], out
+    return task["component"], task["sample"], out, trees
+
+
+class TreeWriter:
+    """One ROOT file per dataset, one TTree per (region, category); filled as file results arrive."""
+
+    def __init__(self, trees_dir, region_names, category_names, var_names):
+        self.dir, self.regions, self.cats = Path(trees_dir), region_names, category_names
+        self.types = tree_branch_types(var_names)
+        self.files, self.trees, self.entries = {}, {}, defaultdict(int)
+        self.dir.mkdir(parents=True, exist_ok=True)
+
+    def add(self, comp, arrays_by_rc):
+        if comp not in self.files:
+            self.files[comp] = uproot.recreate(self.dir / f"{comp}.root", compression=uproot.ZLIB(1))
+            for reg in self.regions:
+                for cat in self.cats:
+                    if comp == "Data" and reg in BLINDED_DATA_REGIONS:
+                        continue
+                    name = f"{comp}__{reg}__{cat}"
+                    self.trees[name] = self.files[comp].mktree(name, self.types, title=name)
+        for (reg, cat), arrs in arrays_by_rc.items():
+            if len(arrs["event"]):
+                name = f"{comp}__{reg}__{cat}"
+                self.trees[name].extend({b: arrs[b] for b in self.types})
+                self.entries[name] += len(arrs["event"])
+
+    def close(self, meta):
+        for comp, fout in self.files.items():
+            fout["metadata_json"] = json.dumps(meta)
+            fout.close()
+        return dict(self.entries)
 
 
 def find_files(stage1_dir, sample, include_unverified, max_files):
@@ -249,9 +340,9 @@ def load_stage1_switches(stage1_dir):
     return loaded[-1], [p.name for p in files], differ
 
 
-def write_outputs(out_dir, year, hists, meta, binning, write_root, write_json):
+def write_outputs(out_dir, year, hists, meta, binning, write_root, write_json, unweighted=False):
     out_dir.mkdir(parents=True, exist_ok=True)
-    tag = f"group_hists_{year}"
+    tag = f"group_hists_unweighted_{year}" if unweighted else f"group_hists_{year}"
     if write_json:
         jout = {"metadata": meta, "histograms": {}}
         for name, (arr, var, edges) in hists.items():
@@ -275,15 +366,22 @@ def write_outputs(out_dir, year, hists, meta, binning, write_root, write_json):
                 view.variance[...] = arr[1]
                 fout[name] = h
             fout["metadata_json"] = json.dumps(meta)
-    with open(out_dir / f"weights_{year}.md", "w") as fh:
+    with open(out_dir / (f"weights_unweighted_{year}.md" if unweighted else f"weights_{year}.md"), "w") as fh:
         fh.write(f"# Event weights per sample ({year}, {meta['label']})\n\n")
-        fh.write(f"Weight = stage-1 `wgt_nominal`{' / separate_wgt_zpt (--no-zpt)' if meta['no_zpt'] else ''}. "
-                 "Switches: " + ", ".join(meta["switches_files"]) + "\n\n")
+        if unweighted:
+            fh.write(f"Histograms in {tag}.* are UNWEIGHTED (raw counts). The weights below are those of "
+                     "stage-1 `wgt_nominal`, stored per event in the trees as wgt_nominal = wgt_norm * wgt_zpt * wgt_rest. ")
+        else:
+            fh.write(f"Weight = stage-1 `wgt_nominal`{' / separate_wgt_zpt (--no-zpt)' if meta['no_zpt'] else ''}. ")
+        fh.write("Switches: " + ", ".join(meta["switches_files"]) + "\n\n")
         for comp, entry in meta["samples"].items():
             for s in entry["stage1_samples"]:
                 fh.write(f"## {comp}: {s['name']}  ({'MISSING: ' + s['missing'] if s.get('missing') else str(s['n_files']) + ' files'})\n\n")
                 for w in s.get("weights", []):
                     fh.write(f"- **{w['weight']}**: {w['detail']}\n")
+                if "wgt_norm" in s:
+                    fh.write(f"- tree branches: wgt_norm = {s['wgt_norm']:.6g} (sumGenWgts {s['sumGenWgts']:.6g}); "
+                             f"wgt_rest = {' x '.join(s['wgt_rest_factors'])}\n")
                 fh.write("\n")
     return out_dir / f"{tag}.root", out_dir / f"{tag}.json"
 
@@ -410,6 +508,10 @@ def main():
     p.add_argument("--no-plots", action="store_true", help="histogram files only")
     p.add_argument("--plots-only", action="store_true", help="redraw the plots from <out-dir>/group_hists_<year>.json")
     p.add_argument("--status", default="Private Work", help="CMS label text")
+    p.add_argument("--unweighted", action="store_true", help="fill the histograms with weight 1 (group_hists_unweighted_*); no plots")
+    p.add_argument("--trees", action="store_true", help="also write per-event TTrees with the variables and weights")
+    p.add_argument("--trees-dir", default=None, help="default <ntuple-base>/<label>/group_comparison/<year>/trees")
+    p.add_argument("--prestage", default=DEFAULT_PRESTAGE, help="prestage JSON with the sumGenWgts stage-1 used ({year})")
     args = p.parse_args()
 
     year = str(args.year)
@@ -456,6 +558,13 @@ def main():
     if unknown:
         raise SystemExit(f"unknown samples {unknown}; known: {list(COMPONENTS)}")
 
+    stitchable = {r for r, key in region_map.items()
+                  if all(STITCH_MLL_RANGE[0] <= lo and hi <= STITCH_MLL_RANGE[1]
+                         for lo, hi in selection._MASS_REGION_WINDOWS[key])}
+    prestage_path = REPO_ROOT / args.prestage.format(year=year)
+    prestage = json.load(open(prestage_path)) if args.trees else {}
+    trees_dir = Path(args.trees_dir or f"{args.ntuple_base}/{args.label}/group_comparison/{year}/trees")
+
     tasks, meta_samples = [], {}
     for comp in wanted:
         process, stage1_samples = COMPONENTS[comp]
@@ -473,36 +582,58 @@ def main():
             schema = set(pq.read_schema(files[0]).names)
             info = {} if is_data else (get_sample_info(dataset_yaml, sample, year) or {})
             rec["weights"] = weight_factors(sample, is_data, year, switches, sf_cfg, info, lumi, "separate_wgt_zpt" in schema)
+            wgt_norm = 1.0
             if not is_data:
                 rec["cross_section_pb"], rec["kfactor"] = info.get("cross_section_pb"), info.get("kfactor_value")
+                if args.trees:
+                    if sample not in prestage:
+                        raise SystemExit(f"{sample} not in {prestage_path}: cannot compute wgt_norm")
+                    sumw = prestage[sample]["metadata"]["sumGenWgts"]
+                    wgt_norm = info["cross_section_pb"] * info["kfactor_value"] * lumi / sumw
+                    rec.update({"wgt_norm": wgt_norm, "sumGenWgts": sumw,
+                                "wgt_rest_factors": [w["weight"] for w in rec["weights"] if w["weight"] not in NOT_IN_REST]})
             entry["stage1_samples"].append(rec)
             columns = sorted({*SELECTION_COLUMNS, *(s["column"] for s in var_specs.values()),
-                              *(c for c in WEIGHT_COLUMNS if c in schema)})
+                              *(c for c in WEIGHT_COLUMNS if c in schema), *(TREE_ID_COLUMNS if args.trees else [])})
             absent = [c for c in columns if c not in schema]
             if absent:
                 raise SystemExit(f"{sample}: columns missing in {files[0]}: {absent}")
             variants = ["raw", "stitched"] if comp in STITCHED_COMPONENTS else ["raw"]
-            if "stitched" in variants and "gjj_mass" not in schema:
+            if comp in STITCHED_COMPONENTS and "gjj_mass" not in schema:
                 raise SystemExit(f"{sample}: gjj_mass needed for the DY stitching is missing")
             for path in files:
                 tasks.append({"path": path, "columns": columns, "component": comp, "sample": sample, "year": year,
                               "is_data": is_data, "variants": variants, "region_map": region_map,
-                              "category_map": category_map, "var_specs": var_specs, "no_zpt": args.no_zpt})
+                              "category_map": category_map, "var_specs": var_specs, "no_zpt": args.no_zpt,
+                              "unweighted": args.unweighted, "trees": args.trees, "wgt_norm": wgt_norm,
+                              "stitchable": stitchable})
         meta_samples[comp] = entry
 
     print(f"{len(tasks)} files to read from {stage1_dir} with {args.workers} workers")
     acc = defaultdict(lambda: None)  # (component, variant, region, category, var) -> array
+    writer = TreeWriter(trees_dir, list(region_map), list(category_map), list(var_specs)) if args.trees else None
     done = 0
+    # bounded number of files in flight: each result can hold ~50 MB of tree arrays
+    pending, inflight = iter(tasks), set()
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
-        futures = [pool.submit(fill_file, t) for t in tasks]
-        for fut in as_completed(futures):
-            comp, _, out = fut.result()
-            for (variant, reg, cat, var), arr in out.items():
-                key = (comp, variant, reg, cat, var)
-                acc[key] = arr if acc[key] is None else acc[key] + arr
-            done += 1
-            if done % 50 == 0 or done == len(tasks):
-                print(f"  {done}/{len(tasks)} files")
+        for t in [t for _, t in zip(range(2 * args.workers), pending)]:
+            inflight.add(pool.submit(fill_file, t))
+        while inflight:
+            finished, inflight = wait(inflight, return_when=FIRST_COMPLETED)
+            for fut in finished:
+                comp, _, out, trees = fut.result()
+                for (variant, reg, cat, var), arr in out.items():
+                    key = (comp, variant, reg, cat, var)
+                    acc[key] = arr if acc[key] is None else acc[key] + arr
+                if writer is not None:
+                    writer.add(comp, trees)
+                done += 1
+                if done % 50 == 0 or done == len(tasks):
+                    print(f"  {done}/{len(tasks)} files")
+                nxt = next(pending, None)
+                if nxt is not None:
+                    inflight.add(pool.submit(fill_file, nxt))
+            del finished
 
     hists = {}
     present = {c for (c, *_rest) in acc}
@@ -513,9 +644,6 @@ def main():
         if arrs:
             hists[f"{name}__{reg}__{cat}__{var}"] = (sum(arrs), var, var_specs[var]["edges"])
 
-    stitchable = {r for r, key in region_map.items()
-                  if all(STITCH_MLL_RANGE[0] <= lo and hi <= STITCH_MLL_RANGE[1]
-                         for lo, hi in selection._MASS_REGION_WINDOWS[key])}
     processes = list(dict.fromkeys([*binning.get("samples", []), *(p for p, _ in COMPONENTS.values() if p)]))
     meta_processes = {}
     for reg in region_map:
@@ -563,12 +691,28 @@ def main():
                     "regions (reaching outside the filter sample's gen m_ll 105-160): DY = DY_MLL50 alone. Per-dataset "
                     "DY_* histograms have no cut; DY_MLL105to160 is never in DY",
         },
-        "no_zpt": args.no_zpt, "max_files": args.max_files,
+        "no_zpt": args.no_zpt, "max_files": args.max_files, "unweighted_histograms": args.unweighted,
+        "prestage_for_wgt_norm": str(prestage_path) if args.trees else None,
+        "tree_branches": {
+            "run/luminosityBlock/event": "event id (not unique alone in some Summer24 samples)",
+            "<variables>": f"binning-JSON variables; {TREE_MISSING:g} when the event lacks that jet (see njets)",
+            "njets": "number of selected jets",
+            "wgt_nominal": "stage-1 total event weight (the weight of the weighted histograms)",
+            "wgt_norm": "xsec * kfactor * lumi / sum(genWeight), per sample (1 for Data)",
+            "wgt_zpt": "DY Z-pT weight (1 for non-DY and Data)",
+            "wgt_rest": "wgt_nominal / (wgt_norm * wgt_zpt) = genWeight * pileup * muon ID/iso/trigger SFs (* NNLOPS for ggH)",
+            "gen_sign": "sign(wgt_rest) = sign(genWeight) (pileup and SFs are positive); 0 where wgt_nominal = 0",
+            "in_process_sum": "1 if the event enters the merged-process histogram (DY stitching), else 0",
+        } if args.trees else None,
         "samples": meta_samples, "processes": meta_processes, "yields_from_mll_incl_flow": yields,
     }
     root_path, json_path = write_outputs(out_dir, year, hists, meta, binning,
-                                         args.format in ("root", "both"), args.format in ("json", "both"))
-    if not args.no_plots:
+                                         args.format in ("root", "both"), args.format in ("json", "both"),
+                                         unweighted=args.unweighted)
+    if writer is not None:
+        entries = writer.close(meta)
+        print(f"\nwrote {len(entries)} non-empty trees ({sum(entries.values()):,} events) to {trees_dir}")
+    if not args.no_plots and not args.unweighted:
         make_plots(specs_from_hists(hists, binning), meta, out_dir, args.plot_formats, args.plot_log,
                    args.status, args.workers)
 
