@@ -12,21 +12,22 @@ title: Run-3 Selection, Corrections and Samples
 | Object                | Selection / Correction Criterion                                                   |
 | --------------------- | ---------------------------------------------------------------------------------- |
 | **Muon**              | Beam-spot constrained muon $p_T$ *(revert to default if beam-spot $\chi^2 \geq 30$)* |
-| -                     | Muon scale & resolution correction (MUO Run-3 correctionlib `muon_scalesmearing`; 2024-2026: VXBS payload for beam-spot-constrained $p_T$, regular payload otherwise) |
+| -                     | Muon scale & resolution correction (MUO Run-3 correctionlib `muon_scalesmearing`; 2024-2026: VXBS payload for beam-spot-constrained $p_T$, regular payload otherwise), applied to every muon with input (beam-spot-constrained) $20 < p_T < 200$ GeV (`muon_scare_pt_min`; muonscarekit default 26 GeV; the group agreement names the Higgs candidates). Validity below 26 GeV not yet checked: see `docs/known_issues.md` |
 | -                     | Trigger: `HLT_IsoMu24` (all Run-3 eras)                                            |
 | -                     | At least one of the two leading muons matched ($\Delta R < 0.1$) to the HLT muon object, with $p_T > 26$ GeV |
 | -                     | $p_T > 20$ GeV, $\lvert\eta\rvert < 2.4$                                           |
-| -                     | Pass Medium ID for $p_T \geq 30$ GeV; Tight ID and tight PF isolation (`pfRelIso04_all` < 0.15) below 30 GeV; global or tracker muon |
-| -                     | Loose PF isolation: `pfRelIso04_all` < 0.25 (FSR photons removed from the isolation sum) |
-| -                     | Impact parameter: $\lvert d_{xy}\rvert < 0.05$ cm and $\lvert d_{z}\rvert < 0.10$ cm |
-| -                     | At least 2 selected muons, leading pair with opposite charge                       |
-| Loose-muon veto       | Exactly 2 loose muons in the event: loose muon = $p_T > 10$ GeV, $\lvert\eta\rvert < 2.4$, Loose ID, `pfRelIso04_all` < 0.25, same IP cuts as above *(the two selected muons are a subset, so any extra muon vetoes the event)* |
+| -                     | Medium ID; 2024-2026 only: Tight ID and tight PF isolation (`pfRelIso04_all` < 0.15) below 30 GeV; global or tracker muon |
+| -                     | Loose PF isolation: `pfRelIso04_all` < 0.25, FSR-corrected (group round 2, `muon_fsr_iso_round2`): (`pfRelIso04_all` × NanoAOD $p_T$ − photon $p_T$ if $\Delta R(\mu,\gamma) < 0.4$) / $p_T$(ScaRe muon + photon); without a recovered photon: `pfRelIso04_all` × NanoAOD $p_T$ / ScaRe $p_T$ |
+| -                     | Impact parameter (only with `do_lepton_ip_veto`, off by default): $\lvert d_{xy}\rvert < 0.05$ cm and $\lvert d_{z}\rvert < 0.10$ cm |
+| -                     | Exactly 2 selected muons, with opposite charge                                     |
+| Extra-muon veto       | Reject the event if any muon other than the two selected ones has $p_T > 10$ GeV, $\lvert\eta\rvert < 2.4$ (scale & resolution + FSR corrected), global or tracker, Medium ID, FSR-corrected `miniPFRelIso_all` < 0.4 (round-2 convention as for `pfRelIso04_all`: sums from NanoAOD $p_T$, cone from NanoAOD $p_T$, photon removed from the clipped neutral term only inside the cone, ScaRe(+photon) $p_T$ denominator); no IP cuts. Always on for Run 3 (`legacy_muon_veto: true` turns it off, reproductions only) |
+| Loose-muon veto (optional) | With `do_lepton_ip_veto: true` only. Exactly 2 loose muons in the event: loose muon = $p_T > 10$ GeV, $\lvert\eta\rvert < 2.4$, Loose ID, `pfRelIso04_all` < 0.25, same IP cuts as above *(the two selected muons are a subset, so any extra muon vetoes the event)* |
 | -                     | Number of good primary vertices > 0                                                |
-| -                     | FSR recovery                                                                       |
+| -                     | FSR recovery: NanoAOD FSR photon (`relIso03` < 1.8, `dROverEt2` < 0.012, $p_T^\gamma/p_T^\mu$ < 0.4, $\lvert\eta\rvert$ < 2.4) with $\Delta R(\mu,\gamma) < 0.4$ (`muon_fsr_max_dr`; NanoAOD associates within 0.5) |
 | Filters/Corrections   | Correction order: Beam-spot → Scale & resolution → FSR                            |
-| -                     | Run 3: muon selection, trigger matching, loose-muon veto, jet cleaning and muon SFs use the corrected (scale & resolution + FSR) kinematics (`muon_sel_corrected_kinematics`) |
+| -                     | Run 3: muon selection, trigger matching, muon vetoes, jet cleaning and muon SFs use the corrected (scale & resolution + FSR) kinematics (`muon_sel_corrected_kinematics`) |
 
-*Muon IP cuts and the loose-muon veto are enabled with `do_lepton_ip_veto: true`
+*Muon IP cuts and the loose-muon veto are optional, enabled with `do_lepton_ip_veto: true`
 (`configs/switches/switches_official_lepton_ip_veto.yaml`); cut values are in `configs/parameters/muon.yaml`.
 No MUO scale factor covers the IP cuts yet.*
 
@@ -36,14 +37,15 @@ No MUO scale factor covers the IP cuts yet.*
 | Object       | Selection / Correction Criterion                                            |
 | ------------ | --------------------------------------------------------------------------- |
 | **Electron** | $p_T >$ 10 GeV and $\lvert\eta\rvert < 2.5$                                  |
-| -     | Ignore electrons in 1.44 < $\lvert\eta\rvert$ < 1.57                                 |
+| -     | Ignore electrons in the ECAL gap, 1.4442 < $\lvert\eta_{SC}\rvert$ < 1.566 ($\eta_{SC} = \eta + \Delta\eta_{SC}$; same for Run 2; `legacy_electron_veto` only: 1.44 < $\lvert\eta\rvert$ < 1.57 on electron $\eta$) |
 | -     | Pass WP80 MVA-based ID (`mvaIso_WP80`)                                               |
-| -     | Loose isolation: `miniPFRelIso_all` < 0.4                                            |
-| -     | Impact parameter: barrel ($\lvert\eta + \Delta\eta_{SC}\rvert < 1.479$) $\lvert d_{xy}\rvert < 0.05$ cm, $\lvert d_{z}\rvert < 0.10$ cm; endcap $\lvert d_{xy}\rvert < 0.10$ cm, $\lvert d_{z}\rvert < 0.20$ cm |
+| -     | Loose isolation: `miniPFRelIso_all` < 0.4 (Run 2 and `legacy_electron_veto`: none, or `pfRelIso03_all` < 0.25 with `do_lepton_ip_veto`) |
+| -     | No impact-parameter cuts (group selection). Run 2 and `legacy_electron_veto` with `do_lepton_ip_veto` only: barrel ($\lvert\eta + \Delta\eta_{SC}\rvert < 1.479$) $\lvert d_{xy}\rvert < 0.05$ cm, $\lvert d_{z}\rvert < 0.10$ cm; endcap $\lvert d_{xy}\rvert < 0.10$ cm, $\lvert d_{z}\rvert < 0.20$ cm |
 | -     | Veto events with electrons passing this pre-selection                                |
 
-*The electron veto is always applied and identical for every switches profile (independent of
-`do_lepton_ip_veto`); cut values are in `configs/parameters/electron.yaml`.*
+*The Run-3 electron veto is always applied and identical for every switches profile (independent of
+`do_lepton_ip_veto`), except the reproduction profiles with `legacy_electron_veto`; cut values are in
+`configs/parameters/electron.yaml`.*
 
 
 ### Jet Selection & Corrections
@@ -53,7 +55,7 @@ Common to all jet selections:
 | Object                  | Selection / Correction Criterion                                                                                     |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | **Jet**                 | AK4 PUPPI jets with $p_T > 25$ GeV and $\lvert\eta\rvert < 4.7$                                                       |
-| -                       | Tight Lepton Veto jet ID (JME Run-3 recipe)                                                                          |
+| -                       | Tight jet ID (JME Run-3 recipe; was Tight Lepton Veto before the group selection). No cleaning against electrons     |
 | -                       | Clean from selected muons ($\Delta R > 0.4$)                                                                        |
 | Corrections             | JEC applied (2024-2026 data: L2L3Residual evaluated at 30 GeV for jets with $2.0 < \lvert\eta\rvert < 2.5$ and MC-truth-corrected $p_T < 30$ GeV); JER hybrid method (scaling for gen-matched jets, stochastic smearing otherwise), except in HE ($2.5 < \lvert\eta\rvert \leq 3.0$) where unmatched jets are not smeared; JER also scales the jet mass *(variant 2b given below: no JER smearing)* |
 | B-tag                   | B-tag jets: $p_T > 25$ GeV, $\lvert\eta\rvert < 2.5$, Tight jet ID, cleaned from selected muons                     |
@@ -67,12 +69,12 @@ Forward (HE/HF) jet treatment and jet-veto-map (JVM) mode — variants:
 | **1) Official (baseline)**       | 2022preEE, 2022postEE, 2023, 2023BPix: jets with $\lvert\eta\rvert > 2.5$ (HE + HF) require $p_T > 50$ GeV |
 | -                                | 2024: jets with $2.5 < \lvert\eta\rvert \leq 3.0$ (HE only) require $p_T > 50$ GeV; no extra cut in HF       |
 | -                                | 2025, 2026:  HE $p_T > 50$ GeV |
-| -                                | JVM: **reject the whole event** if any checked jet is in the veto region                                    |
+| -                                | JVM: **reject only the jets** in the veto region and keep the event (group selection); PuppiMET $p_T$ and $\Sigma E_T$ are set to 0 in such events, by decision |
 | -                                | Config: `configs/switches/switches_official.yaml`                                                           |
 | **2) PU DNN** (both variants)    | No extra forward $p_T$ cut; instead reject pileup jets with a DNN in HE ($2.5 \leq \lvert\eta\rvert \leq 3.0$) and HF ($\lvert\eta\rvert > 3.0$), separate models per region and $\eta$ sign |
 | -                                | Applied only to jets with $25 \leq p_T < 50$ GeV; working point = 80% hard-scatter jet efficiency          |
 | -                                | Models: 2022/2023 eras use the 2022postEE-trained model (no `puIdDisc` input); 2024 uses the 2024-trained model (includes `puIdDisc`); 2025, 2026 reuse the 2024 model (placeholder until dedicated models exist) |
-| **2a) PU DNN, JVM event veto**   | JVM: **reject the whole event** (as in the official selection); JER as official                            |
+| **2a) PU DNN, JVM event veto**   | JVM: **reject the whole event** (event mode, as on `main`; the group selection uses jet mode); JER as official                            |
 | -                                | Config: `configs/switches/switches_JetPt25GeV_PUDNN_EventFilter_JetStrat4.yaml`                             |
 | **2b) PU DNN, JVM jet veto**     | JVM: **reject only the jets** in the veto region and keep the event (PuppiMET $p_T$ and $\Sigma E_T$ set to 0 in such events); no JER smearing |
 | -                                | Config: `configs/switches/switches_JetPt25GeV_PUDNN.yaml`                                                   |
@@ -177,6 +179,12 @@ are not used in either category.
 | Signal region (h-peak) | $115 \leq m_{\mu\mu} < 135$ |
 | Sidebands (h-sidebands) | $110 \leq m_{\mu\mu} < 115$ or $135 \leq m_{\mu\mu} < 150$ |
 | Z-peak (control) | $70 \leq m_{\mu\mu} < 110$ |
+| Group comparison: peak (h-peak-120-130) | $120 \leq m_{\mu\mu} < 130$ (data always blinded) |
+| Group comparison: sidebands (h-sidebands-110-120-130-150) | $110 \leq m_{\mu\mu} < 120$ or $130 \leq m_{\mu\mu} < 150$ |
+
+*Data/MC plots (`plotter/validation_plotter_unified.py`) drop data with $120 \leq m_{\mu\mu} < 130$ GeV in every
+region (MC drops the same window wherever data are shown), and show no data at all in h-peak and h-peak-120-130. The group windows are for comparisons only; the fit and training
+regions above are unchanged.*
 
 ### Sub-categorization and fit
 

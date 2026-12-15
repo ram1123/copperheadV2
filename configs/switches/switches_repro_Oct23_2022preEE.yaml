@@ -15,6 +15,18 @@ switches:
         '2024': false
         '2025': false
         '2026': false
+    legacy_muon_veto: # Run 3 without the group extra-muon veto (pT > 10, Medium, FSR-corrected miniIso < 0.4); the original productions had none # REPRO
+        '2016preVFP': false
+        '2016postVFP': false
+        '2017': false
+        '2018': false
+        '2022preEE': true
+        '2022postEE': false
+        '2023': false
+        '2023BPix': false
+        '2024': false
+        '2025': false
+        '2026': false
     save_full_muon_detail:
         '2016preVFP': false
         '2016postVFP': false
@@ -236,13 +248,13 @@ switches:
         '2016postVFP': false
         '2017': false
         '2018': false
-        '2022preEE': true
-        '2022postEE': true
-        "2023": true
-        "2023BPix": true
-        "2024": true
-        "2025": true
-        "2026": true
+        '2022preEE': true # REPRO: event mode (source profile: jet mode, group selection)
+        '2022postEE': false
+        "2023": false
+        "2023BPix": false
+        "2024": false
+        "2025": false
+        "2026": false
     do_met_xy_correction: # PuppiMET xy-shift (phi modulation) correction, see src/corrections/met_xy_correction.py
         # Full Run 2 UL enabled (implement-met-phi-modulation-correction task,
         # Run3 is not implemented (no sourced coefficients).
@@ -262,13 +274,13 @@ switches:
         '2016postVFP': false
         '2017': false
         '2018': false
-        '2022preEE': false
-        '2022postEE': false
-        "2023": false
-        "2023BPix": false
-        "2024": false
-        "2025": false
-        "2026": false
+        '2022preEE': false # REPRO: event mode (source profile: jet mode, group selection)
+        '2022postEE': true
+        "2023": true
+        "2023BPix": true
+        "2024": true
+        "2025": true
+        "2026": true
     do_jet_horn_ptcut: # Applies ONLY to the HE region (2.5 < |eta| <= 3.0, see jetHorn_region in
         # jet_loop) -- it never touches HF (3 < |eta| < 5) regardless of value.
         # Official JME per-year/per-region guidance ("Mitigation techniques", Anna Benecke slide 14):
@@ -639,5 +651,13 @@ jet_veto_maps:
     2022preEE: /cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/2025-09-23/jetvetomaps.json.gz
 jetpuid_sf_file:
     2022preEE: /cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/2025-09-23/jetid.json.gz
+jet_id: # tightPassLepVeto, as in the original production (Run-3 default is now tight, group selection)
+    2022preEE: tightPassLepVeto
+muon_fsr_max_dr: # NanoAOD FSR association only (dR < 0.5), as in the original production (group round 2: 0.4)
+    2022preEE: null
+muon_fsr_iso_round2: # previous FSR iso/miniIso convention, as in the original production
+    2022preEE: false
+muon_scare_pt_min: # muonscarekit default, as in the original production (group: 20)
+    2022preEE: 26.0
 # NOT restored for Oct23 (code, no switch): fixedWP b-tag SFs (do_btag_wgt above); muon pT outlier guard in
 # MuonScaRe.py.

@@ -4,7 +4,7 @@
 # FINAL-RESULTS stage-1 switches: switches_official_systematics_FatJet.yaml (Nov14 reference) plus
 #  - do_ps_wgt on for Run 3 (needs PS-aware prestage, e.g. LumiSplitNov14PS / scripts/add_ps_sumw_to_prestage.py)
 #  - do_jec_residual_freeze on for 2025/2026 too (no 2025/26 JME-specific rec -> follow 2024)
-#  - do_lepton_ip_veto on: selected-muon IP + exactly-2 loose muons (pT > 10 GeV); the Run-3 electron veto (pT > 10, WP80, miniIso < 0.4, IP) is always on; Run 2 adds electron iso/IP (pT > 10) only with this switch, as on main
+#  - do_lepton_ip_veto on: selected-muon IP + exactly-2 loose muons (pT > 10 GeV); the Run-3 electron veto (pT > 10, WP80, miniIso < 0.4, no IP) is always on; Run 2 adds electron iso/IP (pT > 10) only with this switch, as on main
 switches:
     save_full_muon_detail:
         '2016preVFP': false
@@ -222,18 +222,18 @@ switches:
         "2024": false
         "2025": false
         "2026": false
-    do_jet_veto_maps_filterEvents: # remove the events
+    do_jet_veto_maps_filterEvents: # remove the events; Run 3 uses the jet mode below (group selection: keep the event, drop the flagged jet)
         '2016preVFP': false
         '2016postVFP': false
         '2017': false
         '2018': false
-        '2022preEE': true
-        '2022postEE': true
-        "2023": true
-        "2023BPix": true
-        "2024": true
-        "2025": true
-        "2026": true
+        '2022preEE': false
+        '2022postEE': false
+        "2023": false
+        "2023BPix": false
+        "2024": false
+        "2025": false
+        "2026": false
     do_met_xy_correction: # PuppiMET xy-shift (phi modulation) correction, see src/corrections/met_xy_correction.py
         # Full Run 2 UL enabled (implement-met-phi-modulation-correction task,
         # Run3 is not implemented (no sourced coefficients).
@@ -248,18 +248,18 @@ switches:
         "2024": false
         "2025": false
         "2026": false
-    do_jet_veto_maps_filterJets: # remove the jets not events
+    do_jet_veto_maps_filterJets: # remove the jets not events; Run 3 (group selection)
         '2016preVFP': false
         '2016postVFP': false
         '2017': false
         '2018': false
-        '2022preEE': false
-        '2022postEE': false
-        "2023": false
-        "2023BPix": false
-        "2024": false
-        "2025": false
-        "2026": false
+        '2022preEE': true
+        '2022postEE': true
+        "2023": true
+        "2023BPix": true
+        "2024": true
+        "2025": true
+        "2026": true
     do_jet_horn_ptcut: # Applies ONLY to the HE region (2.5 < |eta| <= 3.0, see jetHorn_region in
         # jet_loop) -- it never touches HF (3 < |eta| < 5) regardless of value.
         # Official JME per-year/per-region guidance ("Mitigation techniques", Anna Benecke slide 14):

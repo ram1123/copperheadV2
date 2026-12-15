@@ -1193,6 +1193,8 @@ class EventProcessor(processor.ProcessorABC):
         # Step-6: Fetch the BSC corrected muon pT and pT error.
         #              If BS constrained muon variables are present.
         # --------------------------------------------------------
+        # NanoAOD pT, before BSC/ScaRe overwrite Muon.pt: the pT the NanoAOD relative isolations refer to
+        events["Muon", "pt_nano"] = events.Muon.pt
         doing_BS_correction = self.config["switches"]["do_beamConstraint"]
         if self.config["switches"]["do_beamConstraint"] and ("bsConstrainedChi2" in events.Muon.fields): # beamConstraint overrides geofit
             logger.debug("doing beam constraint!")
@@ -1225,12 +1227,14 @@ class EventProcessor(processor.ProcessorABC):
             elif is_run3(year):
                 logger.debug("doing Run3 KIT muon Scale Resolution!")
                 roccor_nonbs = self.config.get("roccor_file_nonBS", self.config["roccor_file"])
+                scare_pt_min = self.config["muon_scare_pt_min"]  # group: 20 GeV (kit default 26)
                 if roccor_nonbs != self.config["roccor_file"]:
                     # VXBS ScaRe for beam-spot-constrained pT, regular ScaRe for muons that keep NanoAOD pT
                     apply_KitMuScaleRe_Run3_bs_split(
-                        events, self.config["roccor_file"], roccor_nonbs, events.Muon.pt_is_bsc, is_mc)
+                        events, self.config["roccor_file"], roccor_nonbs, events.Muon.pt_is_bsc, is_mc,
+                        pt_min=scare_pt_min)
                 else:
-                    apply_KitMuScaleRe_Run3(events, self.config["roccor_file"], is_mc)
+                    apply_KitMuScaleRe_Run3(events, self.config["roccor_file"], is_mc, pt_min=scare_pt_min)
             else:
                 raise ValueError(f"Year {year} is neither Run2 nor Run3!")
             events["Muon", "pt"] = events.Muon.pt_roch
@@ -1273,7 +1277,8 @@ class EventProcessor(processor.ProcessorABC):
         do_fsr = self.config["switches"]["do_fsr"]
         if do_fsr:
             logger.debug("doing fsr!")
-            fsr_recoveryV1(events)  # adds pt_fsr/iso_fsr fields to events.Muon
+            fsr_recoveryV1(  # adds pt_fsr/iso_fsr/miniiso_fsr fields to events.Muon
+                events, max_dr=self.config["muon_fsr_max_dr"], iso_round2=self.config["muon_fsr_iso_round2"])
             events["Muon", "pfRelIso04_all"] = events.Muon.iso_fsr
 
         # pT-dependent ID/iso WP (muon_id_pt_split > 0, 2024-26: Tight ID + iso < 0.15 below 30 GeV), cut on corrected pT
@@ -1323,6 +1328,29 @@ class EventProcessor(processor.ProcessorABC):
                 & muon_ip
             )
             loose_muon_veto = (ak.sum(loose_muon, axis=1) == 2)
+        # Run-3 extra-muon veto (group selection, no IP cuts): reject events with any muon other than the
+        # selected candidates passing veto_muon_* (configs/parameters/muon.yaml) on ScaRe+FSR pT/eta and
+        # FSR-corrected miniIso. legacy_muon_veto (opt-in, default false) turns it off for reproductions.
+        do_extra_muon_veto = (
+            is_run3(year) and "RERECO" not in year
+            and not self.config["switches"].get("legacy_muon_veto", False)
+        )
+        if do_extra_muon_veto:
+            if not use_corr_mu:
+                raise ValueError(
+                    f"the Run-3 extra-muon veto needs muon_sel_corrected_kinematics, false for {year} "
+                    "(set legacy_muon_veto to turn the veto off)"
+                )
+            mu_miniiso = events.Muon.miniiso_fsr if do_fsr else events.Muon.miniPFRelIso_all
+            veto_muon = (
+                (mu_pt_sel > self.config["veto_muon_pt_cut"])
+                & (abs(mu_eta_sel) < self.config["muon_eta_cut"])
+                & (events.Muon.isGlobal | events.Muon.isTracker)
+                & events.Muon[self.config["veto_muon_id"]]
+                & (mu_miniiso < self.config["veto_muon_miniiso_cut"])
+            )
+            # the candidates never count, whether or not they pass the veto definition
+            extra_muon_veto = ak.sum(ak.fill_none(veto_muon & ~muon_selection, False), axis=1) == 0
 
 
         t5 = time.perf_counter()
@@ -1361,7 +1389,7 @@ class EventProcessor(processor.ProcessorABC):
             for mu in _leading_two(events.Muon[muon_selection]):
                 # None comes from the muon padding, not trigger_cands, so False is correct
                 dr_match = ak.fill_none(ak.sum(mu.delta_r(trigger_cands) < dr_threshold, axis=1) > 0, value=False)
-                leading_pt_match = ak.fill_none(mu[trig_pt_field] >= self.config["muon_leading_pt"], value=False)
+                leading_pt_match = ak.fill_none(mu[trig_pt_field] > self.config["muon_leading_pt"], value=False)
                 muon_matches.append(dr_match & leading_pt_match)
             trigger_match = muon_matches[0] | muon_matches[1]
             event_filter = event_filter & trigger_match
@@ -1426,13 +1454,23 @@ class EventProcessor(processor.ProcessorABC):
             raise ValueError(f"Unsupported NanoAODv: {NanoAODv}")
         logger.debug(f"electron_id: {electron_id}")
         # Veto events with good quality electrons; VBF and ggH categories need zero electrons
-        ecal_gap = (1.44 < abs(events.Electron.eta)) & (1.57 > abs(events.Electron.eta)) # Source: line 460 of https://cms.cern.ch/iCMS/analysisadmin/cadilines?id=1973&ancode=EGM-17-001&tp=an&line=EGM-17-001
-        # Run 3: one veto for every switch profile (miniPFRelIso_all + EGM IP cuts always on), unless legacy_electron_veto.
-        # Run 2 (incl. RERECO, for which is_run2 is False): kept as on main, iso/IP cuts only with do_lepton_ip_veto.
+        # Run 3 (group selection): one veto for every switch profile, miniPFRelIso_all always on, no IP cuts,
+        # unless legacy_electron_veto.
+        # Run 2 (incl. RERECO, for which is_run2 is False): iso/IP as on main, only with do_lepton_ip_veto.
         # legacy_electron_veto (opt-in, default false): Run 3 takes the Run-2 branch too, i.e. the pre-#236 veto
-        # of the Sep22/Oct23 productions, kept only to reproduce them.
-        run2_ele_veto = is_run2(year) or "RERECO" in year or self.config["switches"].get("legacy_electron_veto", False)
-        apply_ele_iso_ip = do_lepton_ip_veto or not run2_ele_veto
+        # of the Sep22/Oct23 productions, kept only to reproduce them; on Run-2 years it only restores the old gap.
+        legacy_ele_veto = self.config["switches"].get("legacy_electron_veto", False)
+        run2_ele_veto = is_run2(year) or "RERECO" in year or legacy_ele_veto
+        # ECAL barrel-endcap gap, Run 2 and Run 3: supercluster eta, 1.4442-1.566 (ECAL fiducial edges; AN-19-124
+        # tab:ele_sel_vh / tab::leptonselection, which do not say which eta). legacy_electron_veto: the old gap of
+        # main, electron eta 1.44-1.57 (EGM-17-001 AN line 460), to reproduce Sep22/Oct23 (or main's Run-2 veto).
+        if legacy_ele_veto:
+            ele_abs_eta_gap, ecal_gap_lo, ecal_gap_hi = abs(events.Electron.eta), 1.44, 1.57
+        else:
+            ele_abs_eta_gap, ecal_gap_lo, ecal_gap_hi = abs(events.Electron.eta + events.Electron.deltaEtaSC), 1.4442, 1.566
+        ecal_gap = (ecal_gap_lo < ele_abs_eta_gap) & (ecal_gap_hi > ele_abs_eta_gap)
+        apply_ele_iso = do_lepton_ip_veto or not run2_ele_veto
+        apply_ele_ip = do_lepton_ip_veto and run2_ele_veto
         electron_pt_cut = (
             self.config["electron_pt_cut_lepton_ip_veto"] if (run2_ele_veto and do_lepton_ip_veto)
             else self.config["electron_pt_cut"]
@@ -1441,13 +1479,15 @@ class EventProcessor(processor.ProcessorABC):
             (events.Electron.pt > electron_pt_cut)
             & (abs(events.Electron.eta) < self.config["electron_eta_cut"])
             & events.Electron[electron_id]
-            & ~ecal_gap # reject electrons in ecal gap region, as specified in table 3.5 of AN-19-124
+            & ~ecal_gap # reject electrons in the ECAL barrel-endcap gap (edges above)
         )
-        if apply_ele_iso_ip:
+        if apply_ele_iso:
             if run2_ele_veto:
                 electron_iso = events.Electron.pfRelIso03_all < self.config["electron_iso_cut"]
             else:
                 electron_iso = events.Electron.miniPFRelIso_all < self.config["electron_miniiso_cut"]
+            electron_selection = electron_selection & electron_iso
+        if apply_ele_ip:
             # EGM-style IP cuts, split barrel/endcap on supercluster eta
             ele_is_barrel = abs(events.Electron.eta + events.Electron.deltaEtaSC) < 1.479
             electron_ip = ak.where(
@@ -1455,7 +1495,7 @@ class EventProcessor(processor.ProcessorABC):
                 (abs(events.Electron.dxy) < self.config["electron_dxy_cut_barrel"]) & (abs(events.Electron.dz) < self.config["electron_dz_cut_barrel"]),
                 (abs(events.Electron.dxy) < self.config["electron_dxy_cut_endcap"]) & (abs(events.Electron.dz) < self.config["electron_dz_cut_endcap"]),
             )
-            electron_selection = electron_selection & electron_iso & electron_ip
+            electron_selection = electron_selection & electron_ip
         nelectrons = ak.sum(electron_selection, axis=1)
         electron_veto = (nelectrons == 0)
         self.selection.add("electron_veto", electron_veto)
@@ -1490,6 +1530,9 @@ class EventProcessor(processor.ProcessorABC):
 
         event_filter = event_filter & (mm_charge == -1)
         self.selection.add("mm_charge", mm_charge==-1)
+        if do_extra_muon_veto:
+            event_filter = event_filter & extra_muon_veto
+            self.selection.add("extra_muon_veto", extra_muon_veto)
         event_filter = event_filter & electron_veto
 
         t8 = time.perf_counter()
@@ -2572,6 +2615,7 @@ class EventProcessor(processor.ProcessorABC):
                 "nLooseMuons_eq2",
                 "nmuons",
                 "mm_charge",
+                "extra_muon_veto",  # Run 3 unless legacy_muon_veto
                 "jet_veto_maps",
                 "dimuon_mass_window_76_106",
                 "h_peak_115_135",

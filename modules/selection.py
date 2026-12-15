@@ -23,6 +23,9 @@ _MASS_REGION_WINDOWS = {
     "h-sidebands": [(110.0, 115.0), (135.0, 150.0)],
     "signal": [(110.0, 115.0), (135.0, 150.0), (115.0, 135.0)],  # h-sidebands + h-peak
     "full": [(70.0, 110.0), (110.0, 115.0), (135.0, 150.0), (115.0, 135.0)],  # z-peak + signal
+    # group comparison windows: data blinded in 120-130, sideband checks in 110-120 and 130-150
+    "h-peak-120-130": [(120.0, 130.0)],
+    "h-sidebands-110-120-130-150": [(110.0, 120.0), (130.0, 150.0)],
 }
 
 # Production categories (see _select):

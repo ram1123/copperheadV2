@@ -251,13 +251,14 @@ def get_k(eta, var, cset, nested=False):
     return result
 
 
-def filter_boundaries(pt_corr, pt, nested):
+def filter_boundaries(pt_corr, pt, nested, pt_min=26.0):
+    # pt_min: kit default 26 GeV; the group Run-3 selection extends ScaRe down to 20 GeV
     if not nested:
         pt_corr = np.asarray(pt_corr)
         pt = np.asarray(pt)
 
-    # Check for pt values outside the range of [26, 200]
-    outside_bounds = (pt < 26) | (pt > 200)
+    # Check for pt values outside the range of [pt_min, 200]
+    outside_bounds = (pt < pt_min) | (pt > 200)
 
     if nested:
         n_pt_outside = ak.sum(ak.any(outside_bounds, axis=-1))
@@ -266,11 +267,11 @@ def filter_boundaries(pt_corr, pt, nested):
 
     if n_pt_outside > 0:
         logger.warning(
-            f"There are {n_pt_outside} events with muon pt outside of [26,200] GeV. "
+            f"There are {n_pt_outside} events with muon pt outside of [{pt_min},200] GeV. "
             "Setting those entries to their initial value."
         )
         pt_corr = ak.where(pt>200, pt, pt_corr)
-        pt_corr = ak.where(pt<26, pt, pt_corr)
+        pt_corr = ak.where(pt<pt_min, pt, pt_corr)
 
     # Check for NaN entries in pt_corr
     nan_entries = np.isnan(pt_corr)
@@ -293,7 +294,7 @@ def filter_boundaries(pt_corr, pt, nested):
     return pt_corr
 
 
-def pt_resol(pt, eta, nL, cset, events, nested=False):
+def pt_resol(pt, eta, nL, cset, events, nested=False, pt_min=26.0):
     """"
     Function for the calculation of the resolution correction
     Input:
@@ -313,7 +314,7 @@ def pt_resol(pt, eta, nL, cset, events, nested=False):
 
     pt_corr = pt * (1 + k * std * rndm)
 
-    pt_corr = filter_boundaries(pt_corr, pt, nested)
+    pt_corr = filter_boundaries(pt_corr, pt, nested, pt_min=pt_min)
 
     # as official muonscarekit: no smearing where it is unphysical (e.g. heavy CB tail, n~1, in 2024 regular payload)
     pt_filter = (pt_corr / pt > 2) | (pt_corr / pt < 0.1) | (pt_corr < 0)
@@ -378,7 +379,7 @@ def pt_resol_var(pt_woresol, pt_wresol, eta, updn, cset, nested=False):
     return pt_var
 
 
-def pt_scale(is_data, pt, eta, phi, charge, cset, nested=False):
+def pt_scale(is_data, pt, eta, phi, charge, cset, nested=False, pt_min=26.0):
     """
     Function for the calculation of the scale correction
     Input:
@@ -414,7 +415,7 @@ def pt_scale(is_data, pt, eta, phi, charge, cset, nested=False):
 
     pt_corr = 1. / (m/pt + charge * a)
 
-    pt_corr = filter_boundaries(pt_corr, pt, nested)
+    pt_corr = filter_boundaries(pt_corr, pt, nested, pt_min=pt_min)
 
     return pt_corr
 

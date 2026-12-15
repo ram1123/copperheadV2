@@ -108,7 +108,8 @@ def apply_roccor(events, roccor_file_path: str, is_mc:bool, test_mode=False):
     events["Muon", "pt_roch_down"] = events.Muon.pt_roch - events.Muon.pt * errors
 
 
-def apply_KitMuScaleRe_Run3(events, roccor_file_path: str, is_mc:bool, test_mode=False):
+def apply_KitMuScaleRe_Run3(events, roccor_file_path: str, is_mc:bool, test_mode=False, pt_min=26.0):
+    # pt_min: ScaRe leaves pT below it uncorrected (configs/parameters/muon.yaml muon_scare_pt_min)
     cset = get_corrset(roccor_file_path)
     if is_mc: # MC: both scale correction to gen Z peak AND resolution correction to Z width in data
 
@@ -119,7 +120,8 @@ def apply_KitMuScaleRe_Run3(events, roccor_file_path: str, is_mc:bool, test_mode
             events.Muon.phi,
             events.Muon.charge,
             cset,
-            nested=True
+            nested=True,
+            pt_min=pt_min,
         )
 
         events["Muon", "ptcorr"] = pt_resol( # TODO: find out why pt_scale isn't used for ptcorr for MC, bc for data pt_scale is used
@@ -128,7 +130,8 @@ def apply_KitMuScaleRe_Run3(events, roccor_file_path: str, is_mc:bool, test_mode
             events.Muon.nTrackerLayers,
             cset,
             events, # for more muon variables
-            nested=True
+            nested=True,
+            pt_min=pt_min,
         )
 
         # uncertainties
@@ -179,7 +182,8 @@ def apply_KitMuScaleRe_Run3(events, roccor_file_path: str, is_mc:bool, test_mode
             events.Muon.phi,
             events.Muon.charge,
             cset,
-            nested=True # for awkward arrays. Set False for 1d arrays
+            nested=True, # for awkward arrays. Set False for 1d arrays
+            pt_min=pt_min,
         )
         events["Muon", "pt_roch_scale_up"] = pt_scale_var(
             events.Muon.ptcorr,
@@ -212,12 +216,12 @@ _SCARE_FIELDS = (
 )
 
 
-def apply_KitMuScaleRe_Run3_bs_split(events, bs_file: str, nonbs_file: str, is_bsc, is_mc: bool):
+def apply_KitMuScaleRe_Run3_bs_split(events, bs_file: str, nonbs_file: str, is_bsc, is_mc: bool, pt_min=26.0):
     """ScaRe per muon: VXBS payload (bs_file) where pT is beam-spot constrained (is_bsc),
     regular payload (nonbs_file) where it is NanoAOD pT. Smearing seeds depend only on the muon,
     so both passes see the same random numbers."""
-    apply_KitMuScaleRe_Run3(events, nonbs_file, is_mc)
+    apply_KitMuScaleRe_Run3(events, nonbs_file, is_mc, pt_min=pt_min)
     nonbs = {f: events.Muon[f] for f in _SCARE_FIELDS if f in events.Muon.fields}
-    apply_KitMuScaleRe_Run3(events, bs_file, is_mc)
+    apply_KitMuScaleRe_Run3(events, bs_file, is_mc, pt_min=pt_min)
     for f, val in nonbs.items():
         events["Muon", f] = ak.where(is_bsc, events.Muon[f], val)
