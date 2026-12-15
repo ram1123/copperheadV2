@@ -1,3 +1,18 @@
+"""
+Data/MC control plots from stage-1 output, per year x category x dimuon-mass region x njets.
+Data are blinded in 120 <= m_mumu < 130 GeV in every region (MC drops the same window wherever data are shown);
+h-peak and h-peak-120-130 show no data at all.
+
+How to run (from the repo root, inside the pixi env):
+    ./run_in_pixi.sh default python plotter/validation_plotter_unified.py -y <year> --load <stage1 f1_0 dir> \
+        --use-compacted compacted --save_path <validation/...> -cat <category> --region <region> --njets <njets>
+
+Example:
+    ./run_in_pixi.sh default python plotter/validation_plotter_unified.py -y 2022postEE \
+        --load /work/projects/hmm/$USER/hmm_ntuples/copperheadV1clean/Run3_nanoAODv12_myLabel/stage1_output/2022postEE/f1_0 \
+        --use-compacted compacted --save_path validation/figs/Run3_nanoAODv12/Run3_nanoAODv12_myLabel/VBFfilter_False \
+        -cat nocat --region z-peak --njets inclusive
+"""
 import argparse
 import copy
 import glob
@@ -41,12 +56,16 @@ from scripts.compact_parquet_data import ensure_compacted
 plt.style.use(hep.style.CMS)
 
 DATASET_SEPARATOR = "::"
+# data blinding window [lo, hi) GeV on dimuon_mass, applied in every region (group Run-3 comparison)
+DATA_BLIND_WINDOW = (120.0, 130.0)
+# regions plotted with no data at all
+BLINDED_DATA_REGIONS = ("h-peak", "h-peak-120-130")
 
 # Full static category lists for the Hist axes -- these never change; which of
 # their values actually get filled/plotted is controlled separately (by the
 # `regions` list passed to the processor, and by which single `category` a
 # caller asks for).
-FULL_REGIONS = ["z-peak", "signal", "h-peak", "h-sidebands"]
+FULL_REGIONS = ["z-peak", "signal", "h-peak", "h-sidebands", "h-peak-120-130", "h-sidebands-110-120-130-150"]
 FULL_CHANNELS = ["nocat", "vbf", "ggh", "bJetVeto"]
 VARIATIONS = ["nominal"]
 
@@ -245,6 +264,13 @@ class ValidationHistProcessor(processor.ProcessorABC):
                         njets_selection=njets,
                         year=year,
                     )
+                    # blind data in 120-130 everywhere; where data are shown, MC drops the same window so
+                    # Data/MC compare one mass range (blinded regions keep the full MC)
+                    if is_data or region_name not in BLINDED_DATA_REGIONS:
+                        mass = region_events["dimuon_mass"]
+                        region_events = region_events[
+                            ~((mass >= DATA_BLIND_WINDOW[0]) & (mass < DATA_BLIND_WINDOW[1]))
+                        ]
 
                     # weights depend only on (region, zpt_option), not on var,
                     # so resolve them once per region and reuse across vars.
@@ -565,7 +591,9 @@ def generate_combo_plots(
         projected = sample_hist[to_project_setting].project(var)
         hist_val = projected.values()
         hist_w2 = projected.variances()
-        if np.sum(hist_val) == 0:  # skip processes that doesn't have anything
+        # blinded regions show no data; their (possibly empty) data histogram must not skip the plot
+        blind_data = "DATA" in group_name and region_name in BLINDED_DATA_REGIONS
+        if np.sum(hist_val) == 0 and not blind_data:  # skip processes that doesn't have anything
             logger.debug(f"hist_val is empty for {group_name} in {var}, skipping!")
             continue
         hist_dict = {
@@ -574,7 +602,7 @@ def generate_combo_plots(
         }
 
         if "DATA" in group_name:  # data
-            if region_name != "h-peak":
+            if not blind_data:
                 data_dict = hist_dict
             else:  # keep data blinded
                 data_dict = {key: np.zeros_like(value) for key, value in hist_dict.items()}
@@ -1202,7 +1230,8 @@ if __name__ == "__main__":
     nargs="*",
     type=str,
     action="store",
-    help="region value to plot, available regions are: h_peak, h_sidebands, z_peak and signal (h_peak OR h_sidebands)",
+    help="regions to plot: z-peak, signal (h-peak OR h-sidebands), h-peak, h-sidebands, "
+    "h-peak-120-130, h-sidebands-110-120-130-150 (group comparison windows); data are always blinded in 120-130 GeV",
     )
     parser.add_argument(
     "-cat",

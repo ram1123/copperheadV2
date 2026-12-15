@@ -20,12 +20,16 @@ Every other year is identical to the source profile. Changed 2022preEE switch va
 parameter overrides (`key: {2022preEE: value}`, merged after `configs/parameters/`) and a "NOT restored" note
 sit at the end of each file.
 
-Two settings are new, opt-in, and off unless a profile asks for them, so no other profile changes:
+These settings are opt-in and off unless a profile asks for them, so no other profile changes:
 
 - `legacy_electron_veto` (switch, default `false`): Run 3 takes the Run-2 electron-veto branch of
   `src/copperhead_processor.py`, i.e. the veto logic before #236: no iso/IP cuts, or with `do_lepton_ip_veto`
-  `pfRelIso03_all < electron_iso_cut` + IP cuts at `electron_pt_cut_lepton_ip_veto`. The switch alone keeps the
+  `pfRelIso03_all < electron_iso_cut` + IP cuts at `electron_pt_cut_lepton_ip_veto`, and the ECAL gap 1.44 < |η| < 1.57
+  on electron η (not 1.4442-1.566 on supercluster η; set for a Run-2 year it restores only this gap, i.e. main's
+  Run-2 veto). The switch alone keeps the
   current WP80 ID and 10 GeV threshold; the profiles restore WP90 (and Sep22's 20 GeV) with parameter overrides.
+- `legacy_muon_veto` (switch, default `false`): Run 3 without the extra-muon veto of the group selection
+  (any further muon with pT > 10, Medium ID, FSR-corrected miniIso < 0.4); neither production had it.
 - `jer_strat: 5` (`src/corrections/jet.py`, `applyStrat4AllEta`): strategy 4 as it was before 2026-11-13,
   no stochastic smearing for any unmatched jet at all |η|. The current `jer_strat: 4` does that in HE only.
 
@@ -37,11 +41,16 @@ event-level formula with MC efficiencies, and the MUO 2025-08-14 / JME 2025-09-2
 
 | Item | Current (2022preEE) | Repro setting | Sep22 | Oct23 |
 | --- | --- | --- | --- | --- |
-| Muon selection on corrected kinematics, tight ID + iso below 30 GeV | on, `muon_id_pt_split: 30` | `muon_sel_corrected_kinematics: false`, `muon_id_pt_split: 0` | ✓ | ✓ |
+| Muon selection on corrected kinematics | on (`muon_id_pt_split: 0` for 2022-23 since the group selection; was 30) | `muon_sel_corrected_kinematics: false`, `muon_id_pt_split: 0` | ✓ | ✓ |
 | Trigger-match ΔR | 0.1 | `muon_trigmatch_dr: 0.4` | ✓ | ✓ |
 | Muon scale/smearing payload | MUO 2026-06-18 | MUO 2025-08-14 (no `RandomSmearing` table, so the old random generator is used) | ✓ | ✓ |
-| Electron veto | WP80, pT > 10, miniIso < 0.4, IP | `legacy_electron_veto: true`, `electron_id_v12: mvaIso_WP90` | ✓ (no iso/IP, `electron_pt_cut: 20`) | ✓ (pT > 10, `pfRelIso03_all` < 0.25, IP) |
+| Electron veto | WP80, pT > 10, miniIso < 0.4, no IP, gap 1.4442 < \|η_SC\| < 1.566 | `legacy_electron_veto: true`, `electron_id_v12: mvaIso_WP90` | ✓ (no iso/IP, `electron_pt_cut: 20`) | ✓ (pT > 10, `pfRelIso03_all` < 0.25, IP) |
 | JER strategy | 4 (HE only) | 5 (all \|η\|) | ✓ | ✓ |
+| Extra-muon veto | on (pT > 10, Medium, FSR-corrected miniIso < 0.4) | `legacy_muon_veto: true` | ✓ | ✓ |
+| VBF jet ID | Tight | `jet_id: tightPassLepVeto` | ✓ | ✓ |
+| FSR recovery and FSR iso/miniIso | ΔR(μ,γ) < 0.4, round-2 iso (NanoAOD-pT sums, ScaRe-pT denominator) | `muon_fsr_max_dr: null`, `muon_fsr_iso_round2: false` | ✓ | ✓ |
+| Muon ScaRe lower pT edge | 20 GeV | `muon_scare_pt_min: 26` | ✓ | ✓ |
+| Jet veto maps | jet mode (keep event, drop flagged jet) | `do_jet_veto_maps_filterEvents: true`, `do_jet_veto_maps_filterJets: false` (2022preEE) | ✓ | ✓ |
 | Jet ID, jet veto map, PU-ID payloads | JME 2026-06-05 | JME 2025-09-23 | ✓ | ✓ |
 | Muon ID/iso/trigger SF payload | MUO 2026-06-18 | MUO 2025-08-14 (no `nominal_MCeff`, so the leading-muon trigger SF, as in Sep22) | ✓ | — |
 | JEC / JER (MC), JEC (data), JER smearing payload | V4 / JRV2, `jet_jerc` 2026-06-05, `jer_smear` JER-Smearing 2026-09-18 | V3 / JRV1, `jet_jerc` 2025-09-23; data `RunCD_V3` (`Summer22_22Sep2023_V4_DATA: []`, so `getJecDataTag` skips V4); `jer_smear` from jsonpog-integration `POG/JME` (the copy Sep22 used) | ✓ | — |
