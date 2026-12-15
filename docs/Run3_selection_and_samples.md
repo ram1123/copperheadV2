@@ -4,6 +4,11 @@ title: Run-3 Selection, Corrections and Samples
 
 # Run3 $H \rightarrow \mu\mu$ synchronization Purdue
 
+!!! note "Code version for the inter-group sync round 2 (15 Dec 2026)"
+    The 2024 round-2 outputs were produced with tag [`hmm-run3-sync-round2-15Dec2026`](https://github.com/ram1123/copperheadV2/releases/tag/hmm-run3-sync-round2-15Dec2026) (commit `320f09a`,
+    branch `dev_groupRun3Selection`). Outputs: stage-1 label `Run3_nanoAODv15_FilterJets_Dec14_UsingBaseline_NoSyst` (ntuples, per-event trees) and the comparison
+    histograms in `validation/group_comparison/Run3_nanoAODv15_FilterJets_Dec14_UsingBaseline_NoSyst/2024/`; per-output details in the `CODE_VERSION.md` next to each.
+
 
 ## Object Selection
 
