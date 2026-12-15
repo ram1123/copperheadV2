@@ -1,0 +1,38 @@
+# DIAGNOSTIC: reco_powheg.yaml without the 2022 HE/HF jet pT cut (hehf_pt: 0), to separate its effect (docs/reco_topology.md §5).
+#   ./run_in_pixi.sh default python scripts/lhe_topology/lhe_topology.py --config scripts/lhe_topology/configs/reco_powheg_noHEHFcut.yaml --phase-space presel
+label: reco_powheg_2022preEE_{phase_space}_noHEHFcut
+output_dir: validation/lhe_topology/reco_powheg_2022preEE_{phase_space}_noHEHFcut   # validation/lhe_topology -> /work/projects/hmm/shar1172/lhe_topology
+histograms: scripts/lhe_topology/configs/histograms_reco.yaml
+level: reco
+phase_space: presel         # presel | selected (overridden by --phase-space)
+year: "2022preEE"            # all cut values read from configs/parameters/*.yaml and switches_yaml for this year
+switches_yaml: configs/switches/switches_official.yaml   # source of add_pt_cut_for_HE_HF_jets (HE/HF jet pT cut)
+pu_weight: true              # multiply by the LUM pileup weight (pu_file_mc in configs/parameters/SF_filelist.yaml)
+reco:                        # RECO-only settings; any key of reco_cuts() (see config_used.yaml) can be overridden here
+  hehf_pt: 0.0               # diagnostic: no 50 GeV HE/HF jet cut
+  m_lo: 115.0
+  m_hi: 135.0
+  dress_cone: 0.1            # GEN truth muons for resolution/migration diagnostics
+  vbf_j1_pt: 35.0            # VBF-like region: configs/categories/category_cuts.py (AN-19-124 l.827)
+  vbf_mjj: 400.0
+  vbf_deta: 2.5
+nthreads: 16
+max_files: null              # int: use only the first N files per sample (quick tests)
+ebeam: 6800.0                # GeV, for the Collins-Soper frame
+roc_fine_factor: 4
+x509_proxy: voms_proxy.txt
+xrootd_prefix: root://eos.cms.rcac.purdue.edu/   # /eos/purdue/store/... globs are read as <prefix>/store/...
+xsec_yaml: configs/datasets/dataset_nanoAODv12_run3.yaml
+signal: VBF
+background: ggH
+samples:
+  ggH:
+    legend: "ggH (POWHEG)"
+    color: "#5790fc"
+    xsec_key: ggh_powhegPS
+    files: ["/eos/purdue/store/mc/Run3Summer22NanoAODv12/GluGluHto2Mu_M-125_TuneCP5_13p6TeV_powheg-pythia8/**/*.root"]
+  VBF:
+    legend: "VBF (POWHEG)"
+    color: "#e42536"
+    xsec_key: vbf_powheg_dipole
+    files: ["/eos/purdue/store/mc/Run3Summer22NanoAODv12/VBFHto2Mu_M-125_TuneCP5_withDipoleRecoil_13p6TeV_powheg-pythia8/**/*.root"]
