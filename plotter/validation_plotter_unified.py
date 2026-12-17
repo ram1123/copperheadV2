@@ -48,7 +48,7 @@ from modules import selection
 from modules.utils import logger
 from src.lib.histogram.plotting import plotDataMC_compare
 from modules.classify_year import is_run2, is_run3
-from modules.sample_config import get_bkg_sig_dicts, get_data_processes
+from modules.sample_config import get_bkg_sig_dicts, get_data_processes, get_sample_dict
 from configs.variables.variable_lists import get_all_vars, unique_preserve_order, VAR_SETS
 from scripts.compact_parquet_data import ensure_compacted
 
@@ -83,13 +83,16 @@ bkg_MC_order = ["VV", "EWK",  "TOP", "DY", "DYVBF"]
 # DY/DYVBF/EWK/TOP/VV/ggH/VBF/DATA process lists all live in
 # configs/samples/samples.yaml (read via get_bkg_sig_dicts/get_data_processes in
 # build_group_dict_for_year below).
-# Group names used throughout this script -> group names as defined in samples.yaml
-# (identity mapping unless listed here).
-YAML_GROUP_ALIASES = {"TOP": "TT", "ggH": "GGH"}
+# Group names used throughout this script -> list of samples.yaml groups merged into it
+# (identity mapping unless listed here). TOP = TT+ST and VV = VV+VVV, as in stage-3.
+YAML_GROUP_ALIASES = {"TOP": ["TT", "ST"], "VV": ["VV", "VVV"], "ggH": ["GGH"]}
+
+# Drawn as unstacked lines; VH+ttH comes from samples.yaml's plot_only section.
+SIGNAL_GROUP_NAMES = ("ggH", "VBF", "VH+ttH")
 
 # Fixed group-name list, independent of year -- used both for the Hist
 # category axis (which must be static) and to drive build_group_dict_for_year.
-ALL_GROUP_NAMES = ["DATA", "DY", "DYVBF", "EWK", "TOP", "VV", "ggH", "VBF"]
+ALL_GROUP_NAMES = ["DATA", "DY", "DYVBF", "EWK", "TOP", "VV", "ggH", "VBF", "VH+ttH"]
 
 
 def build_group_dict_for_year(year: str, sample_config_path: str) -> dict:
@@ -101,12 +104,13 @@ def build_group_dict_for_year(year: str, sample_config_path: str) -> dict:
     """
     resolved = {"DATA": get_data_processes(sample_config_path, year)}
     _, _, combined = get_bkg_sig_dicts(sample_config_path, year)
+    combined = {**combined, **get_sample_dict(sample_config_path, "plot_only", year)}
     for name in ALL_GROUP_NAMES:
         if name == "DATA":
             continue
-        yaml_name = YAML_GROUP_ALIASES.get(name, name)
-        if yaml_name in combined:
-            resolved[name] = combined[yaml_name]
+        yaml_names = [n for n in YAML_GROUP_ALIASES.get(name, [name]) if n in combined]
+        if yaml_names:
+            resolved[name] = [p for n in yaml_names for p in combined[n]]
     return resolved
 
 
@@ -376,6 +380,21 @@ def build_hist_templates(variables2plot, plot_settings, sample_groups, njets_opt
     return hist_templates
 
 
+def events_per_bin_label(binning, xlabel, ylabel):
+    """Y-axis title from the real bin width (histograms are counts per bin, not per GeV).
+
+    The plot_settings JSONs hard-code "Events / 1 GeV" for nearly every variable, which is
+    wrong for any other bin width or a dimensionless x; non-"Events" titles are kept.
+    """
+    if ylabel is not None and not str(ylabel).startswith("Events"):
+        return ylabel
+    widths = np.diff(np.asarray(binning, dtype=float))
+    if widths.size == 0 or not np.allclose(widths, widths[0], rtol=1e-6):
+        return "Events / bin"
+    unit = "GeV" if xlabel and "GeV" in str(xlabel) else ""
+    return f"Events / {widths[0]:.3g} {unit}".strip()
+
+
 def resolve_year_context(
     year,
     background_samples,
@@ -606,7 +625,7 @@ def generate_combo_plots(
                 data_dict = hist_dict
             else:  # keep data blinded
                 data_dict = {key: np.zeros_like(value) for key, value in hist_dict.items()}
-        elif group_name in ("ggH", "VBF"):  # signal
+        elif group_name in SIGNAL_GROUP_NAMES:  # signal
             sig_MC_dict[group_name] = hist_dict
         else:  # bkg MC
             bkg_MC_dict[group_name] = hist_dict
@@ -682,6 +701,9 @@ def generate_combo_plots(
         binning = np.linspace(*plot_settings[var]["binning_zpeak_linspace"])
     elif var == "dnn_vbf_score_atanh":
         binning = np.array(plot_settings[var]["binning_nonuniform"])
+    y_title = events_per_bin_label(
+        binning, plot_settings[plot_var].get("xlabel"), plot_settings[plot_var].get("ylabel")
+    )
 
     plotDataMC_compare(
         binning,
@@ -691,7 +713,7 @@ def generate_combo_plots(
         sig_MC_dict=sig_MC_dict,
         title="",
         x_title=plot_settings[plot_var].get("xlabel"),
-        y_title=plot_settings[plot_var].get("ylabel"),
+        y_title=y_title,
         lumi=lumi,
         status=status,
         log_scale=do_logscale,
@@ -706,7 +728,7 @@ def generate_combo_plots(
         sig_MC_dict=sig_MC_dict,
         title="",
         x_title=plot_settings[plot_var].get("xlabel"),
-        y_title=plot_settings[plot_var].get("ylabel"),
+        y_title=y_title,
         lumi=lumi,
         status=status,
         log_scale=False,
@@ -786,6 +808,7 @@ def _run_validation_scope(
     plot_workers=None,
     force_compact=False,
     combine_years=False,
+    also_per_year=False,
 ):
     """
     Run one consolidated Dask pass (year x category x njets x zpt_option, all
@@ -977,6 +1000,30 @@ def _run_validation_scope(
                                 slot[var] += h
 
                 logger.info(f"Generating plots for category={category} njets={njets}...")
+                per_year_args = [
+                        (
+                            year,
+                            category,
+                            njets,
+                            zpt_option,
+                            region_name,
+                            var,
+                            sub_pass_hist_lookup[year].get(var),
+                            sample_groups,
+                            plot_settings,
+                            str(save_path),
+                            lumi_by_year[year],
+                            status,
+                            CM_energy_by_year[year],
+                            not linear_scale,
+                            do_vbf_filter_study,
+                            jj_eta_region,
+                        )
+                        for year in years
+                        for zpt_option in zpt_options
+                        for region_name in fill_regions
+                        for var in scoped_templates
+                ]
                 if combine_years:
                     # One plot per (var, zpt_option, region) summed across every
                     # year in `years` (year="*" -- see generate_combo_plots'
@@ -1021,31 +1068,11 @@ def _run_validation_scope(
                         for region_name in fill_regions
                         for var in scoped_templates
                     ]
+                    if also_per_year:
+                        # the per-year hists are already filled: plot them too instead of a second read
+                        combo_args_list += per_year_args
                 else:
-                    combo_args_list = [
-                        (
-                            year,
-                            category,
-                            njets,
-                            zpt_option,
-                            region_name,
-                            var,
-                            sub_pass_hist_lookup[year].get(var),
-                            sample_groups,
-                            plot_settings,
-                            str(save_path),
-                            lumi_by_year[year],
-                            status,
-                            CM_energy_by_year[year],
-                            not linear_scale,
-                            do_vbf_filter_study,
-                            jj_eta_region,
-                        )
-                        for year in years
-                        for zpt_option in zpt_options
-                        for region_name in fill_regions
-                        for var in scoped_templates
-                    ]
+                    combo_args_list = per_year_args
                 sub_pass_plots += len(combo_args_list)
                 _render_combo_plots_parallel(combo_args_list, max_workers=plot_workers)
             except Exception as exc:
@@ -1085,6 +1112,7 @@ def run_bulk_validation(
     plot_workers=None,
     force_compact=False,
     combine_years=False,
+    also_per_year=False,
 ):
     """
     Run the full validation-plot sweep: every (jj_eta_region, vbf_filter_study,
@@ -1113,7 +1141,9 @@ def run_bulk_validation(
 
     client = None
     if not dry_run:
-        client = get_dask_client(use_gateway, cluster_index=cluster_index)
+        # PLOTTER_WORKER_MEM raises the local-worker cap; the 9-group output reducer can exceed 10 GiB
+        client = get_dask_client(use_gateway, cluster_index=cluster_index,
+                                 memory_limit=os.environ.get("PLOTTER_WORKER_MEM", "10 GiB"))
         logger.info(f"client: {client}")
 
     for jj_eta_region, do_vbf_filter_study, region_list in scopes:
@@ -1142,6 +1172,7 @@ def run_bulk_validation(
             plot_workers=plot_workers,
             force_compact=force_compact,
             combine_years=combine_years,
+            also_per_year=also_per_year,
         )
 
     if not dry_run:

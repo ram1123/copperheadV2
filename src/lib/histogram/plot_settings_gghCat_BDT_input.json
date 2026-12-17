@@ -9,7 +9,7 @@
     },    
     "dimuon_mass": {
         "variable": "dimuon_mass",
-        "binning_linspace": [110, 150, 51],
+        "binning_linspace": [110, 150, 41],
         "binning_zpeak_linspace": [76, 106, 51],
         "density": false,
         "ylabel": "Events / 1 GeV",
@@ -45,7 +45,7 @@
         "binning_linspace": [-2.4, 2.4, 100],
         "density": false,
         "ylabel": "Events / 1 GeV",
-        "xlabel": "$\\eta(\\mu\\mu)$ [GeV]",
+        "xlabel": "$\\eta(\\mu\\mu)$",
         "color": "royalblue"
     },
     "dimuon_rap": {
@@ -53,7 +53,7 @@
         "binning_linspace": [-2.5, 2.5, 31],
         "density": false,
         "ylabel": "Events / 1 GeV",
-        "xlabel": "$y(\\mu\\mu)$ [GeV]",
+        "xlabel": "$y(\\mu\\mu)$",
         "color": "royalblue"
     },
     "dimuon_rapidity": {
@@ -61,7 +61,7 @@
         "binning_linspace": [-2.5, 2.5, 100],
         "density": false,
         "ylabel": "Events / 1 GeV",
-        "xlabel": "$y(\\mu\\mu)$ [GeV]",
+        "xlabel": "$y(\\mu\\mu)$",
         "color": "royalblue"
     },
     "dimuon_phi": {
