@@ -79,8 +79,7 @@ so `vbf` + `ggh` = `bJetVeto`.
 
 - **VH/ttH veto** (`_other_production_veto`), applied to every category except `nocat`:
   - b-jet veto (always on): an event is removed if it has ≥ 2 loose b-tagged jets, or
-    ≥ 1 medium b-tagged jet: in Run 3 at any jet multiplicity (inter-group agreement), in
-    Run 2 only with ≥ 2 jets (AN-19-124).
+    ≥ 1 medium b-tagged jet together with ≥ 2 jets.
   - VH veto (only with `do_VH_veto=True`; `get_yields.py` keeps it off): an event is
     also removed if it has a fat jet (`nfatJets_drmuon > 0`) or `MET_pt ≥ 150` GeV.
 - **VBF tag, cut-based** (`_cutbased_vbf_tag`): the `vbf_tag_override` column if the events

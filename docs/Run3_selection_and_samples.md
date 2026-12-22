@@ -157,7 +157,7 @@ the jet selection, including the forward-jet treatment of the chosen variant). N
 
 | Cut | Criterion |
 | --- | --- |
-| b-jet veto | Keep the event if $N_{b}^{\text{medium}} = 0$ and $N_{b}^{\text{loose}} < 2$, at any jet multiplicity (inter-group agreement; b-tag jets and WPs as in the jet table). In Run 2 a medium b-jet vetoes only with $N_{\text{jets}} \geq 2$ (AN-19-124) |
+| b-jet veto | Reject the event if $N_{b}^{\text{loose}} \geq 2$, or $N_{b}^{\text{medium}} \geq 1$ and $N_{\text{jets}} \geq 2$ (b-tag jets and WPs as in the jet table) |
 | VH veto | Not applied (optional: no fat jet away from the muons and $p_T^{\text{miss}} < 150$ GeV) |
 
 ### Categories

@@ -1187,7 +1187,7 @@ if __name__ == "__main__":
         from distributed import Client
 
         stage1_path, compacted_tag, year = args.stage1_path, args.compacted_tag, args.year
-        # --year may be a glob ('*'): the b-jet veto and DY cut differ between Run 2 and Run 3, so allow only one run
+        # --year may be a glob ('*'): the DY gen-mjj cut differs between Run 2 and Run 3, so allow only one run
         found_years = sorted(p.name for p in Path(stage1_path, "stage1_output").glob(year) if p.is_dir())
         if len({is_run3(y) for y in found_years}) != 1:
             raise ValueError(f"--year {year!r} must match years of one run (Run 2 or Run 3), found: {found_years}")

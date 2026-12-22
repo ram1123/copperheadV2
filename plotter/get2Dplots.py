@@ -115,7 +115,7 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "--year", required=True,
-        help="Year of the input, e.g. 2018 or 2022preEE (the b-jet veto differs between Run 2 and Run 3)"
+        help="Year of the input, e.g. 2018 or 2022preEE"
     )
     parser.add_argument(
         "--outputTag", default="Test",
