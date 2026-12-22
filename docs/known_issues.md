@@ -62,16 +62,8 @@ functional beyond that.
   enclosing `for plot_var in [...]:` loop body. Fixed: re-indented both to match the surrounding
   loop (8 spaces) — the obvious original intent, since one plot should be saved per `(Year,
   plot_var)` iteration.
-- **`src/lib/categorizer.py`** — `CategorizerMVA.runMVA(self):` had no body. This whole file is an
-  abandoned early-development stub (verified: `CategorizerBase`/`CategorizerCutSelect`/
-  `CategorizerMVA` are never imported anywhere); the category logic actually used in the analysis
-  lives in `modules/selection.py` (`applyRegionCatCuts`, `PAIR_JJ_ETA_REGIONS`/
-  `SINGLE_JET_ETA_REGIONS`) and `configs/categories/`. Fixed only the parse error (added a
-  `raise NotImplementedError` body to `runMVA`, added the missing `import argparse`) and added a
-  module docstring documenting its dead status. **Still not functional as real code**: every
-  `categorize(...)` method is missing `self`, `for key, val in cat_dict:` should be
-  `cat_dict.items()`, and the `__main__` block has a pre-existing `yeawr` typo — left as-is rather
-  than guessing at a real implementation for genuinely unfinished/abandoned logic.
+- **`src/lib/categorizer.py`** and **`configs/categories/`** — unused copies of the category cuts, removed
+  (2026-12-22). The only event selection is `modules/selection.py` (`applyRegionCatCuts`), for both ggH and VBF.
 - **`validation/DY_VBFFilter_production/VBF_filter_comparison.py`** — `quickPlotByHardProcess(...)`
   had a truncated `from_hardProcess = ` assignment (no right-hand side) and referenced an `exclude`
   variable that isn't a parameter of this function (its sibling `quickPlotByNMuon(...)`, which this
