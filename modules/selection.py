@@ -193,18 +193,21 @@ def _make_varcol(events, variation):
     return varcol
 
 
-def _other_production_veto(events, varcol, njets, do_VH_veto):
+def _other_production_veto(events, varcol, njets, do_VH_veto, year=None):
     """Pass mask for events NOT claimed by other Higgs production modes (VH, ttH).
 
-    Always: the b-jet veto. Drop events with >= 2 loose b-tagged jets, or >= 1
-    medium b-tagged jet together with >= 2 jets.
+    Always: the b-jet veto. Drop events with >= 2 loose b-tagged jets, or >= 1 medium b-tagged jet:
+    in Run 3 at any njets (agreed between groups), in Run 2 only together with >= 2 jets (AN-19-124).
     If do_VH_veto: also drop events with a fat jet (nfatJets_drmuon > 0) or
     MET_pt >= 150 GeV. These columns are only read when the VH veto is on.
     """
     btag_loose = ak.fill_none(varcol("nBtagLoose") >= 2, value=False)
-    btag_medium = ak.fill_none(varcol("nBtagMedium") >= 1, value=False) & ak.fill_none(
-        njets >= 2, value=False
-    )
+    if is_run3(year):
+        btag_medium = ak.fill_none(varcol("nBtagMedium") >= 1, value=False)
+    else:
+        btag_medium = ak.fill_none(varcol("nBtagMedium") >= 1, value=False) & ak.fill_none(
+            njets >= 2, value=False
+        )
     keep = ~(btag_loose | btag_medium)
     if do_VH_veto:
         logger.debug("Applying VH veto!")
@@ -359,7 +362,7 @@ def _select(
     # do category cut (see CATEGORIES)
     if category != "nocat":
         # vbf, ggh and bJetVeto: drop events that belong to VH/ttH
-        prod_cat_cut = prod_cat_cut & _other_production_veto(events, varcol, njets, do_VH_veto)
+        prod_cat_cut = prod_cat_cut & _other_production_veto(events, varcol, njets, do_VH_veto, year)
         if category == "vbf":
             prod_cat_cut = prod_cat_cut & is_vbf
         elif category == "ggh":

@@ -11,11 +11,10 @@ import glob, os
 from src.lib.MVA_functions import prepare_features, evaluate_bdt, evaluate_dnn, apply_variation
 import argparse
 import time
-import sys, inspect
-import configs.categories.category_cuts as category_cuts
+import sys
 import json
 # from modules.utils import removeForwardJets, fromPdDftoAkZip
-from modules.selection import filterRegion
+from modules.selection import applyRegionCatCuts
 import time
 from modules.utils import logger
 
@@ -112,48 +111,6 @@ def renameFieldsToV2(events):
     # V2_field = "h_sidebands"
     # events[V2_field] = events["region"] == "h-sidebands"
     return events
-
-def categoryWrapper(name: str, events) -> ak.Array:
-    """
-    wrapper function to take a string representation of cuts and applying the python implementation 
-    saved in configs.categories.category_cuts
-    """
-    found_cut = False
-    for class_name, obj in inspect.getmembers(category_cuts):
-        if ("__" not in class_name) and ("Custom" in class_name):  # only look at classes I wrote
-            if name == obj.name:
-                # logger.info(f"found category cut for {name}!")
-                return obj.filterCategory(events) # this is a 1-D boolean awkward array with length of events
-    if not found_cut:
-        logger.info(f"ERROR: given category name {name} for categoryWrapper is not supported!")
-        raise ValueError
-
-def categoryWrapperLoop(names: List[str], events) -> ak.Array:
-    """
-    Wrapper function that implements categoryWrapper in a loop
-    """
-    if len(names) == 0:
-        logger.info(f"ERROR: given names in categoryWrapperLoop is empty!")
-        raise ValueError
-    bool_arrs = [categoryWrapper(name, events) for name in names]
-    out_arr = bool_arrs[0]
-    if len(bool_arrs) > 1:
-        for ix in range(1, len(bool_arrs)):
-            out_arr = out_arr & bool_arrs[ix]
-    return out_arr
-
-def getCategoryCutNames(category:str) -> List[str]:
-    """
-    simple wrapper function that loads configs/categories/categories.yml
-    and extracts the relevelt list of strings representation of cuts for
-    the given category
-    """
-    category = category.lower() # force all lower character for simplicity
-    category_config = OmegaConf.load("configs/categories/categories.yml")
-    out_list = category_config["baseline"]
-    out_list += category_config[category]
-    logger.info(f"getCategoryCutNames out_list: {out_list}")
-    return out_list
 
 def getDeltaPhi(phi1,phi2):
     """
@@ -289,22 +246,16 @@ def process4gghCategory(events: ak.Record, edge_cfg_path:str, year:str, model_tr
     # # original end -------------------------------
     logger.info(f"fields available: {events.fields}")
 
-    # filter events for ggH category
-    # region, _ = filterRegion(events, region="full")
-    region, _ = filterRegion(events, region="signal")
-    category_str = "ggh"
-    cut_names = getCategoryCutNames(category_str)
-    gghCat_selection = (
-        categoryWrapperLoop(cut_names, events)
-        & region
+    # ggH selection (mass window, b-jet veto, not VBF-tagged): modules/selection.py, the only place it is defined.
+    # Always on the nominal jets, also for the JES/JER variations, so every call keeps the same events (mergeAkZips).
+    events = applyRegionCatCuts(
+        events,
+        category="ggh",
+        region_name="signal",
+        process="",  # only used by the DY VBF-filter cut, which is off here
+        variation="nominal",
+        year=year,
     )
-    logger.info(f"gghCat_selection: {gghCat_selection}")
-    logger.info(f"gghCat_selection sum: {ak.sum(gghCat_selection)}")
-    logger.info(f"gghCat_selection anti sum: {ak.sum(~gghCat_selection)}")
-    logger.info(f"gghCat_selection sum: {ak.sum(events['wgt_nominal'][gghCat_selection])}")
-    logger.info(f"events num b4: {ak.num(events, axis=0)}")
-    events = events[gghCat_selection]
-    logger.info(f"events num after: {ak.num(events, axis=0)}")
 
     logger.info(f"fields to load: {fields2load}")
     logger.info(f"fields available: {events.fields}")
