@@ -19,7 +19,8 @@ events = applyRegionCatCuts(
     process="vbf_powheg_dipole",
     variation="nominal",
     njets_selection="inclusive",
-    do_vbf_filter_study=False
+    do_vbf_filter_study=False,
+    year="2018",  # year of parquet_file_path
 )
 
 # 3. Compute the dnn_vbf_score column as a NumPy array
