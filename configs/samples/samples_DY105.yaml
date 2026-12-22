@@ -54,6 +54,7 @@ background:
             processes:
                 - ttjets_dl
                 - ttjets_sl
+                - ttjets_fh
             processes_per_year: {}
 
         ST:
