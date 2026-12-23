@@ -15,7 +15,7 @@ switches:
         "2024": false
         "2025": false
         "2026": false
-    do_lepton_ip_veto: # muon IP cut + exactly-2-loose-muons veto (configs/parameters/muon.yaml); Run 2: also the electron iso/IP veto cuts (pT > 10 GeV), as on main; the Run-3 electron veto does not depend on this switch
+    do_lepton_ip_veto: # default off. On: muon IP cut + exactly-2-loose-muons veto (configs/parameters/muon.yaml) + electron-veto IP cuts (configs/parameters/electron.yaml), all years
         '2016preVFP': false
         '2016postVFP': false
         '2017': false
@@ -27,6 +27,18 @@ switches:
         "2024": false
         "2025": false
         "2026": false
+    do_lepton_iso_veto: # electron veto: miniPFRelIso_all < electron_miniiso_cut (0.4). Group Run-3 selection: on for Run 3, off for Run 2. The Run-3 extra-muon veto always has its own miniIso cut
+        '2016preVFP': false
+        '2016postVFP': false
+        '2017': false
+        '2018': false
+        '2022preEE': true
+        '2022postEE': true
+        "2023": true
+        "2023BPix": true
+        "2024": true
+        "2025": true
+        "2026": true
     do_add_jet_ID_vars:
         '2016preVFP': true
         '2016postVFP': true

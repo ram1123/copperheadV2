@@ -455,7 +455,7 @@ def musf_evaluator(lookups, year, mu1, mu2):
         sf[f"trig_denom_{how}"] = 1.0
 
     for mu in [mu1, mu2]:
-        pt = mu.pt_raw
+        pt = mu.pt_bsc
         eta = mu.eta_raw
         abs_eta = abs(mu.eta_raw)
 
