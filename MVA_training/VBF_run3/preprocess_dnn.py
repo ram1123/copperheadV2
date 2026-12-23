@@ -467,7 +467,6 @@ def events_to_dataframe(
         do_vbf_filter_study=False,
         do_VH_veto=False,
         jj_eta_region=cfg.jj_eta_region,
-        year=year,
     )
 
     arr = events.compute()

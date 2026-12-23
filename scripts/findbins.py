@@ -118,7 +118,6 @@ if __name__ == "__main__":
         process="vbf_powheg_dipole",
         variation="nominal",
         do_vbf_filter_study=False,
-        year="2018",  # any Run-2 year (the input is Run 2)
     )
 
     # Compute the DNN VBF score and weights

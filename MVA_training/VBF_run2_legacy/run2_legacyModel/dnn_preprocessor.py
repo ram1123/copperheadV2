@@ -46,10 +46,9 @@ def fillEventNans(events):
             events[field] = ak.fill_none(events[field], value=0)
     return events
 
-def preprocess_loop(events, features2load, region="h-peak", category="vbf", process = "", label="", year="2018"):
+def preprocess_loop(events, features2load, region="h-peak", category="vbf", process = "", label=""):
     logger.info(f"features2load: {features2load}")
-    events = applyRegionCatCuts(events, category=category, region_name=region, process=process, variation="nominal", do_vbf_filter_study=True, do_VH_veto=False,
-                               year="2018" if year == "run2" else year)  # is_run3() does not know "run2"
+    events = applyRegionCatCuts(events, category=category, region_name=region, process=process, variation="nominal", do_vbf_filter_study=True, do_VH_veto=False)
     events = fillEventNans(events)
 
     # *** keep only the columns we actually want ***
@@ -534,7 +533,7 @@ def preprocess(base_path, region="h-peak", category="vbf", do_mixup=False, run_l
     for label, events_dict in loop_dict.items():
         logger.info(f"{label} events dict: {events_dict}")
         for process, events in events_dict.items(): # lopp through each process's events
-            df = preprocess_loop(events, features2load, region=region, category=category, process=process, label=label, year=year)
+            df = preprocess_loop(events, features2load, region=region, category=category, process=process, label=label)
             if "dy_" in process.lower() or "dyto2l_" in process.lower() or "dyto2mu" in process.lower():
                 df["process"] = "dy" # add in process type
             elif "ttjet" in process.lower() or "tt_" in process.lower():
