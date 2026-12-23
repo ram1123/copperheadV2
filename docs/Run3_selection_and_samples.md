@@ -17,7 +17,7 @@ title: Run-3 Selection, Corrections and Samples
 | Object                | Selection / Correction Criterion                                                   |
 | --------------------- | ---------------------------------------------------------------------------------- |
 | **Muon**              | Beam-spot constrained muon $p_T$ *(revert to default if beam-spot $\chi^2 \geq 30$)* |
-| -                     | Muon scale & resolution correction (MUO Run-3 correctionlib `muon_scalesmearing`; 2024-2026: VXBS payload for beam-spot-constrained $p_T$, regular payload otherwise), applied to every muon with input (beam-spot-constrained) $20 < p_T < 200$ GeV (`muon_scare_pt_min`; muonscarekit default 26 GeV; the group agreement names the Higgs candidates). Validity below 26 GeV not yet checked: see `docs/known_issues.md` |
+| -                     | Muon scale & resolution correction (MUO Run-3 correctionlib `muon_scalesmearing`; 2022-2026: VXBS payload for beam-spot-constrained $p_T$, regular payload otherwise), applied to every muon with input (beam-spot-constrained) $20 < p_T < 200$ GeV (`muon_scare_pt_min`; muonscarekit default 26 GeV; the group agreement names the Higgs candidates). Validity below 26 GeV not yet checked: see `docs/known_issues.md` |
 | -                     | Trigger: `HLT_IsoMu24` (all Run-3 eras)                                            |
 | -                     | At least one of the two leading muons matched ($\Delta R < 0.1$) to the HLT muon object, with $p_T > 26$ GeV |
 | -                     | $p_T > 20$ GeV, $\lvert\eta\rvert < 2.4$                                           |
@@ -94,11 +94,11 @@ Source configs: `configs/parameters/{correction_filelist,SF_filelist,jec,jet,lum
 
 | Correction | Year | `/cvmfs` path |
 | --- | --- | --- |
-| Muon scale & resolution | 2022preEE | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-22CDSep23-Summer22-NanoAODv12/2026-06-18/muon_scalesmearing.json.gz` |
-| - | 2022postEE | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-22EFGSep23-Summer22EE-NanoAODv12/2026-06-18/muon_scalesmearing.json.gz` |
-| - | 2023 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-23CSep23-Summer23-NanoAODv12/2026-06-18/muon_scalesmearing.json.gz` |
-| - | 2023BPix | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-23DSep23-Summer23BPix-NanoAODv12/2026-06-18/muon_scalesmearing.json.gz` |
-| - | 2024 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/2026-06-18/muon_scalesmearing.json.gz` |
+| Muon scale & resolution | 2022preEE | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-22CDSep23-Summer22-NanoAODv12/2026-06-18/muon_scalesmearing_VXBS.json.gz` |
+| - | 2022postEE | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-22EFGSep23-Summer22EE-NanoAODv12/2026-06-18/muon_scalesmearing_VXBS.json.gz` |
+| - | 2023 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-23CSep23-Summer23-NanoAODv12/2026-06-18/muon_scalesmearing_VXBS.json.gz` |
+| - | 2023BPix | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-23DSep23-Summer23BPix-NanoAODv12/2026-06-18/muon_scalesmearing_VXBS.json.gz` |
+| - | 2024 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/2026-06-18/muon_scalesmearing_VXBS.json.gz` |
 | - | 2025 | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-25Prompt-Summer24-NanoAODv15/2026-10-27/muon_scalesmearing_VXBS.json.gz` |
 | - | 2026 | same as 2025  |
 | Muon ID / Iso / Trigger SF (`muon_Z`) | 2022preEE | `/cvmfs/cms-griddata.cern.ch/cat/metadata/MUO/Run3-22CDSep23-Summer22-NanoAODv12/2026-06-18/muon_Z.json.gz` |
