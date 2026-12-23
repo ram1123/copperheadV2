@@ -154,17 +154,13 @@ def generateRandomVals(eta, nL, events):
     # print(f"rand_vals: {rand_vals.compute()}")
     return rand_vals
 
-def get_rndm(eta, nL, cset, events, nested=False):
+def get_rndm(eta, nL, cset, events):
     """
     params:
     events -> to extract other muon kinematics extra random seeding (more entropy)
     """
     # obtain parameters from correctionlib
-    # if nested:
-    #     eta_f, nL_f, nmuons = ak.flatten(eta), ak.flatten(nL), ak.num(nL)
-    # else:
-    #     eta_f, nL_f, nmuons = eta, nL, np.ones_like(eta)
-    eta_f, nL_f, nmuons = eta, nL, ak.ones_like(eta)
+    eta_f, nL_f = eta, nL
 
     mean_f = cset.get("cb_params").evaluate(abs(eta_f), nL_f, 0)
     sigma_f = cset.get("cb_params").evaluate(abs(eta_f), nL_f, 1)
@@ -172,8 +168,6 @@ def get_rndm(eta, nL, cset, events, nested=False):
     alpha_f = cset.get("cb_params").evaluate(abs(eta_f), nL_f, 3)
 
     # get random number following the CB
-    # print(nmuons)
-    # rndm_f = [random() for i in nmuons for j in range(int(i))]
     if "RandomSmearing" in list(cset):  # `in cset` raises IndexError(map::at) for a missing key
         # official MUO generator (payloads 2024+): per muon from (event, lumi, NanoAOD phi), as muonscarekit
         zeros = ak.zeros_like(events.Muon.phi, dtype=np.int64)
@@ -188,21 +182,13 @@ def get_rndm(eta, nL, cset, events, nested=False):
 
     result_f = cb_f.invcdf(rndm_f)
 
-    # if nested:
-    #     result = ak.unflatten(result_f, nmuons)
-    # else:
-    #     result = result_f
     result = result_f
 
     return result
 
 
-def get_std(pt, eta, nL, cset, nested=False):
-    # if nested:
-    #     eta_f, nL_f, pt_f, nmuons = ak.flatten(eta), ak.flatten(nL), ak.flatten(pt), ak.num(nL)
-    # else:
-    #     eta_f, nL_f, pt_f, nmuons = eta, nL, pt, 1
-    eta_f, nL_f, pt_f, nmuons = eta, nL, pt, 1
+def get_std(pt, eta, nL, cset):
+    eta_f, nL_f, pt_f = eta, nL, pt
 
     # obtain parameters from correctionlib
     param0_f = cset.get("poly_params").evaluate(abs(eta_f), nL_f, 0)
@@ -213,20 +199,12 @@ def get_std(pt, eta, nL, cset, nested=False):
     sigma_f = param0_f + param1_f * pt_f + param2_f * pt_f*pt_f
     sigma_corrected_f = ak.where(sigma_f < 0, 0, sigma_f)
 
-    # if nested:
-    #     result = ak.unflatten(sigma_corrected_f, nmuons)
-    # else:
-    #     result = sigma_corrected_f
     result = sigma_corrected_f
 
     return result
 
 
-def get_k(eta, var, cset, nested=False):
-    # if nested:
-    #     eta_f, nmuons = ak.flatten(eta), ak.num(eta)
-    # else:
-    #     eta_f = eta
+def get_k(eta, var, cset):
     eta_f = eta
 
     # obtain parameters from correctionlib
@@ -242,32 +220,20 @@ def get_k(eta, var, cset, nested=False):
     k_f = ak.where(condition, k_f_condition, k_f)
 
 
-    # if nested:
-    #     result = ak.unflatten(k_f, nmuons)
-    # else:
-    #     result = k_f
     result = k_f
 
     return result
 
 
-def filter_boundaries(pt_corr, pt, nested, pt_min=26.0):
+def filter_boundaries(pt_corr, pt, pt_min=26.0):
     # pt_min: kit default 26 GeV; the group Run-3 selection extends ScaRe down to 20 GeV
-    if not nested:
-        pt_corr = np.asarray(pt_corr)
-        pt = np.asarray(pt)
-
     # Check for pt values outside the range of [pt_min, 200]
     outside_bounds = (pt < pt_min) | (pt > 200)
-
-    if nested:
-        n_pt_outside = ak.sum(ak.any(outside_bounds, axis=-1))
-    else:
-        n_pt_outside = np.sum(outside_bounds)
+    n_pt_outside = ak.sum(outside_bounds)
 
     if n_pt_outside > 0:
         logger.warning(
-            f"There are {n_pt_outside} events with muon pt outside of [{pt_min},200] GeV. "
+            f"There are {n_pt_outside} muons with pt outside of [{pt_min},200] GeV. "
             "Setting those entries to their initial value."
         )
         pt_corr = ak.where(pt>200, pt, pt_corr)
@@ -275,12 +241,7 @@ def filter_boundaries(pt_corr, pt, nested, pt_min=26.0):
 
     # Check for NaN entries in pt_corr
     nan_entries = np.isnan(pt_corr)
-
-    if nested:
-        n_nan = ak.sum(ak.any(nan_entries, axis=-1))
-        n_nan += ak.sum(ak.is_none(pt_corr, axis=-1)) # Nan and None are considered different in awkward
-    else:
-        n_nan = np.sum(nan_entries)
+    n_nan = ak.sum(nan_entries) + ak.sum(ak.is_none(pt_corr, axis=-1)) # Nan and None are considered different in awkward
 
     if n_nan > 0:
         logger.warning(
@@ -294,7 +255,7 @@ def filter_boundaries(pt_corr, pt, nested, pt_min=26.0):
     return pt_corr
 
 
-def pt_resol(pt, eta, nL, cset, events, nested=False, pt_min=26.0):
+def pt_resol(pt, eta, nL, cset, events, pt_min=26.0):
     """"
     Function for the calculation of the resolution correction
     Input:
@@ -307,14 +268,14 @@ def pt_resol(pt, eta, nL, cset, events, nested=False, pt_min=26.0):
     This function should only be applied to reco muons in MC!
     """
     extra_rndm_seed = pt
-    rndm = get_rndm(eta, nL, cset, events, nested)
+    rndm = get_rndm(eta, nL, cset, events)
     # rndm = ak.ones_like(pt)
-    std = get_std(pt, eta, nL, cset, nested)
-    k = get_k(eta, "nom", cset, nested)
+    std = get_std(pt, eta, nL, cset)
+    k = get_k(eta, "nom", cset)
 
     pt_corr = pt * (1 + k * std * rndm)
 
-    pt_corr = filter_boundaries(pt_corr, pt, nested, pt_min=pt_min)
+    pt_corr = filter_boundaries(pt_corr, pt, pt_min=pt_min)
 
     # as official muonscarekit: no smearing where it is unphysical (e.g. heavy CB tail, n~1, in 2024 regular payload)
     pt_filter = (pt_corr / pt > 2) | (pt_corr / pt < 0.1) | (pt_corr < 0)
@@ -323,7 +284,7 @@ def pt_resol(pt, eta, nL, cset, events, nested=False, pt_min=26.0):
     return pt_corr
 
 
-def pt_resol_var(pt_woresol, pt_wresol, eta, updn, cset, nested=False):
+def pt_resol_var(pt_woresol, pt_wresol, eta, updn, cset):
     """
     Function for the calculation of the resolution uncertainty
     Input:
@@ -336,13 +297,7 @@ def pt_resol_var(pt_woresol, pt_wresol, eta, updn, cset, nested=False):
     This function should only be applied to reco muons in MC!
     """
 
-    # if nested:
-    #     eta_f, nmuons = ak.flatten(eta), ak.num(eta)
-    #     pt_wresol_f, pt_woresol_f = ak.flatten(pt_wresol), ak.flatten(pt_woresol)
-    # else:
-    #     eta_f, nmuons = eta, 1
-    #     pt_wresol_f, pt_woresol_f = pt_wresol, pt_woresol
-    eta_f, nmuons = eta, 1
+    eta_f = eta
     pt_wresol_f, pt_woresol_f = pt_wresol, pt_woresol
 
     k_unc_f = cset.get("k_mc").evaluate(abs(eta_f), "stat")
@@ -379,7 +334,7 @@ def pt_resol_var(pt_woresol, pt_wresol, eta, updn, cset, nested=False):
     return pt_var
 
 
-def pt_scale(is_data, pt, eta, phi, charge, cset, nested=False, pt_min=26.0):
+def pt_scale(is_data, pt, eta, phi, charge, cset, pt_min=26.0):
     """
     Function for the calculation of the scale correction
     Input:
@@ -398,29 +353,21 @@ def pt_scale(is_data, pt, eta, phi, charge, cset, nested=False, pt_min=26.0):
     else:
         dtmc = "mc"
 
-    # if nested:
-    #     eta_f, phi_f, nmuons = ak.flatten(eta), ak.flatten(phi), ak.num(eta)
-    # else:
-    #     eta_f, phi_f, nmuons = eta, phi, 1
-    eta_f, phi_f, nmuons = eta, phi, 1
+    eta_f, phi_f = eta, phi
 
     a_f = cset.get("a_"+dtmc).evaluate(eta_f, phi_f, "nom")
     m_f = cset.get("m_"+dtmc).evaluate(eta_f, phi_f, "nom")
 
-    # if nested:
-    #     a, m = ak.unflatten(a_f, nmuons), ak.unflatten(m_f, nmuons)
-    # else:
-    #     a, m = a_f, m_f
     a, m = a_f, m_f
 
     pt_corr = 1. / (m/pt + charge * a)
 
-    pt_corr = filter_boundaries(pt_corr, pt, nested, pt_min=pt_min)
+    pt_corr = filter_boundaries(pt_corr, pt, pt_min=pt_min)
 
     return pt_corr
 
 
-def pt_scale_var(pt, eta, phi, charge, updn, cset, nested=False):
+def pt_scale_var(pt, eta, phi, charge, updn, cset):
     """
     Function for the calculation of the scale uncertainty
     Input:
@@ -434,18 +381,12 @@ def pt_scale_var(pt, eta, phi, charge, updn, cset, nested=False):
     This function should be applied to reco muons in MC!
     """
 
-    # if nested:
-    #     eta_f, phi_f, nmuons = ak.flatten(eta), ak.flatten(phi), ak.num(eta)
-    # else:
-    #     eta_f, phi_f, pt_f, nmuons = eta, phi, pt, 1
-    eta_f, phi_f, pt_f, nmuons = eta, phi, pt, 1
+    eta_f, phi_f = eta, phi
 
     stat_a_f = cset.get("a_mc").evaluate(eta_f, phi_f, "stat")
     stat_m_f = cset.get("m_mc").evaluate(eta_f, phi_f, "stat")
     stat_rho_f = cset.get("m_mc").evaluate(eta_f, phi_f, "rho_stat")
 
-    # if nested:
-    #     stat_a, stat_m, stat_rho = ak.unflatten(stat_a_f, nmuons), ak.unflatten(stat_m_f, nmuons), ak.unflatten(stat_rho_f, nmuons)
     stat_a, stat_m, stat_rho = stat_a_f, stat_m_f, stat_rho_f
 
     unc = pt*pt * (stat_m*stat_m / (pt*pt) + stat_a*stat_a + 2*charge*stat_rho*stat_m/pt*stat_a)**.5

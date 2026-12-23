@@ -120,7 +120,6 @@ def apply_KitMuScaleRe_Run3(events, roccor_file_path: str, is_mc:bool, test_mode
             events.Muon.phi,
             events.Muon.charge,
             cset,
-            nested=True,
             pt_min=pt_min,
         )
 
@@ -130,7 +129,6 @@ def apply_KitMuScaleRe_Run3(events, roccor_file_path: str, is_mc:bool, test_mode
             events.Muon.nTrackerLayers,
             cset,
             events, # for more muon variables
-            nested=True,
             pt_min=pt_min,
         )
 
@@ -142,7 +140,6 @@ def apply_KitMuScaleRe_Run3(events, roccor_file_path: str, is_mc:bool, test_mode
             events.Muon.charge,
             "up",
             cset,
-            nested=True
         )
         events["Muon", "ptscalecorr_dn"] = pt_scale_var(
             events.Muon.ptcorr,
@@ -151,7 +148,6 @@ def apply_KitMuScaleRe_Run3(events, roccor_file_path: str, is_mc:bool, test_mode
             events.Muon.charge,
             "dn",
             cset,
-            nested=True
         )
 
         events["Muon", "ptcorr_resolup"] = pt_resol_var(
@@ -160,7 +156,6 @@ def apply_KitMuScaleRe_Run3(events, roccor_file_path: str, is_mc:bool, test_mode
             events.Muon.eta,
             "up",
             cset,
-            nested=True
         )
         events["Muon", "ptcorr_resoldn"] = pt_resol_var(
             events.Muon.ptscalecorr,
@@ -168,7 +163,6 @@ def apply_KitMuScaleRe_Run3(events, roccor_file_path: str, is_mc:bool, test_mode
             events.Muon.eta,
             "dn",
             cset,
-            nested=True
         )
         events["Muon", "pt_roch_scale_up"] = events["Muon", "ptscalecorr_up"]
         events["Muon", "pt_roch_scale_down"] = events["Muon", "ptscalecorr_dn"]
@@ -182,7 +176,6 @@ def apply_KitMuScaleRe_Run3(events, roccor_file_path: str, is_mc:bool, test_mode
             events.Muon.phi,
             events.Muon.charge,
             cset,
-            nested=True, # for awkward arrays. Set False for 1d arrays
             pt_min=pt_min,
         )
         events["Muon", "pt_roch_scale_up"] = pt_scale_var(
@@ -192,7 +185,6 @@ def apply_KitMuScaleRe_Run3(events, roccor_file_path: str, is_mc:bool, test_mode
             events.Muon.charge,
             "up",
             cset,
-            nested=True,
         )
         events["Muon", "pt_roch_scale_down"] = pt_scale_var(
             events.Muon.ptcorr,
@@ -201,7 +193,6 @@ def apply_KitMuScaleRe_Run3(events, roccor_file_path: str, is_mc:bool, test_mode
             events.Muon.charge,
             "dn",
             cset,
-            nested=True,
         )
 
     # rename the rochester corrected pt to one we use
