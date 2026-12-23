@@ -227,7 +227,7 @@ def get_k(eta, var, cset):
 
 def filter_boundaries(pt_corr, pt, pt_min=26.0):
     # pt_min: kit default 26 GeV; the group Run-3 selection extends ScaRe down to 20 GeV
-    # Check for pt values outside the range of [pt_min, 200]
+    # Check for pt values outside the range of [pt_min, 200], this is only for the logger
     outside_bounds = (pt < pt_min) | (pt > 200)
     n_pt_outside = ak.sum(outside_bounds)
 
