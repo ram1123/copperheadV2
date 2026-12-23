@@ -7,7 +7,8 @@ Inputs (one of):
         --dump_scores (DUMP_SCORES=1 run_analysis_pipeline.sh -m 2 ...), i.e. exactly the
         selection, weights and per-region DNN used in the fit. Signal = VBF + ggH (what r
         scales), background = every other non-data sample.
-  --stage1-path/--compacted-tag      legacy: stage-1 parquet carrying dnn_vbf_score_atanh.
+  --stage1-path/--compacted-tag      legacy: stage-1 parquet carrying dnn_vbf_score_atanh, Run 2 or
+        Run 3 (not mixed). Signal = VBF only. Sample names come from --sample-config.
 Outputs go to --output-dir (default validation/dnn_binning_scan/<input name>/): the scan
 plots, best_binning_*.txt, binning_comparison.txt (+ .pdf) and dnn_binning_scanned.yaml.
 configs/MVA/VBF/dnn_binning.yaml is only overwritten with --write-config.
@@ -892,6 +893,9 @@ def collect_scores(process_globs, selection, year, category="vbf", region_name="
             f"Processing {name} from {globpath} (do_vbf_filter_study={do_vbf_filter_study})"
         )
         ev = dak.from_parquet(globpath)
+        if "dnn_vbf_score_atanh" not in ev.fields:
+            raise KeyError(f"No dnn_vbf_score_atanh in {globpath}: add the DNN score to the compacted "
+                           "ntuples, or use --stage2-scores")
         ev = selection.applyRegionCatCuts(
             ev,
             category=category,
@@ -917,6 +921,36 @@ def collect_scores(process_globs, selection, year, category="vbf", region_name="
         else np.concatenate(years)
     )
     return np.concatenate(scores), np.concatenate(weights), year_arr
+
+
+BKG_GROUPS = ("DY", "DYVBF", "TT", "ST", "VV", "VVV", "EWK")
+
+
+def stage1_globs(stage1_output, compacted_dir, years, sample_config):
+    """
+    (signal, background) {<sample>_<year>: glob} for stage-1 output, with the per-year sample
+    names of sample_config (same format as stage-2). A sample not on disk is skipped with a warning;
+    a group with no sample at all in a year is an error.
+    """
+    from modules.sample_config import get_bkg_sig_dicts
+
+    out = ({}, {})
+    for year in years:
+        bkg, sig, _ = get_bkg_sig_dicts(sample_config, year, bkg_groups=BKG_GROUPS, sig_groups=["VBF"])
+        for globs, groups in zip(out, (sig, bkg)):
+            for group, samples in groups.items():
+                found = 0
+                for sample in samples:
+                    sample_dir = Path(stage1_output) / year / compacted_dir / sample
+                    if next(sample_dir.glob("**/*.parquet"), None) is None:
+                        logger.warning(f"{year}: no parquet files for {sample} in {sample_dir}, skipping it")
+                        continue
+                    # the selection only looks at the start of the name (dy*, dy_VBF_filter*), so the year is safe
+                    globs[f"{sample}_{year}"] = f"{sample_dir}/**/*.parquet"
+                    found += 1
+                if not found:
+                    raise FileNotFoundError(f"{year}: no {group} sample ({samples}) under {compacted_dir}")
+    return out
 
 
 # ------------------------------------
@@ -1127,7 +1161,9 @@ def parse_args(argv=None):
     parser.add_argument("--stage1-path", default=DEFAULT_STAGE1_PATH,
                         help="legacy input: base stage1 ntuple directory (holds stage1_output/<year>/...).")
     parser.add_argument("--compacted-tag", default=DEFAULT_COMPACTED_TAG,
-                        help="legacy input: tag of the compacted_<tag> directory with the DNN scores.")
+                        help="legacy input: tag of the compacted_<tag> directory with the DNN scores; '' = compacted/.")
+    parser.add_argument("--sample-config", default=str(REPO_ROOT / "configs" / "samples" / "samples_DY105.yaml"),
+                        help="legacy input: per-year sample names (Run 2 and Run 3), same format as stage-2")
     parser.add_argument("--year", default=DEFAULT_YEAR, help="legacy input: year subdirectory to glob; '*' = all.")
     parser.add_argument("--output-dir", default=None,
                         help="where scan plots/reports go (default validation/dnn_binning_scan/<input name>)")
@@ -1194,22 +1230,16 @@ if __name__ == "__main__":
             raise ValueError(f"--year {year!r} must match years of one run (Run 2 or Run 3), found: {found_years}")
         logger.info(f"Applying {runs.pop()} selection to years {found_years}")
         cut_year = found_years[0]
-        input_name = f"stage1_{Path(stage1_path).name}_{compacted_tag}"
+        compacted_dir = f"compacted_{compacted_tag}" if compacted_tag else "compacted"
+        input_name = f"stage1_{Path(stage1_path).name}_{compacted_tag or 'compacted'}"
         client = Client(n_workers=64, threads_per_worker=1, processes=True, memory_limit="2 GiB")
         print("Local scale Client created")
-        base = f"{stage1_path}/stage1_output/{year}/compacted_{compacted_tag}"
-        sig_globs = {"vbf_powheg_dipole": f"{base}/vbf_powheg_dipole/**/*.parquet"}
+        sig_globs, bkg_globs = stage1_globs(
+            f"{stage1_path}/stage1_output", compacted_dir, found_years, args.sample_config)
         sig_score, sig_w, sig_years = collect_scores(sig_globs, selection, cut_year)
-        bkg_globs = {
-            "dy_VBF_filter": f"{base}/dy_VBF_filter/**/*.parquet",
-            "dy_M-Incl_MiNNLO": f"{base}/dy*MiNNLO/**/*.parquet",
-            "ewk_incl": f"{base}/ewk*/**/*.parquet",
-            "ttjets_dl": f"{base}/ttjets_dl/**/*.parquet",
-            "ttjets_sl": f"{base}/ttjets_sl/**/*.parquet",
-            "zz": f"{base}/zz*/**/*.parquet",
-        }
         bkg_score, bkg_w, bkg_years = collect_scores(bkg_globs, selection, cut_year)
-        input_desc = {"stage1_path": stage1_path, "compacted_tag": compacted_tag}
+        input_desc = {"stage1_path": stage1_path, "compacted_tag": compacted_tag,
+                      "sample_config": args.sample_config}
 
     output_dir = Path(args.output_dir) if args.output_dir else REPO_ROOT / "validation" / "dnn_binning_scan" / input_name
     output_dir.mkdir(parents=True, exist_ok=True)
