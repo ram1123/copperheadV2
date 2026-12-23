@@ -67,12 +67,14 @@ SIGXS_ENV = "SIGNAL_XSEC_RESCALE=1 " if config.get("signal_xsec_rescale", False)
 STAGE3_POSTFIX = SAVE_POSTFIX + DY_SCHEME_TAGS[DY_SCHEME] + ("_SigXS" if SIGXS_ENV else "")
 
 # Prestage JSON variant for stage-1 (PRESTAGE_TAG), e.g. "LumiSplit" -> processor_samples_<year>_NanoAODv<v>_LumiSplit.json.
+# Per-year map (years not listed: untagged file) or one string for all years.
 PRESTAGE_TAG = config.get("prestage_tag") or ""
-PRESTAGE_ENV = f"PRESTAGE_TAG={PRESTAGE_TAG} " if PRESTAGE_TAG else ""
 
-# Prestage JSON variant for stage-1 (PRESTAGE_TAG), e.g. "LumiSplit" -> processor_samples_<year>_NanoAODv<v>_LumiSplit.json.
-PRESTAGE_TAG = config.get("prestage_tag") or ""
-PRESTAGE_ENV = f"PRESTAGE_TAG={PRESTAGE_TAG} " if PRESTAGE_TAG else ""
+
+def prestage_env(year):
+    tag = PRESTAGE_TAG.get(year, "") if isinstance(PRESTAGE_TAG, dict) else PRESTAGE_TAG
+    return f"PRESTAGE_TAG={tag} " if tag else ""
+
 
 YEARS = config["years"]
 # Stage-3-only merged years (modules/classify_year.py MERGED_YEARS) whose components are
@@ -380,7 +382,7 @@ rule stage1:
             f"{label_for_year(wc.year)}/stage1_output/{wc.year}/"
             "_status/stage1_summary.log"
         ),
-        prestage_env=PRESTAGE_ENV,
+        prestage_env=lambda wc: prestage_env(wc.year),
     resources:
         gateway=1,
     shell:

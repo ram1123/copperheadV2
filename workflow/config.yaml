@@ -104,8 +104,11 @@ run_lhscan: true
 # Stage-1 prestage JSON variant: "" = prestage_output/processor_samples_<year>_NanoAODv<v>.json;
 # "LumiSplit" = the Summer24 MC split disjointly across 2024/2025/2026 by lumi (PC guideline: 2025+2026
 # are one year sharing Summer24 MC with 2024) -- produced by scripts/split_prestage_by_year_lumi.py.
-prestage_tag: "LumiSplit"
-# prestage_tag: ""
+# Per-year map; years not listed (2022-2023, Run 2) use the untagged file. A plain string applies to ALL years.
+prestage_tag:
+  "2024": "LumiSplit"
+  "2025": "LumiSplit"
+  "2026": "LumiSplit"
 
 # dask gateway
 use_gateway: true
