@@ -34,13 +34,19 @@ It writes two CSV files:
 
 The list of samples to process is read from:
 
-- [configs/samples/samples.yaml](../configs/samples/samples.yaml)
+- [configs/samples/samples_DY105.yaml](../configs/samples/samples_DY105.yaml) (default of this script)
+
+Its Run-3 DY sample covers only 105 < mll < 160 GeV. For Run-3 `z-peak` or `full` yields use
+`--sample-config configs/samples/samples.yaml` (inclusive DY); the script warns otherwise.
+
+A listed sample without parquet files stops the script before anything is read. With
+`--allow-missing-samples` it counts as zero and is listed at the end.
 
 Inside [get_yields.py](../scripts/get_yields.py), this is done through:
 
 ```py
 get_bkg_sig_dicts(
-    yaml_path="configs/samples/samples.yaml",
+    yaml_path=args.sample_config,
     year=year,
 )
 ```
@@ -128,7 +134,6 @@ python scripts/get_yields.py \
 | `--data-only`, `--data-glob` | Only process data (glob, default `data*`; e.g. `'data_[C-G]'` drops `data_B`). |
 | `--samples SAMPLE=DIR ...` | Process these sample directories instead of `--input` + `--sample-config`. Each `DIR` contributes every parquet file under it. Needs a single `-y` year. A directory without parquet files is an error. |
 | `--keep-zpt-weight` | Use `wgt_nominal` as stored. By default the Z-pT weight (`separate_wgt_zpt`) is divided out. |
-| `--no-dask` | Do not start a Dask client. The parquet is read with awkward, so Dask does no work here; this skips the cluster start-up. |
 | `--no-summary` | Skip the summary table (it needs the sample groups from `--sample-config`). |
 | `--json-output FILE` | Also write the per-sample rows as JSON, the input of `--compare`. |
 | `--compare REF NEW` | Only compare two `--json-output` files (see [below](#comparing-two-json-outputs-ci-check)). |
@@ -234,7 +239,7 @@ The stage-1 sync CI (`.github/workflows/sync-stage1.yml`) uses this to check the
 the sync samples in every category. It first computes them like this:
 
 ```bash
-python scripts/get_yields.py -y 2017 --no-dask --keep-zpt-weight --no-summary \
+python scripts/get_yields.py -y 2017 --keep-zpt-weight --no-summary \
    --samples data_B=test/output/label_output/stage1_output/2017/f1_0/data_B/0 \
              dy_M-50_aMCatNLO=test/output/label_output/stage1_output/2017/f1_0/dy_M-50_aMCatNLO/0 \
              vbf_powheg_dipole=test/output/label_output/stage1_output/2017/f1_0/vbf_powheg_dipole/0 \

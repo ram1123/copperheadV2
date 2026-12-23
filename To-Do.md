@@ -190,8 +190,8 @@ no significant shape change). Current code: `fsr_recoveryV1` in `src/corrections
 `src/copperhead_processor.py:1275`.
 
 - [ ] **Save the NanoAOD pT.** Store the original `Muon.pt` as `pt_nano` before the BSC override
-  (`src/copperhead_processor.py:1196`). `pt_raw` already contains the BSC pT.
-- [ ] **Fix the absolute isolation.** Use `abs_iso = pfRelIso04_all_raw × pt_nano`; the code currently multiplies
+  (`src/copperhead_processor.py:1196`). `pt_bsc` already contains the BSC pT.
+- [ ] **Fix the absolute isolation.** Use `abs_iso = pfRelIso04_all × pt_nano`; the code currently multiplies
   by the ScaRe (and possibly BSC) pT.
 - [ ] **Add the ΔR < 0.4 photon match.** Add `Muon.delta_r(matched_fsrPhoton) < 0.4` to the recovery mask in
   `fsr_recoveryV1` (now there is no ΔR cut, so NanoAOD's 0.5 cone is used).

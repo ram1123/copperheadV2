@@ -65,7 +65,7 @@ snakemake -s workflow/Snakefile all_stage1 -j 2 --resources gateway=1 --rerun-in
 
 cd /work/projects/hmm/shar1172/copperhead_groupRun3Sel
 export CONDA_OVERRIDE_CUDA=12.4
-./run_in_pixi.sh default python scripts/make_group_comparison_hists.py \
+./run_in_pixi.sh default python scripts/sync_group_comparison_hists.py \
     --label Run3_nanoAODv15_FilterJets_Dec14_UsingBaseline_NoSyst --year 2024 --binning binning.json --workers 16  
 
 
