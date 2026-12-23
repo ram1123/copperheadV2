@@ -860,11 +860,12 @@ def plot_binning_scan_root(
 # ------------------------------------
 # Background collection (example usage)
 # ------------------------------------
-def collect_scores(process_globs, selection, category="vbf", region_name="h-peak"):
+def collect_scores(process_globs, selection, year, category="vbf", region_name="h-peak"):
     """
     Build score, weight and year arrays by concatenating any set of processes.
     - process_globs: mapping or iterable of (process_name, parquet_glob)
     - selection: your modules.selection (needs applyRegionCatCuts)
+    - year: any year of the inputs; it only sets Run-2 or Run-3 cuts, so do not mix the two
 
     Returns (scores, weights, years). `years` is the per-event stage1 `year`
     column (2016.0 = 2016preVFP, 2016.5 = 2016postVFP, 2017.0, 2018.0, ...), or
@@ -898,6 +899,7 @@ def collect_scores(process_globs, selection, category="vbf", region_name="h-peak
             process=name,
             variation="nominal",
             do_vbf_filter_study=do_vbf_filter_study,
+            year=year,
         )
         scores.append(ev["dnn_vbf_score_atanh"].compute().to_numpy())
         weights.append(ev["wgt_nominal"].compute().to_numpy())
@@ -915,13 +917,6 @@ def collect_scores(process_globs, selection, category="vbf", region_name="h-peak
         else np.concatenate(years)
     )
     return np.concatenate(scores), np.concatenate(weights), year_arr
-
-
-def collect_bkg(process_globs, selection, category="vbf", region_name="h-peak"):
-    """Backward-compatible alias for background collection."""
-    return collect_scores(
-        process_globs, selection, category=category, region_name=region_name
-    )
 
 
 # ------------------------------------
@@ -1188,15 +1183,23 @@ if __name__ == "__main__":
                       "signal": args.signal}
     else:
         from modules import selection
+        from modules.classify_year import is_run2
         from distributed import Client
 
         stage1_path, compacted_tag, year = args.stage1_path, args.compacted_tag, args.year
+        # Run 2 and Run 3 both work, but not mixed (--year may be a glob): their b-jet veto and DY cut differ
+        found_years = sorted(p.name for p in Path(stage1_path, "stage1_output").glob(year) if p.is_dir())
+        runs = {"Run 2" if is_run2(y) else "Run 3" for y in found_years}
+        if len(runs) != 1:
+            raise ValueError(f"--year {year!r} must match years of one run (Run 2 or Run 3), found: {found_years}")
+        logger.info(f"Applying {runs.pop()} selection to years {found_years}")
+        cut_year = found_years[0]
         input_name = f"stage1_{Path(stage1_path).name}_{compacted_tag}"
         client = Client(n_workers=64, threads_per_worker=1, processes=True, memory_limit="2 GiB")
         print("Local scale Client created")
         base = f"{stage1_path}/stage1_output/{year}/compacted_{compacted_tag}"
         sig_globs = {"vbf_powheg_dipole": f"{base}/vbf_powheg_dipole/**/*.parquet"}
-        sig_score, sig_w, sig_years = collect_scores(sig_globs, selection)
+        sig_score, sig_w, sig_years = collect_scores(sig_globs, selection, cut_year)
         bkg_globs = {
             "dy_VBF_filter": f"{base}/dy_VBF_filter/**/*.parquet",
             "dy_M-Incl_MiNNLO": f"{base}/dy*MiNNLO/**/*.parquet",
@@ -1205,7 +1208,7 @@ if __name__ == "__main__":
             "ttjets_sl": f"{base}/ttjets_sl/**/*.parquet",
             "zz": f"{base}/zz*/**/*.parquet",
         }
-        bkg_score, bkg_w, bkg_years = collect_scores(bkg_globs, selection)
+        bkg_score, bkg_w, bkg_years = collect_scores(bkg_globs, selection, cut_year)
         input_desc = {"stage1_path": stage1_path, "compacted_tag": compacted_tag}
 
     output_dir = Path(args.output_dir) if args.output_dir else REPO_ROOT / "validation" / "dnn_binning_scan" / input_name

@@ -1,5 +1,5 @@
 """
-Weighted histograms for the inter-group Run-3 H->mumu comparison, made from compacted stage-1 output.
+Weighted histograms for the inter-group Run-3 H->mumu sync comparison, made from compacted stage-1 output.
 
 One TH1D (Sumw2, weighted events) per sample x mass region x category x variable, named
 <sample>__<region>__<category>__<var>, with the bin edges of a group binning JSON. Overflow is merged
@@ -34,20 +34,20 @@ index.html per folder (PNG shown whole, linked to the PDF). Each plot shows one 
 drawn against MC here (Data/MC plots: plotter/validation_plotter_unified.py).
 
 How to run (worktree root; reads local parquet only, no Dask):
-    ./run_in_pixi.sh default python scripts/make_group_comparison_hists.py \
+    ./run_in_pixi.sh default python scripts/sync_group_comparison_hists.py \
         --label <stage-1 label> --year <year> --binning binning.json [--workers N] [--no-zpt]
 
 Example:
-    ./run_in_pixi.sh default python scripts/make_group_comparison_hists.py \
+    ./run_in_pixi.sh default python scripts/sync_group_comparison_hists.py \
         --label Run3_nanoAODv15_FilterJets_Dec14_UsingBaseline_NoSyst --year 2024 \
         --binning binning.json --workers 16
     # -> validation/group_comparison/Run3_nanoAODv15_FilterJets_Dec14_UsingBaseline_NoSyst/2024/
     # quick test: add --max-files 2 --out-dir validation/group_comparison/test_max2files
     # plots only, redrawn from the JSON written by an earlier run (no parquet read); add --plot-log for log-y too
-    ./run_in_pixi.sh default python scripts/make_group_comparison_hists.py \
+    ./run_in_pixi.sh default python scripts/sync_group_comparison_hists.py \
         --label Run3_nanoAODv15_FilterJets_Dec14_UsingBaseline_NoSyst --year 2024 --binning binning.json --plots-only
     # unweighted histograms + per-event trees with the weights as branches (trees: several GB)
-    ./run_in_pixi.sh default python scripts/make_group_comparison_hists.py \
+    ./run_in_pixi.sh default python scripts/sync_group_comparison_hists.py \
         --label Run3_nanoAODv15_FilterJets_Dec14_UsingBaseline_NoSyst --year 2024 --binning binning.json \
         --unweighted --trees --workers 16
 """
@@ -105,7 +105,7 @@ STITCHED_COMPONENTS = {"DY_MLL50", "DY_VBFfilter"}
 # would drop MLL50's gen m_jj > 300 events with nothing replacing them, so there DY = DY_MLL50 alone.
 STITCH_MLL_RANGE = (105.0, 160.0)
 
-DEFAULT_REGION_MAP = {"ZSB": "z-peak", "HSB": "h-sidebands-110-120-130-150", "SR": "h-peak-120-130"}
+DEFAULT_REGION_MAP = {"ZSB": "z-peak", "HSB": "h-sidebands", "SR": "h-peak"}
 DEFAULT_CATEGORY_MAP = {"ggF": "ggh", "VBF": "vbf"}
 BLINDED_DATA_REGIONS = {"SR"}
 
@@ -495,7 +495,7 @@ def main():
     p.add_argument("--dataset-yaml", default=DEFAULT_DATASET_YAML, help="cross sections / lumi / data eras")
     p.add_argument("--out-dir", default=None, help="default validation/group_comparison/<label>/<year>")
     p.add_argument("--region-map", default="", help="NAME=selection-region,... (default ZSB=z-peak,"
-                   "HSB=h-sidebands-110-120-130-150,SR=h-peak-120-130)")
+                   "HSB=h-sidebands,SR=h-peak)")
     p.add_argument("--category-map", default="", help="NAME=selection-category,... (default ggF=ggh,VBF=vbf)")
     p.add_argument("--samples", default="", help="comma list of output samples to make (default: all known)")
     p.add_argument("--format", choices=["root", "json", "both"], default="both")
@@ -679,7 +679,7 @@ def main():
         "lumi_pb": lumi, "naming": "<sample>__<region>__<category>__<var>",
         "regions": {k: {"selection_region": v, "windows_GeV": selection._MASS_REGION_WINDOWS[v]} for k, v in region_map.items()},
         "categories": {k: v for k, v in category_map.items()},
-        "category_definition": "both: b-jet veto (no event with >=2 loose b-jets, or >=1 medium b-jet with njets>=2); "
+        "category_definition": "both: b-jet veto (no event with >=2 loose b-jets, or >=1 medium b-jet, at any njets; Run 2: medium only with njets>=2); "
                                "VBF: m_jj > 400 GeV, |dEta_jj| > 2.5, pT(j1) > 35 GeV; ggF: the rest (any njets)",
         "jets": "jet1/jet2 = the two leading-pT selected jets (stage-1 jet selection); jet/dijet histograms only get "
                 "events that have the jet(s)",

@@ -1,7 +1,7 @@
 """
 Data/MC control plots from stage-1 output, per year x category x dimuon-mass region x njets.
 Data are blinded in 120 <= m_mumu < 130 GeV in every region (MC drops the same window wherever data are shown);
-h-peak and h-peak-120-130 show no data at all.
+h-peak and h-peak-115-135 show no data at all.
 
 How to run (from the repo root, inside the pixi env):
     ./run_in_pixi.sh default python plotter/validation_plotter_unified.py -y <year> --load <stage1 f1_0 dir> \
@@ -59,13 +59,13 @@ DATASET_SEPARATOR = "::"
 # data blinding window [lo, hi) GeV on dimuon_mass, applied in every region (group Run-3 comparison)
 DATA_BLIND_WINDOW = (120.0, 130.0)
 # regions plotted with no data at all
-BLINDED_DATA_REGIONS = ("h-peak", "h-peak-120-130")
+BLINDED_DATA_REGIONS = ("h-peak", "h-peak-115-135")
 
 # Full static category lists for the Hist axes -- these never change; which of
 # their values actually get filled/plotted is controlled separately (by the
 # `regions` list passed to the processor, and by which single `category` a
 # caller asks for).
-FULL_REGIONS = ["z-peak", "signal", "h-peak", "h-sidebands", "h-peak-120-130", "h-sidebands-110-120-130-150"]
+FULL_REGIONS = ["z-peak", "signal", "h-peak", "h-sidebands", "h-peak-115-135", "h-sidebands-110-115-135-150"]
 FULL_CHANNELS = ["nocat", "vbf", "ggh", "bJetVeto"]
 VARIATIONS = ["nominal"]
 
@@ -1262,7 +1262,7 @@ if __name__ == "__main__":
     type=str,
     action="store",
     help="regions to plot: z-peak, signal (h-peak OR h-sidebands), h-peak, h-sidebands, "
-    "h-peak-120-130, h-sidebands-110-120-130-150 (group comparison windows); data are always blinded in 120-130 GeV",
+    "h-peak-115-135, h-sidebands-110-115-135-150 (alternative windows); data are always blinded in 120-130 GeV",
     )
     parser.add_argument(
     "-cat",

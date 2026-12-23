@@ -42,15 +42,15 @@ No MUO scale factor covers the IP cuts yet.*
 | Object       | Selection / Correction Criterion                                            |
 | ------------ | --------------------------------------------------------------------------- |
 | **Electron** | $p_T >$ 10 GeV and $\lvert\eta\rvert < 2.5$                                  |
-| -     | Ignore electrons in the ECAL gap, 1.4442 < $\lvert\eta_{SC}\rvert$ < 1.566 ($\eta_{SC} = \eta + \Delta\eta_{SC}$; same for Run 2; `legacy_electron_veto` only: 1.44 < $\lvert\eta\rvert$ < 1.57 on electron $\eta$) |
+| -     | Ignore electrons in the ECAL gap, 1.4442 < $\lvert\eta_{SC}\rvert$ < 1.566 ($\eta_{SC} = \eta + \Delta\eta_{SC}$; same for Run 2) |
 | -     | Pass WP80 MVA-based ID (`mvaIso_WP80`)                                               |
-| -     | Loose isolation: `miniPFRelIso_all` < 0.4 (Run 2 and `legacy_electron_veto`: none, or `pfRelIso03_all` < 0.25 with `do_lepton_ip_veto`) |
-| -     | No impact-parameter cuts (group selection). Run 2 and `legacy_electron_veto` with `do_lepton_ip_veto` only: barrel ($\lvert\eta + \Delta\eta_{SC}\rvert < 1.479$) $\lvert d_{xy}\rvert < 0.05$ cm, $\lvert d_{z}\rvert < 0.10$ cm; endcap $\lvert d_{xy}\rvert < 0.10$ cm, $\lvert d_{z}\rvert < 0.20$ cm |
+| -     | Loose isolation: `miniPFRelIso_all` < 0.4 (`do_lepton_iso_veto`: on for Run 3, off for Run 2) |
+| -     | No impact-parameter cuts (group selection). With `do_lepton_ip_veto` only (default off): barrel ($\lvert\eta + \Delta\eta_{SC}\rvert < 1.479$) $\lvert d_{xy}\rvert < 0.05$ cm, $\lvert d_{z}\rvert < 0.10$ cm; endcap $\lvert d_{xy}\rvert < 0.10$ cm, $\lvert d_{z}\rvert < 0.20$ cm |
 | -     | Veto events with electrons passing this pre-selection                                |
 
-*The Run-3 electron veto is always applied and identical for every switches profile (independent of
-`do_lepton_ip_veto`), except the reproduction profiles with `legacy_electron_veto`; cut values are in
-`configs/parameters/electron.yaml`.*
+*The electron veto is always applied; `do_lepton_iso_veto` and `do_lepton_ip_veto` switch its isolation and IP cuts.
+Cut values are in `configs/parameters/electron.yaml`. Electron $p_T$ is the NanoAOD value: no EGM scale/smearing or FSR
+correction is applied yet.*
 
 
 ### Jet Selection & Corrections
@@ -164,7 +164,7 @@ the jet selection, including the forward-jet treatment of the chosen variant). N
 
 | Cut | Criterion |
 | --- | --- |
-| b-jet veto | Reject the event if $N_{b}^{\text{loose}} \geq 2$, or $N_{b}^{\text{medium}} \geq 1$ and $N_{\text{jets}} \geq 2$ (b-tag jets and WPs as in the jet table) |
+| b-jet veto | Keep the event if $N_{b}^{\text{medium}} = 0$ and $N_{b}^{\text{loose}} < 2$, at any jet multiplicity (inter-group agreement; b-tag jets and WPs as in the jet table). Before 2026-12-18 a medium b-jet vetoed only with $N_{\text{jets}} \geq 2$ (Run-2 AN-19-124), which left 1-jet $t\bar{t}$ in ggH (2024 ggH $t\bar{t}$ ×1.8) |
 | VH veto | Not applied (optional: no fat jet away from the muons and $p_T^{\text{miss}} < 150$ GeV) |
 
 ### Categories
@@ -181,15 +181,15 @@ are not used in either category.
 
 | Region | $m_{\mu\mu}$ [GeV] |
 | --- | --- |
-| Signal region (h-peak) | $115 \leq m_{\mu\mu} < 135$ |
-| Sidebands (h-sidebands) | $110 \leq m_{\mu\mu} < 115$ or $135 \leq m_{\mu\mu} < 150$ |
+| Signal region (h-peak) | $120 \leq m_{\mu\mu} < 130$ (data always blinded) |
+| Sidebands (h-sidebands) | $110 \leq m_{\mu\mu} < 120$ or $130 \leq m_{\mu\mu} < 150$ |
 | Z-peak (control) | $70 \leq m_{\mu\mu} < 110$ |
-| Group comparison: peak (h-peak-120-130) | $120 \leq m_{\mu\mu} < 130$ (data always blinded) |
-| Group comparison: sidebands (h-sidebands-110-120-130-150) | $110 \leq m_{\mu\mu} < 120$ or $130 \leq m_{\mu\mu} < 150$ |
+| Alternative signal region (h-peak-115-135) | $115 \leq m_{\mu\mu} < 135$ |
+| Alternative sidebands (h-sidebands-110-115-135-150) | $110 \leq m_{\mu\mu} < 115$ or $135 \leq m_{\mu\mu} < 150$ |
 
 *Data/MC plots (`plotter/validation_plotter_unified.py`) drop data with $120 \leq m_{\mu\mu} < 130$ GeV in every
-region (MC drops the same window wherever data are shown), and show no data at all in h-peak and h-peak-120-130. The group windows are for comparisons only; the fit and training
-regions above are unchanged.*
+region (MC drops the same window wherever data are shown), and show no data at all in h-peak and h-peak-115-135. Until 2026-12-22 the alternative windows were the default h-peak and
+h-sidebands, so older DNN trainings, templates and yields use them.*
 
 ### Sub-categorization and fit
 

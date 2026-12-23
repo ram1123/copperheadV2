@@ -79,7 +79,8 @@ so `vbf` + `ggh` = `bJetVeto`.
 
 - **VH/ttH veto** (`_other_production_veto`), applied to every category except `nocat`:
   - b-jet veto (always on): an event is removed if it has ≥ 2 loose b-tagged jets, or
-    ≥ 1 medium b-tagged jet together with ≥ 2 jets.
+    ≥ 1 medium b-tagged jet, in Run 3 at any jet multiplicity (agreed Run-3 veto; until
+    2026-12-18 only with ≥ 2 jets), in Run 2 only with ≥ 2 jets (AN-19-124).
   - VH veto (only with `do_VH_veto=True`; `get_yields.py` keeps it off): an event is
     also removed if it has a fat jet (`nfatJets_drmuon > 0`) or `MET_pt ≥ 150` GeV.
 - **VBF tag, cut-based** (`_cutbased_vbf_tag`): the `vbf_tag_override` column if the events
@@ -87,9 +88,10 @@ so `vbf` + `ggh` = `bJetVeto`.
 - **VBF tag, transformer** (`_score_vbf_tag`, `--categorizer transformer-score`):
   `transf_vbf_score / (transf_vbf_score + transf_ggh_score)` above `TRANSFORMER_VBF_FRACTION_CUT`.
 
-Mass regions (`_MASS_REGION_WINDOWS`), in GeV: `z-peak` 70–110, `h-peak` 115–135,
-`h-sidebands` 110–115 and 135–150, `signal` = h-sidebands + h-peak (110–150),
-`full` = z-peak + signal (70–150).
+Mass regions (`_MASS_REGION_WINDOWS`), in GeV: `z-peak` 70–110, `h-peak` 120–130,
+`h-sidebands` 110–120 and 130–150, `signal` = h-sidebands + h-peak (110–150),
+`full` = z-peak + signal (70–150). Alternative (default until 2026-12-22): `h-peak-115-135` and
+`h-sidebands-110-115-135-150`.
 
 ## Choosing regions, categories and jet selections
 
@@ -160,8 +162,8 @@ python scripts/count_dimuon_mass_window.py \
 - `--mass-min` / `--mass-max` — window edges in GeV (default `70` / `110`).
 - `--field` — mass branch (default `dimuon_mass`).
 - `--breakdown` — also print a fixed mass-bin distribution table (useful sanity check: the
-  `[115,135)` bin equals `get_yields.py`'s "nocat h-peak", and `[110,115)+[135,150)` equals
-  "nocat h-sidebands").
+  `[115,135)` bin equals `get_yields.py`'s "nocat h-peak-115-135", and `[110,115)+[135,150)` equals
+  "nocat h-sidebands-110-115-135-150").
 
 Example output (2025 data, eras C–G):
 

@@ -10,8 +10,8 @@ from modules.selection import applyRegionCatCuts
 
 ROOT.gROOT.SetBatch(True)
 
-# python plotter/get2Dplots.py --input /depot/cms/users/shar1172/hmm/copperheadV1clean/Run2_nanoAODv12_08June/stage1_output/2018/compacted/vbf_powheg_dipole/0/ --outputTag VBFSignal
-# python plotter/get2Dplots.py --input /depot/cms/users/shar1172/hmm/copperheadV1clean/Run2_nanoAODv12_08June/stage1_output/2018/compacted/dy_VBF_filter/0/ --outputTag DYVBFFilter
+# python plotter/get2Dplots.py --input /depot/cms/users/shar1172/hmm/copperheadV1clean/Run2_nanoAODv12_08June/stage1_output/2018/compacted/vbf_powheg_dipole/0/ --year 2018 --outputTag VBFSignal
+# python plotter/get2Dplots.py --input /depot/cms/users/shar1172/hmm/copperheadV1clean/Run2_nanoAODv12_08June/stage1_output/2018/compacted/dy_VBF_filter/0/ --year 2018 --outputTag DYVBFFilter
 
 def main(args):
     # 1) start Dask
@@ -31,7 +31,8 @@ def main(args):
         process="vbf_powheg_dipole",
         variation="nominal",
         njets_selection="inclusive",
-        do_vbf_filter_study=False
+        do_vbf_filter_study=False,
+        year=args.year,
     )
 
     # read only the variables we need
@@ -111,6 +112,10 @@ if __name__ == "__main__":
     parser.add_argument(
         "--input", required=True,
         help="Parquet input path (can include wildcards)"
+    )
+    parser.add_argument(
+        "--year", required=True,
+        help="Year of the input, e.g. 2018 or 2022preEE (the b-jet veto differs between Run 2 and Run 3)"
     )
     parser.add_argument(
         "--outputTag", default="Test",

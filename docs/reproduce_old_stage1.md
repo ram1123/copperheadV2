@@ -1,5 +1,11 @@
 # Reproducing the Sep22 / Oct23 2022preEE stage-1 productions
 
+!!! warning "Not exact with the current code (22 Dec 2026)"
+    The old electron veto (switch `legacy_electron_veto`) was removed because these reproductions are no longer needed.
+    With the current code both profiles use the new ECAL gap (1.4442 < |η_SC| < 1.566, was 1.44 < |η| < 1.57), and
+    Oct23 has no electron isolation cut (was `pfRelIso03_all` < 0.25). For the old electron veto use commit
+    `a22848e`, with the profiles as they are in that commit. The closure test below predates the removal.
+
 Two older 2022preEE stage-1 productions are still used as references. Since they were made, CMS POG and
 analysis changes (PR #218, #236) changed the selection, the correction payloads and some weights, so the current
 code no longer gives the same events. Two switches profiles reproduce them with the current code, for 2022preEE
@@ -22,12 +28,6 @@ sit at the end of each file.
 
 These settings are opt-in and off unless a profile asks for them, so no other profile changes:
 
-- `legacy_electron_veto` (switch, default `false`): Run 3 takes the Run-2 electron-veto branch of
-  `src/copperhead_processor.py`, i.e. the veto logic before #236: no iso/IP cuts, or with `do_lepton_ip_veto`
-  `pfRelIso03_all < electron_iso_cut` + IP cuts at `electron_pt_cut_lepton_ip_veto`, and the ECAL gap 1.44 < |η| < 1.57
-  on electron η (not 1.4442-1.566 on supercluster η; set for a Run-2 year it restores only this gap, i.e. main's
-  Run-2 veto). The switch alone keeps the
-  current WP80 ID and 10 GeV threshold; the profiles restore WP90 (and Sep22's 20 GeV) with parameter overrides.
 - `legacy_muon_veto` (switch, default `false`): Run 3 without the extra-muon veto of the group selection
   (any further muon with pT > 10, Medium ID, FSR-corrected miniIso < 0.4); neither production had it.
 - `jer_strat: 5` (`src/corrections/jet.py`, `applyStrat4AllEta`): strategy 4 as it was before 2026-11-13,
@@ -44,7 +44,7 @@ event-level formula with MC efficiencies, and the MUO 2025-08-14 / JME 2025-09-2
 | Muon selection on corrected kinematics | on (`muon_id_pt_split: 0` for 2022-23 since the group selection; was 30) | `muon_sel_corrected_kinematics: false`, `muon_id_pt_split: 0` | ✓ | ✓ |
 | Trigger-match ΔR | 0.1 | `muon_trigmatch_dr: 0.4` | ✓ | ✓ |
 | Muon scale/smearing payload | MUO 2026-06-18 | MUO 2025-08-14 (no `RandomSmearing` table, so the old random generator is used) | ✓ | ✓ |
-| Electron veto | WP80, pT > 10, miniIso < 0.4, no IP, gap 1.4442 < \|η_SC\| < 1.566 | `legacy_electron_veto: true`, `electron_id_v12: mvaIso_WP90` | ✓ (no iso/IP, `electron_pt_cut: 20`) | ✓ (pT > 10, `pfRelIso03_all` < 0.25, IP) |
+| Electron veto | WP80, pT > 10, miniIso < 0.4, no IP, gap 1.4442 < \|η_SC\| < 1.566 | `electron_id_v12: mvaIso_WP90`, `do_lepton_iso_veto: false` | partly (`electron_pt_cut: 20`, no iso/IP; ECAL gap not restored) | partly (pT > 10, IP; `pfRelIso03_all` < 0.25 and ECAL gap not restored) |
 | JER strategy | 4 (HE only) | 5 (all \|η\|) | ✓ | ✓ |
 | Extra-muon veto | on (pT > 10, Medium, FSR-corrected miniIso < 0.4) | `legacy_muon_veto: true` | ✓ | ✓ |
 | VBF jet ID | Tight | `jet_id: tightPassLepVeto` | ✓ | ✓ |
