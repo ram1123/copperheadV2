@@ -1910,7 +1910,7 @@ class EventProcessor(processor.ProcessorABC):
             # Gate by branch-title LHA IDs using pdf_supported_lha_ids in switches_official.yaml.
             # Only 103-member NNPDF3.1 symmhessian+as sets (306000/325300) are supported;
             # other sets receive unity weights because they need different prescriptions.
-            # Supported sets with corrupt weights (st_tchannel_*, tt_inclusive_amcatnlo)
+            # Supported sets with corrupt weights (st_t_top/antitop, tt_inclusive_amcatnlo)
             # are excluded in the Run2 dataset YAML.
             pdf_lha_ids = get_pdf_lha_id_range(events)
             logger.debug(f"{dataset} ({year}): LHEPdfWeight LHA IDs {pdf_lha_ids}")

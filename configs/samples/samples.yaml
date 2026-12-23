@@ -65,6 +65,8 @@ background:
                 - st_tw_antitop
                 - st_t_top
                 - st_t_antitop
+                - st_s_top
+                - st_s_antitop
             # Run-3 st_tw_* are 2L2Nu only (Run-2 = NoFullyHadronic); st_tw_*_lnu2q (skip_sample) and st_s_* not added yet.
             processes_per_year: {}
 
