@@ -436,9 +436,20 @@ rule stage1:
 # ---------------------------------------
 # 2) Compact Stage-1 Outputs
 # ---------------------------------------
+def other_years_stage1(wc):
+    # Barrier: no compact until stage-1 of every year is done. An already compacted year ignores pending years,
+    # else a resume would compact it again with its f1_0 deleted.
+    # Rerunning a run_tag compacted before this barrier existed needs --rerun-triggers mtime.
+    markers = [STATEDIR + f"/stage1_{y}_rep{FINAL_REP}.done" for y in YEARS if y != wc.year]
+    if os.path.exists(STATEDIR + f"/stage1_compact_{wc.year}.done"):
+        markers = [m for m in markers if os.path.exists(m)]
+    return ancient(markers)
+
+
 rule stage1Compact:
     input:
-        STATEDIR + f"/stage1_{{year}}_rep{FINAL_REP}.done"
+        STATEDIR + f"/stage1_{{year}}_rep{FINAL_REP}.done",
+        other_years=other_years_stage1,
     output:
         done=STATEDIR + "/stage1_compact_{year}.done",
     log:

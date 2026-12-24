@@ -14,6 +14,9 @@ ledger, plus the prestage JSON's samples not started yet. If the run has stats /
 the per-year expected significance + limit of each jj region (read live from the per-year combine logs
 in the card dir) and the impact / likelihood-scan plots (copied into the page dir, as the web server
 only sees validation/job_status). Read-only: it never touches the jobs. Times in US Eastern.
+The top card merges ALL runs of one run_tag (label_summary): a job counts as done only if its
+state/<run_tag>/*.done marker exists, a stage-1 sample only if its last ledger record is "done", and the
+expected job counts are the largest plan of any of the runs (a resumed run plans only what is left).
 Jobs not yet started appear only in the per-rule counts (snakemake logs them when they start).
 
 workflow/Snakefile's `onstart:` calls `--ensure`, so every real `snakemake` run (not --dry-run /
@@ -31,6 +34,7 @@ Example (start page + server by hand and print the link; what onstart does):
     /work/pixi/global/.pixi/envs/default/bin/python workflow/snakemake_status_page.py --ensure
 """
 import argparse
+import ast
 import hashlib
 import json
 import os
@@ -276,6 +280,7 @@ def dnn_progress(cfg, live_regions=frozenset()):
 
 # stage-1 errors: the cause is at the END of a long WorkItem repr (usermeta holds thousands of PDF sums)
 ERROR_TYPES = [
+    ("Dask cluster lost", re.compile(r"scheduler-connection-lost|Tried sending message after closing|No Dask Gateway clusters")),
     ("worker killed (OOM / segfault)", re.compile(r"KilledWorker|MemoryError|out-of-memory|OOMKilled", re.I)),
     ("XRootD / file access", re.compile(r"XRootD|\[ERROR\] Server|Operation expired|FileNotFoundError|No such file|"
                                         r"Auth(entication)? failed|OSError|KeyInFileError|DeserializationError", re.I)),
@@ -467,19 +472,22 @@ def death_info(state, launch, died_at, jobs):
             "no_error": state == "stopped" and not failed}
 
 
-def build_run(path, proc, now, served, next_start=None, launches=()):
+def run_state(p, live):
+    if live:
+        return "running"
+    if p["failed_exit"] or any(j["status"] == "failed" for j in p["jobs"].values()) and p["steps"][2] < 100:
+        return "failed"
+    if p["steps"][2] == 100 or (p["ended"] and p["steps"][0] == p["steps"][1]):
+        return "finished"
+    return "stopped"  # killed, or pod restarted
+
+
+def build_run(path, proc, now, served, next_start=None, launches=(), past_cmd=""):
     p = parse_log(path)
     if p is None:
         return None
     jobs = sorted(p["jobs"].values(), key=lambda j: j["start"])
-    if proc:
-        state = "running"
-    elif p["failed_exit"] or any(j["status"] == "failed" for j in jobs) and p["steps"][2] < 100:
-        state = "failed"
-    elif p["steps"][2] == 100 or (p["ended"] and p["steps"][0] == p["steps"][1]):
-        state = "finished"
-    else:
-        state = "stopped"  # killed, or pod restarted
+    state = run_state(p, proc)
     log_end = datetime.fromtimestamp(p["mtime"], timezone.utc)
     died_at = log_end
 
@@ -502,7 +510,7 @@ def build_run(path, proc, now, served, next_start=None, launches=()):
     launch = launch_for(utc_from_logname(path), launches)
 
     run_tag = next((m.group(1) for j in jobs if (m := re.match(r"state/([^/]+)/", j["output"]))), "")
-    cmd = proc["cmd"] if proc else ""
+    cmd = proc["cmd"] if proc else past_cmd
     if not run_tag:
         run_tag = (re.search(r"run_tag=(\S+)", cmd) or [None, ""])[1]
     cfg = run_config(cmd)
@@ -949,7 +957,7 @@ def collect(max_runs, days):
                 starts.append(t)
         except OSError:
             continue
-    launches = detached_launches()
+    launches, cmds = detached_launches(), recorded_commands(procs)
     runs, served = [], set()
     for path in paths:
         if len(runs) >= max_runs and path not in procs:
@@ -957,7 +965,7 @@ def collect(max_runs, days):
         t0 = utc_from_logname(path)
         nxt = min((t for t in starts if t0 and t > t0), default=None)
         try:
-            run = build_run(path, procs.get(path), now, served, nxt, launches)
+            run = build_run(path, procs.get(path), now, served, nxt, launches, cmds.get(Path(path).name, ""))
         except (OSError, ValueError):
             continue
         if run:
@@ -970,6 +978,7 @@ def collect(max_runs, days):
             if f.is_file() and f not in served:
                 f.unlink(missing_ok=True)
     return {"generated": et(now), "generated_ts": now.timestamp(), "n_running": len(procs), "runs": runs,
+            "labels": label_summaries(list(dict.fromkeys(r["run_tag"] for r in runs if r["run_tag"])), procs, cmds),
             "proxy": proxy_status(), "dask": dask_clusters()}
 
 
@@ -1014,6 +1023,192 @@ def add_time_across_runs(runs):
                 st["prev_runs"] = hist[name]
                 st["wall_total_s"] = sum(x["wall_s"] for x in hist[name])
                 st["wall_total"] = dur(st["wall_total_s"])
+
+
+# Target rules without an output of their own: not work, so not in the label totals.
+TARGET_RULES = {"all", "plot_all", "all_stage1", "DY_ReRun", "vbf_dnn", "stage23_all", "stats_all"}
+CMDS_FILE = OUT_DIR / "commands.json"
+_parsed, _labels = {}, {}
+
+
+def recorded_commands(procs):
+    """{log name: command line}: snakemake does not log its command, so keep it while the process is alive."""
+    try:
+        cmds = json.loads(CMDS_FILE.read_text())
+    except (OSError, ValueError):
+        cmds = {}
+    new = {Path(path).name: p["cmd"] for path, p in procs.items()}
+    if any(cmds.get(k) != v for k, v in new.items()):
+        cmds.update(new)
+        write_atomic(CMDS_FILE, json.dumps(cmds, indent=1))
+    return cmds
+
+
+def parse_cached(path):
+    st = os.stat(path)
+    sig = (st.st_mtime, st.st_size)
+    if _parsed.get(path, (None,))[0] != sig:
+        _parsed[path] = (sig, parse_log(path))
+    return _parsed[path][1]
+
+
+def runs_by_label(procs):
+    """{run_tag: [(log path, parsed log)]}, oldest first, over every snakemake log on disk."""
+    out = {}
+    for path in map(str, sorted(LOG_DIR.glob("*.snakemake.log"))):
+        try:
+            p = parse_cached(path)
+        except OSError:
+            continue
+        if p is None:
+            continue
+        tag = next((m.group(1) for j in p["jobs"].values() if (m := re.match(r"state/([^/]+)/", j["output"]))), "")
+        if not tag and path in procs:
+            tag = (re.search(r"run_tag=(\S+)", procs[path]["cmd"]) or [None, ""])[1]
+        if tag:
+            out.setdefault(tag, []).append((path, p))
+    return out
+
+
+def marker_rule(name):
+    """Snakefile rule that writes state/<run_tag>/<name>."""
+    key, _, region = classify(name)
+    if key is None:
+        return None
+    if key.startswith("plots_"):
+        return "plots"
+    if key == "plot_run3":
+        return "stage2_plot_run3"
+    if key in STATS_KEYS and region == "combined":
+        return f"{key}_jj_combined"
+    return YEAR_STEP_RULES.get(key, key)
+
+
+def skip_filter():
+    """sample -> skipped?, from configs/skip_stage1_run.py as it is now (for years with no stage-1 log yet)."""
+    lists = {"samples_to_run": [], "samples_to_skip": []}
+    try:
+        for node in ast.parse((REPO / "configs" / "skip_stage1_run.py").read_text()).body:
+            if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") in lists:
+                lists[node.targets[0].id] = ast.literal_eval(node.value)
+    except (OSError, SyntaxError, ValueError):
+        pass
+    run, skip = set(lists["samples_to_run"]), set(lists["samples_to_skip"])
+    return lambda s: s not in run if run else s in skip
+
+
+def label_stage1(tag, year, job, cfg, alive, marker):
+    """One year of the label's stage-1: status per sample from its ledger, whichever run produced it."""
+    s = stage1_details(dict(job, start=datetime.fromtimestamp(0, timezone.utc)), alive) if job else None
+    if s is None or not s["chunks"]:  # rule log gone or cut before the command was printed
+        found = stage1_other_years(dict(cfg, years=[year]), tag, set(), [])
+        if not found:
+            return None
+        s, skipped = found[0], skip_filter()
+        for c in s["chunks"]:
+            if c["status"] == "pending" and skipped(c["sample"]):
+                c["status"] = "skipped"
+    elif alive:  # a running job logs its skipped samples only when it reaches them
+        skipped = skip_filter()
+        for c in s["chunks"]:
+            if c["status"] == "pending" and skipped(c["sample"]):
+                c["status"] = "skipped"
+    samples = {}
+    for c in s["chunks"]:  # worst chunk of a sample wins
+        old = samples.get(c["sample"])
+        if old is None or S1_ORDER[c["status"]] < S1_ORDER[old["status"]]:
+            samples[c["sample"]] = {k: c[k] for k in ("status", "tries", "end", "processed", "expected", "error_type")}
+    counts = {k: sum(v["status"] == k for v in samples.values()) for k in S1_ORDER}
+    need = len(samples) - counts["skipped"]
+    warn = ""
+    if marker and not Path(s["dir"]).is_dir():
+        warn = "done marker exists but the stage-1 output directory is gone"
+    elif marker and counts["done"] < need:
+        warn = f"done marker exists but only {counts['done']}/{need} samples are done"
+    return {"year": year, "dir": s["dir"], "marker": marker, "counts": counts, "need": need, "samples": samples, "warn": warn}
+
+
+def label_summary(tag, entries, procs, cmds):
+    """Everything all runs of one run_tag did together, and what is still missing."""
+    plan, jobs, runs, cfg = {}, {}, [], {}
+    for path, p in entries:
+        live = path in procs
+        state = run_state(p, live)
+        cmd = cmds.get(Path(path).name, "")
+        cfg = run_config(cmd) or cfg
+        n = {"done": 0, "running": 0, "failed": 0, "killed": 0}
+        for rule, total in p["rule_total"].items():
+            if rule not in TARGET_RULES:
+                plan[rule] = max(plan.get(rule, 0), total)
+        for j in sorted(p["jobs"].values(), key=lambda j: j["start"]):
+            if not j["output"]:
+                continue
+            st = j["status"]
+            if st in ("running", "restarting"):
+                st = "running" if live else "done" if state == "finished" else "killed"
+            n[st] += 1
+            name = os.path.basename(j["output"].split(",")[0].strip())
+            jobs[name] = {"name": name, "rule": j["rule"], "status": st, "log": j["log"], "job": j,
+                          "tries": jobs.get(name, {}).get("tries", 0) + j["attempt"]}
+        started = utc_from_logname(path)
+        runs.append({"id": Path(path).name, "started": et(started), "state": state, "planned": sum(v for k, v in p["rule_total"].items() if k not in TARGET_RULES), **n})
+
+    markers = {m.name for m in (REPO / "state" / tag).glob("*.done")}
+    for name in markers - set(jobs):
+        if rule := marker_rule(name):
+            jobs[name] = {"name": name, "rule": rule, "status": "done", "log": "", "tries": 0, "job": None}
+    for name, j in jobs.items():
+        if j["status"] != "running":
+            if name in markers:
+                j["status"] = "done"
+            elif j["status"] == "done":
+                j["status"] = "no marker"  # finished once, but its output was removed since
+
+    rules = []
+    for rule in dict.fromkeys([*plan, *(j["rule"] for j in jobs.values())]):
+        mine = [j["status"] for j in jobs.values() if j["rule"] == rule]
+        done, running = mine.count("done"), mine.count("running")
+        bad = len(mine) - done - running
+        total = max(plan.get(rule, 0), len(mine))
+        rules.append({"rule": rule, "total": total, "done": done, "running": running, "bad": bad, "pending": total - len(mine)})
+
+    stage1, guessed = [], False
+    if any(r["rule"] == "stage1" for r in rules):
+        s1jobs = {classify(n)[1]: j for n, j in jobs.items() if j["rule"] == "stage1"}
+        if not cfg:  # command of the runs not recorded: assume the default config
+            cfg, guessed = run_config("snakemake"), True
+        cfg = dict(cfg, run_tag=tag)
+        for year in sorted({str(y) for y in cfg.get("years") or []} | set(s1jobs), key=year_key):
+            j = s1jobs.get(year)
+            marks = any(m.startswith(f"stage1_{year}_rep") for m in markers)
+            if s := label_stage1(tag, year, j["job"] if j and j["log"] else None, cfg, bool(j) and j["status"] == "running", marks):
+                s["job"] = j["status"] if j else "pending"
+                s["compact"] = jobs.get(f"stage1_compact_{year}.done", {}).get("status", "pending")
+                s["plots_done"] = sum(1 for x in jobs.values() if x["rule"] == "plots" and x["status"] == "done" and classify(x["name"])[1] == year)
+                stage1.append(s)
+    total, done = sum(r["total"] for r in rules), sum(r["done"] for r in rules)
+    s_need, s_done = sum(s["need"] for s in stage1), sum(s["counts"]["done"] for s in stage1)
+    return {"run_tag": tag, "runs": runs[::-1], "rules": rules, "stage1": stage1, "years_guessed": guessed,
+            "jobs_total": total, "jobs_done": done, "samples_total": s_need, "samples_done": s_done,
+            "running": any(r["state"] == "running" for r in runs),
+            "complete": total > 0 and done == total and s_done == s_need and not any(s["warn"] for s in stage1),
+            "bad_jobs": [{k: j[k] for k in ("name", "rule", "status", "tries", "log")} for j in jobs.values() if j["status"] not in ("done", "running")]}
+
+
+def label_summaries(tags, procs, cmds):
+    """label_summary per tag; a label with no live run is recomputed at most every 2 min."""
+    groups, out = runs_by_label(procs), []
+    for tag in tags:
+        entries = groups.get(tag)
+        if not entries:
+            continue
+        live = any(path in procs for path, _ in entries)
+        t, old_live, cached = _labels.get(tag, (0, None, None))
+        if live or old_live or time.time() - t > 120:
+            cached = label_summary(tag, entries, procs, cmds)
+            _labels[tag] = (time.time(), live, cached)
+        out.append(cached)
+    return out
 
 
 def write_atomic(path, text):
