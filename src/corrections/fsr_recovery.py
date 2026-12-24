@@ -66,7 +66,7 @@ def fsr_recoveryV1(df, max_dr=None, iso_round2=False):
     """
     FSR recovery on df.Muon (pt = ScaRe-corrected). max_dr: also require dR(muon, photon) < max_dr
     (NanoAOD associates within 0.5). iso_round2 (group round-2 recipe): absolute iso sums = relative iso
-    x NanoAOD pT (Muon.pt_nano), photon removed only inside the cone, denominator = corrected pT
+    x NanoAOD pT (Muon.pt_raw), photon removed only inside the cone, denominator = corrected pT
     (ScaRe muon + photon, or ScaRe muon alone without a recovered photon).
     """
     _, _, dr_fsr = delta_r_V1(df.Muon.eta, df.Muon.matched_fsrPhoton.eta, df.Muon.phi, df.Muon.matched_fsrPhoton.phi)
@@ -123,7 +123,7 @@ def fsr_recoveryV1(df, max_dr=None, iso_round2=False):
     # print(f"type(phi): {(phi.type)}")
     # print(f"type(mass): {(mass.type)}")
     if iso_round2:
-        pt_abs = df.Muon.pt_nano  # NanoAOD relative isos are normalised to this pT
+        pt_abs = df.Muon.pt_raw  # NanoAOD relative isos are normalised to this pT
         fsr_pt_iso = ak.where(ak.fill_none(dr_fsr < ISO_CONE_R04, False), df.Muon.matched_fsrPhoton.pt, 0.0)
         iso = (df.Muon.pfRelIso04_all * pt_abs - fsr_pt_iso) / pt
         iso_nofsr = df.Muon.pfRelIso04_all * pt_abs / df.Muon.pt

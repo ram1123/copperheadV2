@@ -1194,8 +1194,8 @@ class EventProcessor(processor.ProcessorABC):
         #              If BS constrained muon variables are present.
         # --------------------------------------------------------
         # NanoAOD pT, the pT the NanoAOD relative isolations refer to. Not pt_bsc: that is saved after the
-        # beam-spot constraint (BSC) below, so it equals pt_nano only for muons without BSC
-        events["Muon", "pt_nano"] = events.Muon.pt
+        # beam-spot constraint (BSC) below, so it equals pt_raw only for muons without BSC
+        events["Muon", "pt_raw"] = events.Muon.pt
         doing_BS_correction = self.config["switches"]["do_beamConstraint"]
         if self.config["switches"]["do_beamConstraint"] and ("bsConstrainedChi2" in events.Muon.fields): # beamConstraint overrides geofit
             logger.debug("doing beam constraint!")
