@@ -15,13 +15,30 @@ Snakefile's `onstart:` and prints its link:
 https://cms.geddes.rcac.purdue.edu/user/<your-user>/proxy/8765/snakemake/
 ```
 
-Open it in a browser that is logged into the AF JupyterHub (the proxy uses the hub login). It shows,
-per Snakemake run: per-rule progress, the year × jj-region stage2 → stage3 grid, a job table with log
-tails, recent events, stats results, and for every `stage1` job a per-sample chunk table (state,
-tries, start/end, wall time, events processed / expected, error text) read from
-`<stage1_output>/<year>/_status/job_status.jsonl`. The page re-reads its data every 15 s; the
+Open it in a browser that is logged into the AF JupyterHub (the proxy uses the hub login). Top to bottom:
+
+- **Headline**: "Running …", "Everything ran" or "Stopped before everything ran", with progress per pipeline step.
+- **Needs attention**: only shown when there is a real problem (failed samples by error type, stalled log,
+  lost cluster, expiring proxy). While a run is live, failures from earlier runs are "will be retried", not problems.
+- **Stage-1 samples**: one row per year, one square per sample; hover a square for its events, time and tries,
+  click a year for the table read from `<stage1_output>/<year>/_status/job_status.jsonl`.
+- **Results** (significance, limits, scans, impacts), once the run has statistics jobs.
+- **Details**, folded: run history (click a run to inspect it), jobs with log tails, step grids, DNN training,
+  sample errors, settings and command.
+
+The page re-reads its data every 15 s; the
 generator stops itself after 2 h with no snakemake running. Disable it for one run with
 `--config status_page=False`.
+
+The headline, the problems and the sample rows merge **all runs with the same `run_tag`** as the selected run, so one place
+answers "did everything run?": jobs done / expected per rule, stage-1 samples per year, a sample × year
+grid. It says "everything ran" only when every expected job has its
+`state/<run_tag>/*.done` marker and every non-skipped sample's last ledger record is `done`. Expected job
+counts are the largest plan of any of the runs, because a resumed run plans only what is left. Years come
+from the run's command line, which the generator records in `validation/job_status/snakemake/commands.json`
+while the run is alive; for a run it never saw, they come from `workflow/config.yaml` and the card says so.
+
+The link at the top right opens the dashboard of each running Dask Gateway cluster (looked up every 60 s).
 
 Start it by hand (e.g. to look at finished runs, or after the pod restarted), from the repo root:
 

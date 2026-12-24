@@ -1,9 +1,10 @@
-# REPRODUCTION ONLY (2022preEE): reproduce Run3_nanoAODv12_FilterEvents_Oct23_tightPassLepVeto_OfficialRecomendation_IPAdditionalLepVeto_Systematics (a5cf0cf) with the current code.
-# Generated from switches_official_lepton_ip_veto_systematics.yaml: 2022preEE values marked '# REPRO' changed, legacy_electron_veto added,
+# REPRODUCTION ONLY (2022preEE): reproduce Run3_nanoAODv12_FilterEvents_Oct23_tightPassLepVeto_OfficialRecomendation_IPAdditionalLepVeto_Systematics (a5cf0cf).
+# NOT EXACT with the current code: the old electron veto (ECAL gap, pfRelIso03_all) was removed. The last commit with it is a22848e (closure not rerun there).
+# Generated from switches_official_lepton_ip_veto_systematics.yaml: 2022preEE values marked '# REPRO' changed,
 # parameter overrides at the end. Other years identical to the source profile.
 # What is and is not restored, and the closure test: docs/reproduce_old_stage1.md.
 switches:
-    legacy_electron_veto: # Run 3 uses the Run-2 (main, pre-#236) electron veto: no iso/IP cuts at electron_pt_cut, or with do_lepton_ip_veto pfRelIso03_all < electron_iso_cut + IP at electron_pt_cut_lepton_ip_veto. The switch alone keeps the current WP80 / 10 GeV; WP90 (and Sep22's 20 GeV) come from the parameter overrides at the end. Reproduction only.
+    legacy_muon_veto: # Run 3 without the group extra-muon veto (pT > 10, Medium, FSR-corrected miniIso < 0.4); the original productions had none # REPRO
         '2016preVFP': false
         '2016postVFP': false
         '2017': false
@@ -27,12 +28,24 @@ switches:
         "2024": false
         "2025": false
         "2026": false
-    do_lepton_ip_veto: # muon IP cut + exactly-2-loose-muons veto (configs/parameters/muon.yaml); Run 2: also the electron iso/IP veto cuts (pT > 10 GeV), as on main; the Run-3 electron veto does not depend on this switch (REPRO: except with legacy_electron_veto, where it switches the iso/IP cuts and the pT threshold)
+    do_lepton_ip_veto: # default off. On: muon IP cut + exactly-2-loose-muons veto (configs/parameters/muon.yaml) + electron-veto IP cuts (configs/parameters/electron.yaml), all years
         '2016preVFP': true
         '2016postVFP': true
         '2017': true
         '2018': true
         '2022preEE': true
+        '2022postEE': true
+        "2023": true
+        "2023BPix": true
+        "2024": true
+        "2025": true
+        "2026": true
+    do_lepton_iso_veto: # electron veto: miniPFRelIso_all < electron_miniiso_cut (0.4). Group Run-3 selection: on for Run 3, off for Run 2. The Run-3 extra-muon veto always has its own miniIso cut
+        '2016preVFP': false
+        '2016postVFP': false
+        '2017': false
+        '2018': false
+        '2022preEE': false # REPRO: the original production had no miniIso cut in the electron veto
         '2022postEE': true
         "2023": true
         "2023BPix": true
@@ -236,13 +249,13 @@ switches:
         '2016postVFP': false
         '2017': false
         '2018': false
-        '2022preEE': true
-        '2022postEE': true
-        "2023": true
-        "2023BPix": true
-        "2024": true
-        "2025": true
-        "2026": true
+        '2022preEE': true # REPRO: event mode (source profile: jet mode, group selection)
+        '2022postEE': false
+        "2023": false
+        "2023BPix": false
+        "2024": false
+        "2025": false
+        "2026": false
     do_met_xy_correction: # PuppiMET xy-shift (phi modulation) correction, see src/corrections/met_xy_correction.py
         # Full Run 2 UL enabled (implement-met-phi-modulation-correction task,
         # Run3 is not implemented (no sourced coefficients).
@@ -262,13 +275,13 @@ switches:
         '2016postVFP': false
         '2017': false
         '2018': false
-        '2022preEE': false
-        '2022postEE': false
-        "2023": false
-        "2023BPix": false
-        "2024": false
-        "2025": false
-        "2026": false
+        '2022preEE': false # REPRO: event mode (source profile: jet mode, group selection)
+        '2022postEE': true
+        "2023": true
+        "2023BPix": true
+        "2024": true
+        "2025": true
+        "2026": true
     do_jet_horn_ptcut: # Applies ONLY to the HE region (2.5 < |eta| <= 3.0, see jetHorn_region in
         # jet_loop) -- it never touches HF (3 < |eta| < 5) regardless of value.
         # Official JME per-year/per-region guidance ("Mitigation techniques", Anna Benecke slide 14):
@@ -639,5 +652,13 @@ jet_veto_maps:
     2022preEE: /cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/2025-09-23/jetvetomaps.json.gz
 jetpuid_sf_file:
     2022preEE: /cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/2025-09-23/jetid.json.gz
+jet_id: # tightPassLepVeto, as in the original production (Run-3 default is now tight, group selection)
+    2022preEE: tightPassLepVeto
+muon_fsr_max_dr: # NanoAOD FSR association only (dR < 0.5), as in the original production (group round 2: 0.4)
+    2022preEE: null
+muon_fsr_iso_round2: # previous FSR iso/miniIso convention, as in the original production
+    2022preEE: false
+muon_scare_pt_min: # muonscarekit default, as in the original production (group: 20)
+    2022preEE: 26.0
 # NOT restored for Oct23 (code, no switch): fixedWP b-tag SFs (do_btag_wgt above); muon pT outlier guard in
 # MuonScaRe.py.

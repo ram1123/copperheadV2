@@ -92,6 +92,7 @@ def main():
         variation=args.variation,
         do_vbf_filter_study=args.do_vbf_filter_study,
         do_VH_veto=args.do_VH_veto,
+        year=args.year,
     )
 
     # ------------------------------------------------------------

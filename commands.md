@@ -56,6 +56,21 @@ JJ_ETA_REGION=jj_both_central WITH_VARIATIONS=1 bash run_stats_pipeline_VBF.sh \
  time MODEL_YEARS="2022preEE,2022postEE,2023,2023BPix,2024,2025,2026" JJ_ETA_REGION=jj_both_central WITH_VARIATIONS=1 bash run_stats_pipeline_VBF.sh -c configs/datasets/dataset_nanoAODv12_run3.yaml          -v 12 -l Run3_nanoAODv12_FilterEvents_Aug30_tightPassLepVeto_OfficialRecomendation_Systematics          -y "2022preEE,2022postEE,2023,2023BPix,2024,2025,2026,Run3" -m 7
 ```
 
+# 15 December 2026
+
+```bash
+cd /work/projects/hmm/shar1172/copperhead_groupRun3Sel
+snakemake -s workflow/Snakefile all_stage1 -j 2 --resources gateway=1 --rerun-incomplete \
+  --restart-times 3 --latency-wait 60 --forcerun stage1
+
+cd /work/projects/hmm/shar1172/copperhead_groupRun3Sel
+export CONDA_OVERRIDE_CUDA=12.4
+./run_in_pixi.sh default python scripts/sync_group_comparison_hists.py \
+    --label Run3_nanoAODv15_FilterJets_Dec14_UsingBaseline_NoSyst --year 2024 --binning binning.json --workers 16  
+
+
+
+```
 # 12 October 2026
 
 ```bash
