@@ -76,7 +76,7 @@ years:
                     golden_json_official: null
 
         DY:
-            dy_VBF_filter:
+            dy_VBF_filter_aMCatNLO:
                 skip_sample: False
                 datasets:
                     -  /eos/purdue/store/user/rasharma/customNanoAODv15/hadded/UL2017/DYJets_NanoAOD/
@@ -179,7 +179,7 @@ years:
                 references:
                     - null
 
-            dy_PtZ_0To50:
+            dy_PtZ_0To50_aMCatNLO:
                 skip_sample: True
                 datasets:
                     - /DYJetsToLL_LHEFilterPtZ-0To50_MatchEWPDG20_TuneCP5_13TeV-amcatnloFXFX-pythia8/RunIISummer20UL17NanoAODv15-150X_mc2017_realistic_v1-v1/NANOAODSIM
@@ -192,7 +192,7 @@ years:
                 references:
                     - null
 
-            dy_PtZ_50To100:
+            dy_PtZ_50To100_aMCatNLO:
                 skip_sample: True
                 datasets:
                     - /DYJetsToLL_LHEFilterPtZ-50To100_MatchEWPDG20_TuneCP5_13TeV-amcatnloFXFX-pythia8/RunIISummer20UL17NanoAODv15-150X_mc2017_realistic_v1-v1/NANOAODSIM
@@ -205,7 +205,7 @@ years:
                 references:
                     - null
 
-            dy_PtZ_100To250:
+            dy_PtZ_100To250_aMCatNLO:
                 skip_sample: True
                 datasets:
                     - /DYJetsToLL_LHEFilterPtZ-100To250_MatchEWPDG20_TuneCP5_13TeV-amcatnloFXFX-pythia8/RunIISummer20UL17NanoAODv15-150X_mc2017_realistic_v1-v1/NANOAODSIM
@@ -218,7 +218,7 @@ years:
                 references:
                     - null
 
-            dy_PtZ_250To400:
+            dy_PtZ_250To400_aMCatNLO:
                 skip_sample: True
                 datasets:
                     - /DYJetsToLL_LHEFilterPtZ-250To400_MatchEWPDG20_TuneCP5_13TeV-amcatnloFXFX-pythia8/RunIISummer20UL17NanoAODv15-150X_mc2017_realistic_v1-v1/NANOAODSIM
@@ -231,7 +231,7 @@ years:
                 references:
                     - null
 
-            dy_PtZ_400To650:
+            dy_PtZ_400To650_aMCatNLO:
                 skip_sample: True
                 datasets:
                     - /DYJetsToLL_LHEFilterPtZ-400To650_MatchEWPDG20_TuneCP5_13TeV-amcatnloFXFX-pythia8/RunIISummer20UL17NanoAODv15-150X_mc2017_realistic_v1-v1/NANOAODSIM
@@ -244,7 +244,7 @@ years:
                 references:
                     - null
 
-            dy_PtZ_650ToInf:
+            dy_PtZ_650ToInf_aMCatNLO:
                 skip_sample: True
                 datasets:
                     - /DYJetsToLL_LHEFilterPtZ-650ToInf_MatchEWPDG20_TuneCP5_13TeV-amcatnloFXFX-pythia8/RunIISummer20UL17NanoAODv15-150X_mc2017_realistic_v1-v1/NANOAODSIM
@@ -700,7 +700,7 @@ years:
             golden_json_official: null
 
       DY:
-        dy_VBF_filter:
+        dy_VBF_filter_aMCatNLO:
             skip_sample: False
             datasets:
                 - /eos/purdue/store/user/rasharma/customNanoAODv15/hadded/UL2018/DYJets_NanoAOD/
@@ -784,7 +784,7 @@ years:
           filter_efficiency: null
           references: [null]
 
-        dy_PtZ_0To50:
+        dy_PtZ_0To50_aMCatNLO:
           skip_sample: True
           datasets: []
           note: Missing in samples.md for 2018 UL
@@ -794,7 +794,7 @@ years:
           filter_efficiency: null
           references: [null]
 
-        dy_PtZ_50To100:
+        dy_PtZ_50To100_aMCatNLO:
           skip_sample: True
           datasets: []
           note: Missing in samples.md for 2018 UL
@@ -804,7 +804,7 @@ years:
           filter_efficiency: null
           references: [null]
 
-        dy_PtZ_100To250:
+        dy_PtZ_100To250_aMCatNLO:
           skip_sample: True
           datasets: []
           note: Missing in samples.md for 2018 UL
@@ -814,7 +814,7 @@ years:
           filter_efficiency: null
           references: [null]
 
-        dy_PtZ_250To400:
+        dy_PtZ_250To400_aMCatNLO:
           skip_sample: True
           datasets: []
           note: Missing in samples.md for 2018 UL
@@ -824,7 +824,7 @@ years:
           filter_efficiency: null
           references: [null]
 
-        dy_PtZ_400To650:
+        dy_PtZ_400To650_aMCatNLO:
           skip_sample: True
           datasets: []
           note: Missing in samples.md for 2018 UL
@@ -834,7 +834,7 @@ years:
           filter_efficiency: null
           references: [null]
 
-        dy_PtZ_650ToInf:
+        dy_PtZ_650ToInf_aMCatNLO:
           skip_sample: True
           datasets: []
           note: Missing in samples.md for 2018 UL
@@ -1169,7 +1169,7 @@ years:
             golden_json_official: null
 
       DY:
-        dy_VBF_filter:
+        dy_VBF_filter_aMCatNLO:
             skip_sample: False
             datasets:
                 -  /eos/purdue/store/user/rasharma/customNanoAODv15/hadded/UL2016/DYJets_NanoAOD/
@@ -1568,7 +1568,7 @@ years:
             golden_json_official: null
 
       DY:
-        dy_VBF_filter:
+        dy_VBF_filter_aMCatNLO:
             skip_sample: False
             datasets:
                 - /eos/purdue/store/user/rasharma/customNanoAODv15/hadded/UL2016APV/DYJets_NanoAOD

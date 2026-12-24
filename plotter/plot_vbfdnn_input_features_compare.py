@@ -336,7 +336,7 @@ def main():
 
     file_map = {
         "signal": f"{base}/{args.year}/compacted/vbf_powheg_dipole/0/*.parquet",
-        "dy": f"{base}/{args.year}/compacted/dyTo2L_M-50_incl/0/*.parquet",
+        "dy": f"{base}/{args.year}/compacted/dyTo2L_M-50_incl_aMCatNLO/0/*.parquet",
         "tt_sl": f"{base}/{args.year}/compacted/ttjets_sl/0/*.parquet",
         "tt_dl": f"{base}/{args.year}/compacted/ttjets_dl/0/*.parquet",
         "ewk_lljj": f"{base}/{args.year}/compacted/ewk_lljj/0/*.parquet",

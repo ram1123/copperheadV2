@@ -49,9 +49,9 @@ for Year in Years:
         if nanoAODv == "v15": file50 = "dyTo2L_M-50_aMCatNLO/*/*.parquet" # v15
         else: file50 = "dy_M-50_MiNNLO/*/*.parquet"
     else:
-        file50 = "dyTo2Mu_M-50_aMCatNLO/*/*.parquet" if Year == "2024" else "dyTo2L_M-50_incl/*/*.parquet"
+        file50 = "dyTo2Mu_M-50_aMCatNLO/*/*.parquet" if Year == "2024" else "dyTo2L_M-50_incl_aMCatNLO/*/*.parquet"
 
-    fileVBF       = "dy_VBF_filter/*/*.parquet"
+    fileVBF       = "dy_VBF_filter_aMCatNLO/*/*.parquet"
     mjj_threshold = 350.0 if is_run2(Year) else 300.0
 
     # ── READ ──────────────────────────────────────────────────────────────────

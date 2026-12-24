@@ -40,6 +40,7 @@ from modules import selection
 from modules.dask_utils import enable_safe_coffea_progress, get_dask_client
 from modules.utils import get_compacted_path, logger, fillEventNans
 from modules.sample_config import get_bkg_sig_dicts
+from modules.stage1_checks import check_dy_folder_names
 from modules.systematics import (  # noqa: F401
     discover_shape_systs,
     feature_name_for_variation,
@@ -372,7 +373,7 @@ def getFoldFilter(events, fold_vals, nfolds):
 
 def dy_vbf_filter_is_available(stage1_path, year, sample_config):
     """Return True when DY VBF-filter samples exist in config and on disk."""
-    direct_files = glob.glob(str(stage1_path / "dy_VBF_filter" / "*" / "*.parquet"))
+    direct_files = glob.glob(str(stage1_path / "dy_VBF_filter*" / "*" / "*.parquet"))
     if direct_files:
         logger.info(
             "Detected dy_VBF_filter with %d parquet files.",
@@ -1176,6 +1177,8 @@ if __name__ == "__main__":
         if not os.path.exists(stage1_path):
             logger.critical(f"Stage1 path {stage1_path} does not exist! Exiting!")
             raise FileNotFoundError(f"Stage1 path {stage1_path} does not exist! Run the compaction script first.")
+
+        check_dy_folder_names(stage1_path)
 
         if dy_vbf_filter_is_available(stage1_path, year, args.sample_config):
             if not args.do_vbf_filter_study:
