@@ -13,7 +13,8 @@ The model separates ggH (label 1) from VBF (label 0) signal MC:
 
 | | |
 | --- | --- |
-| events | h-peak (`115 <= dimuon_mass < 135`), after the b-tag veto; no njets requirement |
+| events | `115 <= dimuon_mass < 135` (wider than the analysis `h-peak`, 120–130), after the b-tag veto; no njets requirement |
+| b-tag veto | the analysis one (category `bJetVeto` of `applyRegionCatCuts`): ≥ 2 loose, or ≥ 1 medium b-jet (Run 2: medium only with ≥ 2 jets) |
 | inputs | five object tokens (mu1, mu2, dimuon, jet1, jet2), global features (htsoft2, htsoft5, MET, njets), year embedding |
 | kinematics | nominal only, so the score does not move with JES/JER |
 | folds | 4, from a hash of (year, sample, run, lumi, event); model `k` never trains on fold `k` |
@@ -112,8 +113,9 @@ python -m MVA_training.transformer_binary.ray_train status --job <job id>       
 `--max-workers` is the number of GPU workers (one per job; each `--cpus 8 --ram-gb 32` by default). The cluster starts
 with the GPUs free at the time; the other tasks wait for one.
 
-The job first caches the selected signal events in `<out>/data_cache/signal_<hash>.npz`, once per (stage1, years);
-delete it if the inputs change under the same path. Every epoch is checkpointed (`last_epoch.pt`), and a pre-empted
+The job first caches the selected signal events in `<out>/data_cache/signal_<hash>.npz`, once per (stage1, years, selection);
+delete it if the inputs change under the same path. Change `SELECTION_TAG` in `features.py` together with the training
+selection, so that older caches and checkpoints are not reused; also use a new `--out` for an HPO study then. Every epoch is checkpointed (`last_epoch.pt`), and a pre-empted
 task resumes from it (up to 5 retries). Resuming into an `out` written with other settings is an error: use a new
 `out` per configuration. On the Run-2 signal sample (about 5M events) an epoch took about 2 minutes and a fold 20–30
 epochs.
@@ -152,7 +154,7 @@ python -m MVA_training.transformer_binary.ray_score submit --stage1 <stage1_outp
     --out-root <scored root>/stage1_output --out-subdir compacted --mass-window 110,150
 ```
 
-Then derive the cutoff on the scored copy with `cutoff_scan.py` (significance, h-sideband data/MC flatness and
+Then derive the cutoff on the scored copy with `cutoff_scan.py` (significance, sideband data/MC flatness and
 background-yield floor per cutoff; details in the script's docstring) and write it into `cutoff.run2` or
 `cutoff.run3` of `transformer_categorizer.yaml`. The scan is set up for Run 2: its default years
 (`cutoff_scan.years`) and reference significances (`cutoff_scan.combine_reference`, from mva-categorizer-10) are
@@ -163,6 +165,11 @@ cutoff.
 python -m MVA_training.transformer_binary.cutoff_scan --scored <scored root>/stage1_output --out <scan dir> \
     --years 2016preVFP,2016postVFP,2017,2018 --weight analysis
 ```
+
+The scan's mass regions are `cutoff_scan.regions`: 115–135 GeV and its sidebands (110–115, 135–150), with which
+`cutoff.run2` was derived. The analysis defaults are now `h-peak` 120–130 and `h-sidebands` 110–120, 130–150; to scan
+with those, change `regions`, derive a new cutoff and update `combine_reference`. The backgrounds come from the current
+`samples.yaml` (now also `ttjets_fh`, `st_s_*`), so a rerun need not give exactly 0.088.
 
 The Run-3 cutoff (`cutoff.run3`) is still `null`. Nothing on `main` reads `cutoff` yet: stage-2 categorisation
 with this score (and the VBF DNN trained in that channel) is on green-cabbage's

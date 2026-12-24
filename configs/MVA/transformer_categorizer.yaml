@@ -46,9 +46,12 @@ hpo:
 
 # cutoff_scan.py (mva-categorizer-10 method, see its docstring).
 cutoff_scan:
+  # modules/selection.py mass regions. The 115-135 pair is what cutoff.run2 was derived with; the analysis defaults are
+  # now h-peak (120-130) / h-sidebands: switching to them needs a new cutoff and new combine_reference values.
+  regions: {peak: h-peak-115-135, sidebands: h-sidebands-110-115-135-150}
   years: ["2016postVFP", "2016preVFP", "2017", "2018"]
   background_groups: [DY, TT, ST, EWK, VV, VVV]  # significance background (no DYVBF, as mva-10)
-  check_groups: [DY, TT, ST, EWK]  # MC of the h-sideband data/MC flatness gate and yield floor
+  check_groups: [DY, TT, ST, EWK]  # MC of the sideband data/MC flatness gate and yield floor
   check_variables:  # name: [lo, hi, n_bins]; gated by the flatness check
     dimuon_pt: [0, 300, 31]
     dimuon_rapidity: [-2.5, 2.5, 50]

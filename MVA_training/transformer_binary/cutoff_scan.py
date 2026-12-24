@@ -3,9 +3,10 @@
 Transformer cutoff scan (mva-categorizer-10 "constrained best"), Run-2 years summed; settings and sample groups in
 configs/MVA/transformer_categorizer.yaml (cutoff_scan). Within the b-tag veto: VBF = score < cutoff, ggH otherwise.
 Per cutoff, relative to the cut-based categories (applyRegionCatCuts):
-  * significance (h-peak MC): Z = S/sqrt(B) per category; Z_combine = hypot(R_ggH*ref_ggH, R_VBF*ref_VBF)
-  * flatness (h-sidebands, VBF): data/MC-ratio chi2/ndof per check variable <= reference + k_sigma*sqrt(2/ndof)
-  * yield floor (h-sidebands): VBF-category check-MC yield >= the cut-based one
+  * significance (peak-region MC): Z = S/sqrt(B) per category; Z_combine = hypot(R_ggH*ref_ggH, R_VBF*ref_VBF)
+  * flatness (sideband region, VBF): data/MC-ratio chi2/ndof per check variable <= reference + k_sigma*sqrt(2/ndof)
+  * yield floor (sideband region): VBF-category check-MC yield >= the cut-based one
+Mass regions: cutoff_scan.regions in the yaml (names from modules/selection.py).
 Selected: the highest Z_combine passing all three. --weight mva10 removes the Z-pT weight; analysis = wgt_nominal.
 
 Usage (repo root, PYTHONPATH=$PWD):
@@ -31,6 +32,7 @@ CFG = config.section("cutoff_scan")
 CHECK_VARIABLES = {name: tuple(binning) for name, binning in CFG["check_variables"].items()}
 REPORT_ONLY = {name: tuple(binning) for name, binning in CFG["report_only"].items()}
 COMBINE_REFERENCE = CFG["combine_reference"]
+PEAK, SIDEBANDS = CFG["regions"]["peak"], CFG["regions"]["sidebands"]  # modules/selection.py mass regions
 K_SIGMA = float(CFG["k_sigma"])
 CUTOFFS = np.linspace(0.0, 1.0, int(CFG["n_grid"]) + 1)  # VBF = score < CUTOFFS[i] = score bins 0..i-1
 SCORE = selection.transformer_score_field()
@@ -68,7 +70,7 @@ def load(scored, year, sample, role, weight_mode="mva10"):
         if weight_mode == "mva10" and "separate_wgt_zpt" in events.fields:
             weight = weight / ak.fill_none(events["separate_wgt_zpt"], 1.0)
         frame["weight"] = ak.to_numpy(weight).astype(np.float64)
-    for region in ("h-peak", "h-sidebands"):
+    for region in (PEAK, SIDEBANDS):
         for category in ("vbf", "ggh", "bJetVeto"):
             kept = selection.applyRegionCatCuts(events, category=category, region_name=region, process=sample,
                                                 variation="nominal", year=year)
@@ -141,9 +143,9 @@ def main():
     score, weight = ev[SCORE].to_numpy(), ev["weight"].to_numpy()
     is_ggh_sig, is_vbf_sig = (ev["signal_class"] == "ggH").to_numpy(), (ev["signal_class"] == "VBF").to_numpy()
     is_bkg, is_check_mc, is_data = (ev[c].to_numpy(dtype=bool) for c in ("is_bkg", "is_check_mc", "is_data"))
-    peak, side = ev["h-peak|bJetVeto"].to_numpy(), ev["h-sidebands|bJetVeto"].to_numpy()
+    peak, side = ev[f"{PEAK}|bJetVeto"].to_numpy(), ev[f"{SIDEBANDS}|bJetVeto"].to_numpy()
 
-    # ---- significance (h-peak MC) ----
+    # ---- significance (peak-region MC) ----
     scan = pd.DataFrame({"cutoff": CUTOFFS})
     totals = {}
     for name, mask in (("S_ggH", is_ggh_sig), ("S_VBF", is_vbf_sig), ("B", is_bkg)):
@@ -158,9 +160,9 @@ def main():
         return float(weight[mask & ev[f"{region}|{category}"].to_numpy()].sum())
 
     ref = {
-        "S_ggH_gghcat": ref_yield(is_ggh_sig, "h-peak", "ggh"), "B_gghcat": ref_yield(is_bkg, "h-peak", "ggh"),
-        "S_VBF_vbfcat": ref_yield(is_vbf_sig, "h-peak", "vbf"), "B_vbfcat": ref_yield(is_bkg, "h-peak", "vbf"),
-        "S_ggH_vbfcat": ref_yield(is_ggh_sig, "h-peak", "vbf"),
+        "S_ggH_gghcat": ref_yield(is_ggh_sig, PEAK, "ggh"), "B_gghcat": ref_yield(is_bkg, PEAK, "ggh"),
+        "S_VBF_vbfcat": ref_yield(is_vbf_sig, PEAK, "vbf"), "B_vbfcat": ref_yield(is_bkg, PEAK, "vbf"),
+        "S_ggH_vbfcat": ref_yield(is_ggh_sig, PEAK, "vbf"),
     }
     ref["Z_ggH"] = ref["S_ggH_gghcat"] / np.sqrt(ref["B_gghcat"])
     ref["Z_VBF"] = ref["S_VBF_vbfcat"] / np.sqrt(ref["B_vbfcat"])
@@ -174,8 +176,8 @@ def main():
     scan["ggh_signal_into_vbf"] = scan["S_ggH_vbfcat"] / totals["S_ggH"]
     ref_z_combine = float(np.hypot(COMBINE_REFERENCE["ggH"], COMBINE_REFERENCE["VBF"]))
 
-    # ---- data/MC flatness and yield floor (h-sidebands) ----
-    ref_side_vbf = side & ev["h-sidebands|vbf"].to_numpy()
+    # ---- data/MC flatness and yield floor (sideband region) ----
+    ref_side_vbf = side & ev[f"{SIDEBANDS}|vbf"].to_numpy()
     ref_flat = {}
     for var, binning in {**CHECK_VARIABLES, **REPORT_ONLY}.items():
         values = ev[var].to_numpy()
@@ -209,7 +211,7 @@ def main():
     summary = {
         "reference": {**ref, "Z_combine": ref_z_combine, "sidebands_vbf_mc_yield_floor": ref_floor,
                       "flatness": {v: {"chi2_per_ndof": c, "ndof": n} for v, (c, n) in ref_flat.items()}},
-        "weight": args.weight, "n_cutoffs": len(scan), "n_valid": int(scan["valid"].sum()),
+        "regions": {"peak": PEAK, "sidebands": SIDEBANDS}, "weight": args.weight, "n_cutoffs": len(scan), "n_valid": int(scan["valid"].sum()),
         "n_passing_flatness": int((scan["valid"] & scan["flatness_ok_all_vars"]).sum()),
         "n_passing_yield_floor": int(scan["bkg_yield_ok"].sum()), "n_eligible": int(len(eligible)),
         "eligible_band": [float(eligible["cutoff"].min()), float(eligible["cutoff"].max())] if len(eligible) else None,

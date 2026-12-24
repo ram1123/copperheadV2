@@ -6,6 +6,7 @@ Nominal kinematics only (`<name>_nominal`, else `<name>`), so the score does not
 import glob
 import os
 
+import awkward as ak
 import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
@@ -14,6 +15,7 @@ import pyarrow.parquet as pq
 from MVA_training.transformer_binary import config
 from MVA_training.transformer_binary.folds import event_folds, year_index
 from MVA_training.transformer_binary.model import GLOBAL_FEATURES, OBJECT_FEATURES, OBJECT_IDS, OBJECTS
+from modules.selection import applyRegionCatCuts
 
 MUON_MASS = 0.1056583755  # GeV
 LOG_FLOOR = 1.0e-12
@@ -109,11 +111,18 @@ def build_inputs(columns, year):
     return global_features, np.full(n_events, year_index(year), dtype=np.int64), objects
 
 
-def training_selection(columns):
-    """h-peak [115, 135) GeV and the VH/ttH b-tag veto; no njets requirement (b-hive convention)."""
-    in_peak = (columns["dimuon_mass"] >= 115.0) & (columns["dimuon_mass"] < 135.0)
-    btag = (columns["nBtagLoose"] >= 2) | ((columns["nBtagMedium"] >= 1) & (columns["njets"] >= 2))
-    return in_peak & ~btag
+# part of train.py's data-cache key and run config: change it with training_selection, so old caches/checkpoints are not reused
+SELECTION_TAG = "m115-135_btagveto-by-run"
+
+
+def training_selection(columns, year):
+    """Mask of the analysis bJetVeto category (veto rule of `year`) in 115-135 GeV, wider than the analysis h-peak; any njets."""
+    names = ("dimuon_mass", "nBtagLoose", "nBtagMedium", "njets")
+    events = ak.Array({**{name: columns[name] for name in names}, "row": np.arange(len(columns["njets"]))})
+    kept = applyRegionCatCuts(events, category="bJetVeto", region_name="h-peak-115-135", process="signal", variation="nominal", year=year)
+    mask = np.zeros(len(events), dtype=bool)
+    mask[ak.to_numpy(kept["row"])] = True
+    return mask
 
 
 def load_signal(stage1_root, years, subdir="compacted"):
@@ -124,7 +133,7 @@ def load_signal(stage1_root, years, subdir="compacted"):
             label = 1.0 if class_name == "ggH" else 0.0
             for sample in samples:
                 columns = read_columns(sample_files(stage1_root, year, sample, subdir), MODEL_INPUTS + EVENT_ID + SELECTION_INPUTS)
-                keep = training_selection(columns)
+                keep = training_selection(columns, year)
                 columns = {name: values[keep] for name, values in columns.items()}
                 global_features, year_idx, objects = build_inputs(columns, year)
                 parts.append(

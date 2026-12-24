@@ -42,6 +42,7 @@ def trial(config, stage1, years, cache_dir, out, fold, seed, max_epochs):
     cfg.update(
         stage1=os.path.realpath(stage1), years=list(years), seed=seed, epochs=None, mixed_precision=True,
         n_years=len(YEAR_VOCABULARIES[run_period(years[0])]), max_epochs=max_epochs,
+        selection=train.SELECTION_TAG,
     )
     cfg["betas"] = list(cfg["betas"])
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Train one fold of the binary ggH-vs-VBF transformer (b-hive Sep08 recipe):
-  * events: ggH (label 1) / VBF (label 0) signal from transformer_categorizer.yaml, h-peak [115, 135), b-tag veto
+  * events: ggH (label 1) / VBF (label 0) signal from transformer_categorizer.yaml, mass [115, 135), b-tag veto
   * folds: model k never trains on fold k (folds.event_folds)
   * "selection": train minus a ~10% inner-validation split, early-stop on it -> best epoch
   * "refit": retrain on all training folds for that many epochs; the last epoch is the model
@@ -24,7 +24,7 @@ import time
 import numpy as np
 import torch
 
-from MVA_training.transformer_binary.features import load_signal
+from MVA_training.transformer_binary.features import SELECTION_TAG, load_signal
 from MVA_training.transformer_binary import config
 from MVA_training.transformer_binary.folds import YEAR_VOCABULARIES, inner_validation_mask, run_period
 from MVA_training.transformer_binary.model import BinaryHmumuTransformer
@@ -53,8 +53,8 @@ def write_json(obj, path):
 
 
 def load_training_data(stage1, years, cache_dir):
-    """All selected signal events of `years`, cached as one .npz per (stage1, years)."""
-    key = hashlib.sha1(f"{os.path.realpath(stage1)}|{','.join(years)}".encode()).hexdigest()[:12]
+    """All selected signal events of `years`, cached as one .npz per (stage1, years, SELECTION_TAG)."""
+    key = hashlib.sha1(f"{os.path.realpath(stage1)}|{','.join(years)}|{SELECTION_TAG}".encode()).hexdigest()[:12]
     cache = os.path.join(cache_dir, f"signal_{key}.npz")
     if os.path.exists(cache):
         with np.load(cache, allow_pickle=False) as stored:
@@ -271,6 +271,7 @@ def build_cfg(args):
     cfg.update(
         stage1=os.path.realpath(args.stage1), years=list(args.years), seed=args.seed, epochs=args.epochs,
         mixed_precision=not args.no_mixed_precision, n_years=len(YEAR_VOCABULARIES[periods.pop()]),
+        selection=SELECTION_TAG,
     )
     cfg["betas"] = list(cfg["betas"])
     return cfg
