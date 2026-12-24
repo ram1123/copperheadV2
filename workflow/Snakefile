@@ -29,6 +29,20 @@ VARIATIONS_ENV = "WITH_VARIATIONS=1 " if config.get("with_variations", False) el
 # doesn't split them across dates. Same format as common_workflow.sh's default (date +%b%d_%Y).
 SAVE_POSTFIX = config.get("save_postfix") or datetime.now().strftime("%b%d_%Y")
 
+# JVM event veto after stage-1 (JVM_EVENT_VETO, read by common_workflow.sh from the environment of every job).
+# Runs on the existing jet-mode stage-1 of run_tag; outputs, .done files and logs get a _JVMEventVeto suffix.
+JVM_EVENT_VETO = bool(config.get("jvm_event_veto", False))
+JVM_TAG = "_JVMEventVeto" if JVM_EVENT_VETO else ""
+if JVM_EVENT_VETO:
+    if not STAGE23_STANDALONE:
+        raise ValueError("jvm_event_veto=true needs stage23_standalone=true (it reuses the existing stage-1)")
+    USE_EXISTING_STAGE1 = PLOTS_STANDALONE = True
+    os.environ["JVM_EVENT_VETO"] = "1"
+    if "JVMEventVeto" not in SAVE_POSTFIX:
+        SAVE_POSTFIX += JVM_TAG
+else:
+    os.environ.pop("JVM_EVENT_VETO", None)  # config is the only switch here
+
 # Dijet-eta phase space for stage2/stage2_plot/stage3 (JJ_ETA_REGION); also picks the DNN model dir's region.
 # Non-"all" values are appended to their .done/.log names (the {jjtag} wildcard) so regions don't share markers.
 STAGE23_JJ_ETA_REGION = config.get("jj_eta_region") or "all"
@@ -86,8 +100,8 @@ STAGE3_EXTRA_YEARS = [
 RUN_TAG = config.get("run_tag", "default")
 PLOT_VBF_FILTER_STUDY = config.get("plot_vbf_filter_study", False)
 
-LOGDIR = f"logs/{RUN_TAG}"
-STATEDIR = f"state/{RUN_TAG}"
+LOGDIR = f"logs/{RUN_TAG}{JVM_TAG}"
+STATEDIR = f"state/{RUN_TAG}{JVM_TAG}"
 FAIL_LOG = f"{LOGDIR}/failed_jobs.log"
 
 os.makedirs(LOGDIR, exist_ok=True)
@@ -1124,12 +1138,13 @@ rule plots:
         ),
         save_path=lambda wc: (
             f"{plot_base_for_year(wc.year)}/"
-            f"{label_for_year(wc.year)}{PLOT_OUTPUT_SUFFIX}/"
+            f"{label_for_year(wc.year)}{PLOT_OUTPUT_SUFFIX}{JVM_TAG}/"
         ),
         # map wildcards -> CLI flags
         zpt_flag=lambda wc: "--remove_zpt_weights" if wc.zpt_mode == "nozpt" else "",
         minset_flag=lambda wc: "--minimum_set" if wc.var_set == "minset" else "",
         vbf_filter_flag=lambda wc: "--vbf_filter_study" if PLOT_VBF_FILTER_STUDY else "",
+        jvm_flag="--jvm-event-veto" if JVM_EVENT_VETO else "",
         extra_vars_flag=lambda wc: (
             "--variables " + " ".join(PLOT_EXTRA_VARIABLES) if PLOT_EXTRA_VARIABLES else ""
         ),
@@ -1155,6 +1170,7 @@ rule plots:
             {params.minset_flag} \
             {params.zpt_flag} \
             {params.vbf_filter_flag} \
+            {params.jvm_flag} \
             {params.extra_vars_flag} \
             > {log} 2>&1
 

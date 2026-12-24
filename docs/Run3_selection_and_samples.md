@@ -84,6 +84,20 @@ Forward (HE/HF) jet treatment and jet-veto-map (JVM) mode — variants:
 | **2b) PU DNN, JVM jet veto**     | JVM: **reject only the jets** in the veto region and keep the event (PuppiMET $p_T$ and $\Sigma E_T$ set to 0 in such events); no JER smearing |
 | -                                | Config: `configs/switches/switches_JetPt25GeV_PUDNN.yaml`                                                   |
 
+**JVM event veto without rerunning stage-1.** Jet-mode stage-1 saves `jvm_has_vetoed_jet` (true if any jet of the
+event is in a vetoed region). Dropping those events in `modules/selection.py` (`jvm_event_veto=True`, off by default)
+gives the event-mode selection from the same ntuples. For older jet-mode ntuples without the flag,
+`PuppiMET_sumEt == 0` is used instead. The reverse is not possible: event-mode ntuples no longer have the events.
+Output labels must contain `JVMEventVeto`, otherwise the scripts stop.
+
+| Step | How to turn it on |
+| ---- | ----------------- |
+| VBF DNN, stage-2, stage-3, stats | `JVM_EVENT_VETO=1` before `run_analysis_pipeline.sh` / `run_stats_pipeline_VBF.sh` (every step) |
+| Snakemake | `--config jvm_event_veto=True stage23_standalone=True` |
+| ggH stage-2 | `run_stage2.py --jvm_event_veto` with `JVMEventVeto` in `--save_path` |
+| Data/MC plots, yields | `--jvm-event-veto` (`plotter/validation_plotter_unified.py`, `scripts/get_yields.py`) |
+| ggH BDT training | not available: the `MVA_training/ggH_BDT` submodule has its own selection |
+
 *Both PU-DNN switches files also turn off the NNLOPS and THU signal weights, which do not change the selection.*
 
 

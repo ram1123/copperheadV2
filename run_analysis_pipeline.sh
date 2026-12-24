@@ -69,6 +69,10 @@ Env vars:
                 jj_non_central, jj_one_fwd25_one_central, jj_one_he_one_central,
                 jj_one_fwd30_one_central, jj_both_fwd25, jj_both_he,
                 jj_both_fwd30, jj_one_he_one_fwd30) or "all" (default).
+  JVM_EVENT_VETO Set to 1 to drop events with a jet in a jet-veto-map region after stage-1
+                (Run 3, stage-1 in jet mode). Default 0 (jet mode: only the jet is dropped).
+                Adds _JVMEventVeto to the -o postfix and to the DNN label; set it for every
+                later step too (plots, stage-3, stats), or stage-2 of the other mode is read.
   DY_MATCHED_JETS Stage-2 DY split (run_stage2_vbf.py --dy_matched_jets): reco_012 (default,
                 DY_recoMatched0J/1J/2J = number of the two VBF reco jets with a gen-jet match)
                 or gen_2j (DY_matched01J/2J). Stage-3 detects it; use a new -o postfix.

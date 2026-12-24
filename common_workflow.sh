@@ -70,6 +70,18 @@ parse_common_args() {
         usage
     fi
     save_path="${save_root}/${label}"
+    # JVM_EVENT_VETO=1: drop events with a jet in a jet-veto-map region after stage-1 (modules/selection.py).
+    # The tag goes into save_postfix (stage-2/3, plots, stats) and the DNN label, so outputs never mix with jet mode.
+    jvm_event_veto="${JVM_EVENT_VETO:-0}"
+    [[ "${jvm_event_veto}" == [01] ]] || die "JVM_EVENT_VETO must be 0 or 1, got '${jvm_event_veto}'"
+    if [[ "${jvm_event_veto}" == "1" && "${mode}" == zpt* ]]; then
+        die "JVM_EVENT_VETO=1 is not implemented for the Z-pT weight steps (mode ${mode})"
+    fi
+    dnn_label="${label}"
+    if [[ "${jvm_event_veto}" == "1" ]]; then
+        [[ "${save_postfix}" == *JVMEventVeto* ]] || save_postfix="${save_postfix}_JVMEventVeto"
+        [[ "${dnn_label}" == *JVMEventVeto* ]] || dnn_label="${dnn_label}_JVMEventVeto"
+    fi
     dnn_years_csv="$(join_by "," "${years[@]}")"
     dnn_years_slug="${dnn_years_csv//,/-}"
     dnn_config="${DNN_CONFIG:-configs/dnn_run3_vbf.yaml}"
@@ -108,11 +120,11 @@ except Exception:
     # trained) model than the years actually processed via -y; defaults to -y's years.
     dnn_model_years_csv="${MODEL_YEARS:-${dnn_years_csv}}"
     dnn_model_years_slug="${dnn_model_years_csv//,/-}"
-    dnn_base_dir="dnn/trained_models/${label}/${dnn_model_years_slug}_${region}_${category}_${dnn_jj_eta_region}"
+    dnn_base_dir="dnn/trained_models/${dnn_label}/${dnn_model_years_slug}_${region}_${category}_${dnn_jj_eta_region}"
     dnn_hpo_dir="${dnn_base_dir}/hpo_optuna/${dnn_hpo_label}"
     dnn_best_json="${OPTUNA_BEST_JSON:-${dnn_hpo_dir}/optuna_best.json}"
     # MODEL_LABEL lets stage2/compact load a model trained under a different run label; training still writes to dnn_base_dir.
-    dnn_model_path="./dnn/trained_models/${MODEL_LABEL:-${label}}/${dnn_model_years_slug}_${region}_${category}_${dnn_jj_eta_region}"
+    dnn_model_path="./dnn/trained_models/${MODEL_LABEL:-${dnn_label}}/${dnn_model_years_slug}_${region}_${category}_${dnn_jj_eta_region}"
 
     # jj_eta_region for the actual VBF stage-2 category selection / stage-3 datacards --
     # independent of dnn_jj_eta_region above (that one is what phase-space subset the DNN was
@@ -517,6 +529,9 @@ build_stage2_cmd() {
     if [[ -n "${DY_MATCHED_JETS:-}" ]]; then
         cmd+=(--dy_matched_jets "${DY_MATCHED_JETS}")
     fi
+    if [[ "${jvm_event_veto}" == "1" ]]; then
+        cmd+=(--jvm_event_veto)
+    fi
     # DUMP_SCORES=1: also save per-event nominal DNN scores, the input of the DNN bin scan
     if [[ "${DUMP_SCORES:-0}" == "1" ]]; then
         cmd+=(--dump_scores)
@@ -679,10 +694,13 @@ run_dnn_workflow_once() {
         python MVA_training/VBF_run3/preprocess_dnn.py
         --config "${dnn_config}"
         --base-path "${save_path}/stage1_output/"
-        --tag "${label}"
+        --tag "${dnn_label}"
         --years "${dnn_years_csv}"
         --jj-eta-region "${dnn_jj_eta_region}"
     )
+    if [[ "${jvm_event_veto}" == "1" ]]; then
+        pre_cmd+=(--jvm-event-veto)
+    fi
     if [[ "${dask_gateway}" == "1" ]]; then
         pre_cmd+=(--use-dask-gateway)
         if [[ "${cluster_index}" != "0" ]]; then
@@ -1235,6 +1253,7 @@ print_run_configuration() {
     echo "  Category: ${category}"
     echo "  VBF filter study: ${do_vbf_filter_study}"
     echo "  jj_eta_region (stage2/3): ${jj_eta_region}"
+    echo "  JVM event veto (stage2/3, DNN): ${jvm_event_veto}"
     echo "  DNN model: ${dnn_model_path}"
     echo "  isMC: ${is_mc}"
 }

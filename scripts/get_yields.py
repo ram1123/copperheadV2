@@ -79,7 +79,7 @@ from modules import selection
 from modules.classify_year import is_run3
 from modules.utils import get_compacted_path, logger
 from modules.sample_config import get_bkg_sig_dicts
-from modules.stage1_checks import check_dy_folder_names
+from modules.stage1_checks import check_stage1_dir
 from cli.common_argparser import build_common_parser
 
 # ----------------------------------------------------------------------
@@ -305,7 +305,7 @@ def processes_for_year(args, year: str) -> List[str]:
     return order_processes(list(processes))
 
 
-def load_process_events(process: str, parquet_files: List[str], categorizer: str):
+def load_process_events(process: str, parquet_files: List[str], categorizer: str, jvm_event_veto: bool = False):
     """Read the columns the selection and the yields need; None if there are no files."""
     if not parquet_files:
         return None
@@ -316,6 +316,9 @@ def load_process_events(process: str, parquet_files: List[str], categorizer: str
         fields.append("gjj_mass")  # DY VBF-filter overlap removal (do_vbf_filter_study)
     if categorizer == "transformer-score":
         fields.extend(f for f in TRANSFORMER_SCORE_FIELDS if f not in fields)
+
+    if jvm_event_veto:
+        fields.extend(selection.JVM_FIELDS)
 
     # Read only the columns the files have: e.g. gjj_mass and separate_wgt_zpt are
     # not in every sample. A column the selection really needs still fails there.
@@ -354,6 +357,7 @@ def get_yield(
     jj_eta_region: str = "all",
     njets_selection: str = "inclusive",
     keep_zpt_weight: bool = False,
+    jvm_event_veto: bool = False,
 ) -> Dict[str, Any]:
     """
     Yield of one (region, category, jj_eta_region, njets_selection) cell for one
@@ -373,6 +377,7 @@ def get_yield(
         jj_eta_region=jj_eta_region,
         njets_selection=njets_selection,
         year=year,
+        jvm_event_veto=jvm_event_veto,
     )
     if categorizer == "transformer-score":
         events = selection.applyRegionCatCutsByScore(events, **cut_kwargs)
@@ -544,6 +549,11 @@ def main() -> None:
         help="Skip the data/signal/background summary table (it needs --sample_config groups).",
     )
     parser.add_argument(
+        "--jvm-event-veto",
+        action="store_true",
+        help="Drop events with a jet in a jet-veto-map region (Run 3, jet-mode stage-1; modules/selection.py).",
+    )
+    parser.add_argument(
         "--json-output",
         default="",
         help="Also write the per-sample yields rows as JSON (the input of --compare).",
@@ -645,7 +655,7 @@ def main() -> None:
         print(f"Resolved input layout: {input_layout}")
         for year in years:
             print(f"Resolved load path for {year}: {load_paths_by_year[year]}")
-            check_dy_folder_names(load_paths_by_year[year])
+            check_stage1_dir(load_paths_by_year[year], args.jvm_event_veto)
         # For legacy stage1_output inputs, keep the historical tag naming.
         dataset_tag = (
             stage1_dir.parent.name if input_layout == "stage1" else stage1_dir.name
@@ -684,6 +694,8 @@ def main() -> None:
     suffix = "_VHVeto" if do_VH_veto else ""
     if do_vbf_filter_study:
         suffix += "_vbf_filter_study"
+    if args.jvm_event_veto:
+        suffix += f"_{selection.JVM_LABEL_TAG}"
     categorizer_tag = args.categorizer.replace("-", "_")
 
     tagYear = "_".join(years)
@@ -731,7 +743,7 @@ def main() -> None:
                     )
 
             # read each process once, then run every selection cell on it
-            events = load_process_events(proc, parquet_files, args.categorizer)
+            events = load_process_events(proc, parquet_files, args.categorizer, args.jvm_event_veto)
             for region, category, jj_region, njets in grid:
                 row = get_yield(
                     events,
@@ -745,6 +757,7 @@ def main() -> None:
                     jj_eta_region=jj_region,
                     njets_selection=njets,
                     keep_zpt_weight=args.keep_zpt_weight,
+                    jvm_event_veto=args.jvm_event_veto,
                 )
                 rows.append(row)
                 print(

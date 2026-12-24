@@ -14,8 +14,8 @@ import time
 import sys
 import json
 # from modules.utils import removeForwardJets, fromPdDftoAkZip
-from modules.selection import applyRegionCatCuts
-from modules.stage1_checks import check_dy_folder_names
+from modules.selection import applyRegionCatCuts, check_jvm_label
+from modules.stage1_checks import check_stage1_dir
 import time
 from modules.utils import logger
 
@@ -75,7 +75,7 @@ def prepare_features(events, features, variation="nominal"):
             logger.info(f"Variable {trf} not found in training dataframe!")
     return features_var
 
-def process4gghCategory(events: ak.Record, edge_cfg_path:str, year:str, model_trainYear:str, model_name:str, wgt_unc_fields=[], jec_unc_fields=[], do_6p7=False, model_base_path=".") -> ak.Record:
+def process4gghCategory(events: ak.Record, edge_cfg_path:str, year:str, model_trainYear:str, model_name:str, wgt_unc_fields=[], jec_unc_fields=[], do_6p7=False, model_base_path=".", jvm_event_veto=False) -> ak.Record:
     """
     Takes the given stage1 output, runs MVA, and returns a new 
     ak.Record with MVA score + relevant info from stage1 output
@@ -211,6 +211,7 @@ def process4gghCategory(events: ak.Record, edge_cfg_path:str, year:str, model_tr
         process="",  # only used by the DY VBF-filter cut, which is off here
         variation="nominal",
         year=year,
+        jvm_event_veto=jvm_event_veto,
     )
 
     logger.info(f"fields to load: {fields2load}")
@@ -483,6 +484,11 @@ if __name__ == "__main__":
     action="store",
     help="path were stage2 output is saved",
     )    
+    parser.add_argument(
+    "--jvm_event_veto",
+    action="store_true",
+    help="Drop events with a jet in a jet-veto-map region (modules/selection.py). Needs jet-mode stage-1; 'JVMEventVeto' must be in --save_path.",
+    )
     start_time = time.time()
     client =  Client(n_workers=30,  threads_per_worker=1, processes=True, memory_limit='30 GiB') 
 
@@ -501,6 +507,7 @@ if __name__ == "__main__":
 
     
     args = parser.parse_args()
+    check_jvm_label(args.jvm_event_veto, args.save_path)
     # check for valid arguments
     if args.load_path == None:
         logger.info("load path to load stage1 output is not specified!")
@@ -523,7 +530,7 @@ if __name__ == "__main__":
     # if os.path.isdir(load_path): 
     #     load_path = compacted_load_path
     logger.info(f"load_path: {load_path}")
-    check_dy_folder_names(load_path)
+    check_stage1_dir(load_path, args.jvm_event_veto)
     category = args.category.lower()
 
     logger.info(f"args.samples: {args.samples}")
@@ -648,7 +655,7 @@ if __name__ == "__main__":
                     # test on only wgts first
                     logger.info(f"[partition_idx:{partition_idx}] Events field: {events.fields}")
                     logger.warning("This is first call of process4gghCategory")
-                    processed_events = process4gghCategory(events, args.edge_cfg_path, args.year, args.model_trainYear, args.model_name, wgt_unc_fields=wgt_unc_fields, do_6p7=args.do_6p7, model_base_path=mva_base_path)
+                    processed_events = process4gghCategory(events, args.edge_cfg_path, args.year, args.model_trainYear, args.model_name, wgt_unc_fields=wgt_unc_fields, do_6p7=args.do_6p7, model_base_path=mva_base_path, jvm_event_veto=args.jvm_event_veto)
                     processed_events_l.append(processed_events)
     
                     smaller_jec_unc_field_l = split_maxlen(jec_unc_fields, 4)
@@ -657,14 +664,14 @@ if __name__ == "__main__":
                         
                         logger.info(f"[partition_idx:{partition_idx}] Events field: {events.fields}")
                         logger.warning("This is 2nd call of process4gghCategory")
-                        processed_events = process4gghCategory(events, args.edge_cfg_path, args.year, args.model_trainYear, args.model_name, jec_unc_fields=small_jec_unc_fields, model_base_path=mva_base_path)
+                        processed_events = process4gghCategory(events, args.edge_cfg_path, args.year, args.model_trainYear, args.model_name, jec_unc_fields=small_jec_unc_fields, model_base_path=mva_base_path, jvm_event_veto=args.jvm_event_veto)
                         processed_events_l.append(processed_events)
     
                     processed_events = mergeAkZips(processed_events_l)
                     del processed_events_l
                 else:
                     logger.warning(f"[partition_idx:{partition_idx}] This is 3rd call of process4gghCategory")
-                    processed_events = process4gghCategory(events, args.edge_cfg_path, args.year, args.model_trainYear, args.model_name, do_6p7=args.do_6p7, model_base_path=mva_base_path)
+                    processed_events = process4gghCategory(events, args.edge_cfg_path, args.year, args.model_trainYear, args.model_name, do_6p7=args.do_6p7, model_base_path=mva_base_path, jvm_event_veto=args.jvm_event_veto)
             elif category == "vbf":
                 raise ValueError("run_stage2.py is ggH only; use run_stage2_vbf.py for the VBF category")
             else: 
