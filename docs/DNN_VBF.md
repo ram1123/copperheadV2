@@ -71,9 +71,9 @@ python MVA_training/VBF_run3/preprocess_dnn.py --config configs/dnn_run2_vbf.yam
 --use-dask-gateway --cluster-index 0
 ```
 
-> **Systematic-aware training:** `--include-systematic-variations` on `preprocess_dnn.py` and
-> `--use_adversarial --adversarial-lambda <λ>` on `train_dnn.py` add an adversarial loss term on the
-> JES/JER/muon shape variations; see [vbf_dnn_systematic_aware.md](vbf_dnn_systematic_aware.md).
+> **Systematic-aware training:** `DNN_SYST_AWARE=1 DNN_ADV_LAMBDA=<λ>` on the commands below adds
+> an adversarial loss term on the JES/JER/muon shape variations; see
+> [vbf_dnn_systematic_aware.md](vbf_dnn_systematic_aware.md).
 
 #### DNN Hyperparameter Optimization
 Once preprocessing is done, do hyperparameter optimization (NOTE: using GPU session will greatly accelerate this).
@@ -100,7 +100,8 @@ time python MVA_training/VBF_run3/train_dnn.py --config configs/dnn_run2_vbf.yam
 #### Selecting the DNN model + jj_eta_region phase space
 
 Current entry point is `run_analysis_pipeline.sh` (see `CLAUDE.md`), driving
-`run_stage2_vbf.py`/`run_stage3_vbf.py` via `common_workflow.sh`. Two independent env
+`run_stage2_vbf.py`/`run_stage3_vbf.py` via `common_workflow.sh` -- the Run 2-era
+`stage1_loop_Improved.sh` commands further below are historical examples. Two independent env
 vars control which trained model gets loaded and which dijet |eta| phase space stage-2/3
 restrict the VBF category selection to:
 
@@ -135,23 +136,26 @@ time JJ_ETA_REGION=jj_both_central bash run_analysis_pipeline.sh \
 ```
 Leave `JJ_ETA_REGION` unset to keep the previous, unrestricted-selection behavior.
 
-#### Run 2 examples
+#### Historical (Run 2, `stage1_loop_Improved.sh`) examples
 
 ```bash
-time(bash run_analysis_pipeline.sh -c configs/datasets/dataset_nanoAODv12_run2.yaml -v 12 -l  Run2_NanoV12_forVBFChannel_Apr29_2026_jetUnc -y "2017" -m 2 -k)
-time(bash run_analysis_pipeline.sh -c configs/datasets/dataset_nanoAODv12_run2.yaml -v 12 -l  Run2_NanoV12_forVBFChannel_Apr29_2026_jetUnc -y "2017" -m 2p -k)
-time(bash run_analysis_pipeline.sh -c configs/datasets/dataset_nanoAODv12_run2.yaml -v 12 -l  Run2_NanoV12_forVBFChannel_Apr29_2026_jetUnc -y "2017" -m 3 -k)
+time(bash stage1_loop_Improved.sh -c configs/datasets/dataset_nanoAODv12_run2.yaml -v 12 -l  Run2_NanoV12_forVBFChannel_Apr29_2026_jetUnc -y "2017" -m 2 -k)
+time(bash stage1_loop_Improved.sh -c configs/datasets/dataset_nanoAODv12_run2.yaml -v 12 -l  Run2_NanoV12_forVBFChannel_Apr29_2026_jetUnc -y "2017" -m 2p -k)
+time(bash stage1_loop_Improved.sh -c configs/datasets/dataset_nanoAODv12_run2.yaml -v 12 -l  Run2_NanoV12_forVBFChannel_Apr29_2026_jetUnc -y "2017" -m 3 -k)
 ```
 
 
 ### DNN bin edge optimization
 
-Run compact with `-D`: `common_workflow.sh` (`build_compact_cmd`) then passes the trained model
-(`-m <dnn_model_path> --model_tag <dnn_train_label>`) with `--add_dnn_score --fix_dimuon_mass --save_postfix <postfix>`
-to `scripts/compact_parquet_data.py` (no need to delete things), ie
+Change the `command_compact` in `stage1_loop_Improved.sh`, ie
+```bash
+command_compact="python scripts/compact_parquet_data.py -y $year --input_path $save_path -m $model_trained_path --model_tag $training_tag --add_dnn_score --fix_dimuon_mass --save_postfix $save_postfix "
+```
+
+then run compacted command again (no need to delete things), ie
 
 ```bash
-time(bash run_analysis_pipeline.sh -c configs/datasets/dataset_nanoAODv12_run2.yaml -v 12 -l  Run2_NanoV12_forVBFChannel_Apr29_2026_jetUnc -y "2018 2017 2016postVFP 2016preVFP" -m compact -D -k)
+time(bash stage1_loop_Improved.sh -c configs/datasets/dataset_nanoAODv12_run2.yaml -v 12 -l  Run2_NanoV12_forVBFChannel_Apr29_2026_jetUnc -y "2018 2017 2016postVFP 2016preVFP" -m compacted -k)
 
 ```
 
