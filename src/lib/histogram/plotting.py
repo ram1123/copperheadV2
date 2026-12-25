@@ -378,7 +378,8 @@ def plotDataMC_compare(
         ax_main.set_title(title)
     # save figure, we assume that the directory exists
     hep.cms.label(data=True, loc=0, text=status, com=CenterOfMass, lumi=lumi, ax=ax_main)
-    plt.savefig(save_full_path)
+    # tight box: 6-digit y tick labels otherwise push the y title off the canvas
+    plt.savefig(save_full_path, bbox_inches="tight")
     plt.close(fig)
 
     # Save the raw event number/yield for each MC and data to the text file, along

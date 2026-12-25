@@ -324,6 +324,22 @@ years:
                 references:
                     - "POWHEG"
 
+            ttjets_fh:
+                skip_sample: False
+                datasets:
+                    - /TTto4Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
+                    - /TTto4Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
+                    - /TTto4Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext2-v2/NANOAODSIM
+                cross_section_pb: 419.69
+                cross_section_source: https://twiki.cern.ch/twiki/bin/view/LHCPhysics/TtbarNNLO
+                notes: NNLO+NNLL top-quark-pair cross sections 923.6; multiplied by the branching ratio of FH = 923.6*0.6741*0.6741 = 419.69 (same convention as ttjets_sl/dl and the NanoAODv12 ttjets_fh)
+                kfactor:
+                    value: 1.0
+                    source: "Top NNLO+NNLL"
+                filter_efficiency: 1.0
+                references:
+                    - "POWHEG "
+
             st_tw_top:
                 skip_sample: False
                 datasets:
@@ -1313,6 +1329,22 @@ years:
                 references:
                     - "POWHEG"
 
+            ttjets_fh:
+                skip_sample: False
+                datasets:
+                    - /TTto4Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
+                    - /TTto4Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
+                    - /TTto4Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext2-v2/NANOAODSIM
+                cross_section_pb: 419.69
+                cross_section_source: https://twiki.cern.ch/twiki/bin/view/LHCPhysics/TtbarNNLO
+                notes: NNLO+NNLL top-quark-pair cross sections 923.6; multiplied by the branching ratio of FH = 923.6*0.6741*0.6741 = 419.69 (same convention as ttjets_sl/dl and the NanoAODv12 ttjets_fh)
+                kfactor:
+                    value: 1.0
+                    source: "Top NNLO+NNLL"
+                filter_efficiency: 1.0
+                references:
+                    - "POWHEG "
+
             st_tw_top:
                 skip_sample: False
                 datasets:
@@ -2166,6 +2198,22 @@ years:
                 filter_efficiency: 1.0
                 references:
                     - "POWHEG"
+
+            ttjets_fh:
+                skip_sample: False
+                datasets:
+                    - /TTto4Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM
+                    - /TTto4Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM
+                    - /TTto4Q_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext2-v2/NANOAODSIM
+                cross_section_pb: 419.69
+                cross_section_source: https://twiki.cern.ch/twiki/bin/view/LHCPhysics/TtbarNNLO
+                notes: NNLO+NNLL top-quark-pair cross sections 923.6; multiplied by the branching ratio of FH = 923.6*0.6741*0.6741 = 419.69 (same convention as ttjets_sl/dl and the NanoAODv12 ttjets_fh)
+                kfactor:
+                    value: 1.0
+                    source: "Top NNLO+NNLL"
+                filter_efficiency: 1.0
+                references:
+                    - "POWHEG "
 
             st_tw_top:
                 skip_sample: False

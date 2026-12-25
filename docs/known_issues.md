@@ -62,16 +62,8 @@ functional beyond that.
   enclosing `for plot_var in [...]:` loop body. Fixed: re-indented both to match the surrounding
   loop (8 spaces) — the obvious original intent, since one plot should be saved per `(Year,
   plot_var)` iteration.
-- **`src/lib/categorizer.py`** — `CategorizerMVA.runMVA(self):` had no body. This whole file is an
-  abandoned early-development stub (verified: `CategorizerBase`/`CategorizerCutSelect`/
-  `CategorizerMVA` are never imported anywhere); the category logic actually used in the analysis
-  lives in `modules/selection.py` (`applyRegionCatCuts`, `PAIR_JJ_ETA_REGIONS`/
-  `SINGLE_JET_ETA_REGIONS`) and `configs/categories/`. Fixed only the parse error (added a
-  `raise NotImplementedError` body to `runMVA`, added the missing `import argparse`) and added a
-  module docstring documenting its dead status. **Still not functional as real code**: every
-  `categorize(...)` method is missing `self`, `for key, val in cat_dict:` should be
-  `cat_dict.items()`, and the `__main__` block has a pre-existing `yeawr` typo — left as-is rather
-  than guessing at a real implementation for genuinely unfinished/abandoned logic.
+- **`src/lib/categorizer.py`** and **`configs/categories/`** — unused copies of the category cuts, removed
+  (2026-12-22). The only event selection is `modules/selection.py` (`applyRegionCatCuts`), for both ggH and VBF.
 - **`validation/DY_VBFFilter_production/VBF_filter_comparison.py`** — `quickPlotByHardProcess(...)`
   had a truncated `from_hardProcess = ` assignment (no right-hand side) and referenced an `exclude`
   variable that isn't a parameter of this function (its sibling `quickPlotByNMuon(...)`, which this
@@ -247,3 +239,32 @@ First entries (plain Asimov scan, h-peak, all Run 3 years, model
 (1.649 -> 1.728), `jj_both_fwd25` 18 bins (1.506 -> 1.507, without the fake bin). The scan does
 not yet account for background MC statistics (To-Do.md item 5). The old file's per-bin Run 2 scan
 report is kept in `validation/dnn_binning_scan/default_run2/scan_report_from_config.txt`.
+
+## Muon ScaRe applied at 20–26 GeV without a validity check (open, 2026-12-15)
+
+**What.** For Run 3 (2022preEE–2026), the KIT muon scale & resolution correction is applied from 20 GeV
+(`muon_scare_pt_min: 20` in `configs/parameters/muon.yaml`; `filter_boundaries` in
+`src/corrections/MuonScaRe.py`). The muonscarekit default range is 26–200 GeV. Below 26 GeV the scale
+and resolution payloads are extrapolated. This follows the inter-group Run-3 selection ("extend ScaRe down
+to 20 GeV", based on a 2024 comparison). By user decision, no validation was done before applying it.
+
+**Scope.**
+- It applies to every muon with input (beam-spot-constrained) pT in 20–26 GeV, not only the Higgs candidates.
+- It covers all Run-3 eras and both the regular and the VXBS payloads.
+- The scale/resolution uncertainty variations are statistical only, so they do not cover an extrapolation error.
+- The Sep22/Oct23 reproduction profiles keep 26 GeV.
+
+**Seen so far.** In the 2022preEE sync samples, 33 VBF, 11 DY and 3 data events with a subleading muon at
+20–26 GeV change:
+- muon pT by up to 0.39 GeV;
+- dimuon mass by up to 0.68 GeV;
+- DY weights by at most 0.1%.
+
+No event enters or leaves the selection; one VBF event moves into z-peak (69.45 → 70.04 GeV).
+
+**To check later.**
+- Per era and payload, the Z→µµ data/MC peak position and width in subleading-pT bins (20–23, 23–26,
+  26–30 GeV) and |η|, with ScaRe on and off.
+- The data/MC subleading-pT spectrum around the 20 GeV cut.
+- Whether the mass-resolution calibration and signal shapes, derived with the 26 GeV edge, need redoing.
+- Ask MUO/KIT for a statement on the payload validity below 26 GeV.

@@ -110,7 +110,7 @@ for year in "${years[@]}"; do
     # selection grid as .github/workflows/sync-stage1.yml.
     python scripts/get_yields.py \
         -y "$year" \
-        --no-dask --keep-zpt-weight --no-summary \
+        --keep-zpt-weight --no-summary \
         --samples \
             "${data_sample}=${f1_root}/${data_sample}/0" \
             "${dy_sample}=${f1_root}/${dy_sample}/0" \

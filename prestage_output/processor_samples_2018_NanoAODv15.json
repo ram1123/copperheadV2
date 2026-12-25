@@ -18931,7 +18931,7 @@
       ]
     }
   },
-  "st_tW_antitop": {
+  "st_tw_antitop": {
     "compressed_form": null,
     "files": {
       "root://eos.cms.rcac.purdue.edu:1094//store/mc/RunIISummer20UL18NanoAODv15/ST_tW_antitop_5f_inclusiveDecays_TuneCP5_13TeV-powheg-pythia8/NANOAODSIM/150X_mc2018_realistic_v1-v1/100000/0b232066-2ea0-432a-af4f-403cb9215e74.root": {
@@ -19081,7 +19081,7 @@
         "/ST_tW_antitop_5f_inclusiveDecays_TuneCP5_13TeV-powheg-pythia8/RunIISummer20UL18NanoAODv15-150X_mc2018_realistic_v1-v1/NANOAODSIM"
       ],
       "data_entries": null,
-      "dataset": "st_tW_antitop",
+      "dataset": "st_tw_antitop",
       "fraction": 1.0,
       "is_mc": true,
       "nGenEvts": 7749000,
@@ -19202,7 +19202,7 @@
       ]
     }
   },
-  "st_tW_top": {
+  "st_tw_top": {
     "compressed_form": null,
     "files": {
       "root://eos.cms.rcac.purdue.edu:1094//store/mc/RunIISummer20UL18NanoAODv15/ST_tW_top_5f_inclusiveDecays_TuneCP5_13TeV-powheg-pythia8/NANOAODSIM/150X_mc2018_realistic_v1-v1/2810000/08c4883e-84fc-42fc-9e4c-036cfbead9ea.root": {
@@ -19377,7 +19377,7 @@
         "/ST_tW_top_5f_inclusiveDecays_TuneCP5_13TeV-powheg-pythia8/RunIISummer20UL18NanoAODv15-150X_mc2018_realistic_v1-v1/NANOAODSIM"
       ],
       "data_entries": null,
-      "dataset": "st_tW_top",
+      "dataset": "st_tw_top",
       "fraction": 1.0,
       "is_mc": true,
       "nGenEvts": 7956000,
@@ -19498,7 +19498,7 @@
       ]
     }
   },
-  "st_tchannel_antitop": {
+  "st_t_antitop": {
     "compressed_form": null,
     "files": {
       "root://eos.cms.rcac.purdue.edu:1094//store/mc/RunIISummer20UL18NanoAODv15/ST_t-channel_antitop_4f_InclusiveDecays_TuneCP5_13TeV-powheg-madspin-pythia8/NANOAODSIM/150X_mc2018_realistic_v1-v1/120000/0096339f-c548-49dd-a450-21ea4c523330.root": {
@@ -20895,7 +20895,7 @@
         "/ST_t-channel_antitop_4f_InclusiveDecays_TuneCP5_13TeV-powheg-madspin-pythia8/RunIISummer20UL18NanoAODv15-150X_mc2018_realistic_v1-v1/NANOAODSIM"
       ],
       "data_entries": null,
-      "dataset": "st_tchannel_antitop",
+      "dataset": "st_t_antitop",
       "fraction": 1.0,
       "is_mc": true,
       "nGenEvts": 95833000,
@@ -21016,7 +21016,7 @@
       ]
     }
   },
-  "st_tchannel_top": {
+  "st_t_top": {
     "compressed_form": null,
     "files": {
       "root://eos.cms.rcac.purdue.edu:1094//store/mc/RunIISummer20UL18NanoAODv15/ST_t-channel_top_4f_InclusiveDecays_TuneCP5_13TeV-powheg-madspin-pythia8/NANOAODSIM/150X_mc2018_realistic_v1-v1/2560000/009deac4-e54b-48ef-bcce-c02436e53fff.root": {
@@ -23469,7 +23469,7 @@
         "/ST_t-channel_top_4f_InclusiveDecays_TuneCP5_13TeV-powheg-madspin-pythia8/RunIISummer20UL18NanoAODv15-150X_mc2018_realistic_v1-v1/NANOAODSIM"
       ],
       "data_entries": null,
-      "dataset": "st_tchannel_top",
+      "dataset": "st_t_top",
       "fraction": 1.0,
       "is_mc": true,
       "nGenEvts": 178756000,

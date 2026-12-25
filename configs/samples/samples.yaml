@@ -56,6 +56,7 @@ background:
             processes:
                 - ttjets_dl
                 - ttjets_sl
+                - ttjets_fh
             processes_per_year: {}
 
         ST:
@@ -64,7 +65,9 @@ background:
                 - st_tw_antitop
                 - st_t_top
                 - st_t_antitop
-            # Run-3 st_tw_* are 2L2Nu only (Run-2 = NoFullyHadronic); st_tw_*_lnu2q (enabled in the dataset YAMLs, stage-1 only) and st_s_* not added yet.
+                - st_s_top
+                - st_s_antitop
+            # Run-3 st_tw_* are 2L2Nu only (Run-2 = NoFullyHadronic); st_tw_*_lnu2q (enabled in the dataset YAMLs, stage-1 only) not added yet.
             processes_per_year: {}
 
         EWK:

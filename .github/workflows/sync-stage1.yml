@@ -276,7 +276,7 @@ jobs:
             # between the two shows up as missing rows in the comparison.
             python scripts/get_yields.py \
               -y "${{ matrix.year }}" \
-              --no-dask --keep-zpt-weight --no-summary \
+              --keep-zpt-weight --no-summary \
               --samples \
                 "${data_sample}=${year_root}/${data_sample}/0" \
                 "${dy_sample}=${year_root}/${dy_sample}/0" \
