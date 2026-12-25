@@ -238,6 +238,48 @@ I=/work/projects/hmm/shar1172/hmm_ntuples/copperheadV1clean/Run3_nanoAODv15_Filt
 ./run_in_pixi.sh default python scripts/vbf_genmatch/pair_truth_simple.py --input $I --label Dec14_2024_signal --region h-peak --dr 0.4
 ```
 
+### The same table with GEN-jet pairs (2026-12-15)
+
+`scripts/vbf_genmatch/genjet_pair_truth_simple.py` builds the leading-pT and max-m_jj pairs from GenJets, reading
+NanoAOD for all files of the three 2024 VBF samples. It uses the GEN objects of `lhe_topology.gen_columns()`, and the
+reco-jet selection and helpers of `genjet_pairs_differ.py`. Truths (both pair GenJets matched):
+- **1. GEN-RECO**: a selected reco jet points to the GenJet through `Jet_genJetIdx`. This is the reverse of row 1
+  of the reco table.
+- **2. GEN-LHE**: an outgoing LHE quark or gluon lies within ΔR < 0.4, and the two GenJets match different partons.
+- **VBF quarks**: as in the reco table, the two LHE quarks within ΔR < 0.4, one-to-one, in 2-quark events.
+
+Selection and weights:
+- GEN fiducial: dressed muons pT > 26/20 GeV, |η| < 2.4, 115 < m_µµ < 135 GeV. This is the GEN analog of h-peak;
+  there is no b-veto.
+- Weights are `genWeight`.
+- Selections are ≥ 2 GenJets, and the same per-pair VBF cut as the reco table (`genmatch_study.vbf_cut`).
+
+Results:
+- Table 1 is all events; table 2 is 2-quark events only. The 2-quark share of the ≥ 2 GenJet events is 82% for
+  Powheg+Py8 and Powheg+Hw7, and 98% for aMC@NLO.
+- POWHEG+Py8 (≥ 2 GenJets / VBF-like):
+
+| Truth | Leading | Max-m_jj |
+|---|---|---|
+| GEN-RECO | 0.80 / 0.81 | 0.78 / 0.80 |
+| GEN-LHE q or g | 0.92 / 0.96 | 0.91 / 0.94 |
+| VBF quarks (2-quark) | 0.79 / 0.88 | 0.78 / 0.83 |
+
+- At GEN level the two pair choices differ by ≤ 0.05; with reco jets (table above) the difference is up to 0.07 for
+  the LHE q/g truth. GEN-RECO is ~0.80 for both pairs, so in about one event in five at least one pair GenJet has no
+  selected reco jet. Usually a reco jet exists but fails the reco cuts. "When the pairs differ, GEN jets" below splits
+  this into the HE cut and the other cuts.
+- **Cross-check.** The Powheg VBF-quark row (leading, ≥ 2 GenJets, 2-quark events) is 0.790. The closest-GenJet
+  `truthPair` count of `genjet_pairs_differ.py --phase-space fiducial` on the same events gives
+  3,109,606 / 3,938,295 = 0.790, with a different matching code.
+- Outputs: `validation/vbf_genmatch/Dec14_2024_signal/genjet_pair_simple_fiducial_dr0p4/`
+  (`genjet_pair_truth_simple.{csv,md}`, `frame_genjet_match.tex`, `frame_genjet_match_2q.tex`). These are slides 8
+  and 9 of the Dec 10 deck (32-page build).
+
+```bash
+./run_in_pixi.sh default python scripts/vbf_genmatch/genjet_pair_truth_simple.py --label Dec14_2024_signal --nthreads 32   # ~5 min, 3 samples
+```
+
 ### When the pairs differ (Nov 19 layout, 2026-12-15)
 
 The Nov 19 "When the Pairs Differ" table, redone on the Dec14 production with the two simple truths. Recipe as
@@ -268,6 +310,130 @@ I=/work/projects/hmm/shar1172/hmm_ntuples/copperheadV1clean/Run3_nanoAODv15_Filt
 cd /work/users/shar1172/copperheadV2_develop && ./run_in_pixi.sh default python scripts/vbf_jet_selection/compare_pairs_vs_leadpt_truth.py \
   --input "$I/compacted/vbf_powheg/*/*.parquet" --methods maxmjj --no-plots \
   --out /work/users/shar1172/copperhead_vbfGenMatch/validation/vbf_genmatch/Dec14_2024_signal/pairs_differ_nov19recipe
+```
+
+**Why these numbers differ from Nov 19** (`compare_nov19_pairs_differ.py`, 2026-12-15).
+- **Truth definition.** This is the large effect. Nov 19 counts a pair as "correct" only if both jets are the two VBF
+  quark jets (GenPart quarks via GenJet), in 2-quark events. The GenJet and LHE q/g truths above accept any jet with a
+  GenJet, or with any LHE quark or gluon nearby, so they are much higher. The like-for-like row is "Nov 19: GenPart
+  quarks via GenJet".
+  - How the Nov 19 truth picks the two GenJets (`src/copperhead_processor.py` truth block, `vbf_genq<i>_jetidx_gen`):
+    the candidates are only the GenJets of the selected reco jets, one per jet through `Jet_genJetIdx`. GenJets that no
+    selected reco jet points to are never considered.
+  - Each GenPart quark (`fromHardProcess`, `isLastCopy`; the first two quarks in pT order, exactly two in the event)
+    independently takes the closest candidate within ΔR < 0.4. It is assigned that GenJet's selected reco jet.
+  - If both quarks take the same jet, the jet counts once (`n_true`), so no pair can be "correct".
+- **Event count** (178,868 vs 407,361). Nov 19 used the LumiSplit signal production. Its 2024 vbf_powheg has 90 of
+  the 190 Summer24 files (prestage `fraction` 0.444, the 2024 luminosity share). Dec14 uses all 190. The ratio is 0.439.
+- **Sub-point shifts in the percentages.** The Nov16 → Dec14 code raised `btag_jet_pt_cut` for 2024 from 20 to
+  25 GeV. On the 2,966,681 common events:
+  - Dec14 has fewer loose b-tags in 106,111 events and fewer medium in 16,678; it never has more.
+  - 26,150 events move from failing to passing the b-veto, and none the other way.
+  - njets and jet1/jet2 pT are identical. m_jj differs only by float rounding (0.04% of events, symmetric).
+  - 579 Nov16 events (0.02%) are not in Dec14, from event-selection changes that were not identified.
+
+| Nov 19 truth, correct (leading / max-m_jj) | Differ | No cut | Both cuts |
+|---|---|---|---|
+| Nov16 = Nov 19 input (90 files) | 178,868 | 43.3% / 17.8% | 73.5% / 17.6% |
+| Dec14 code, same events | 181,363 | 43.2% / 17.8% | 73.4% / 17.6% |
+| Dec14, all 190 files | 407,361 | 43.1% / 17.6% | 73.3% / 17.5% |
+
+The step from 90 to 190 files is consistent with statistics. The 100 added files are independent events, so the
+shift of the full set from its 90-file subset has a binomial uncertainty of 0.10 points (leading) and 0.08 points
+(max-m_jj). The observed shifts, −0.08 and −0.15 points, are within 2σ.
+
+```bash
+./run_in_pixi.sh default python scripts/vbf_genmatch/compare_nov19_pairs_differ.py   # ~3 min, reads Nov16 from the EOS archive
+```
+
+### When the pairs differ, GEN jets (2026-12-15)
+
+The same table with both pairs built from GenJets, read from the 2024 VBF NanoAOD
+(`scripts/vbf_genmatch/genjet_pairs_differ.py`). The objects are those of the GEN topology study (`lhe_topology.gen_columns()`):
+- AK4 GenJets with pT > 25 GeV and |η| < 4.7, removed within ΔR 0.4 of the dressed H→µµ muons, pT-sorted.
+- There is no HE/HF cut and no b-veto, because there is no b-tagging at GEN.
+
+At GEN level the VBF jets have to be defined from the LHE partons; the reco side is checked by matching the other way:
+- **GEN-LHE (LHE q/g)**: a pair GenJet is "true" if an outgoing LHE quark or gluon lies within ΔR < 0.4. The two jets
+  must match two different partons. This is truth 2 of the reco slide and applies to all events.
+- **GEN-RECO**: a pair GenJet is "true" if a selected reco jet points to it through `Jet_genJetIdx`. This is the
+  reverse of truth 1: reco truth 1 asks whether a reco jet has a GenJet, while GEN-RECO asks whether a GenJet has a
+  reco jet the analysis keeps. Applies to all events.
+  - Reco jets are NanoAOD jets passing the stage-1 jet cuts of the Dec14 production (`switches_vbf_genmatch.yaml`,
+    2024): pT > 25 GeV, |η| < 4.7, Tight + TightLeptonVeto ID from the JME `jetid.json` (NanoAOD v15 has no
+    `Jet_jetId`), HE (2.5 < |η| ≤ 3) pT > 50 GeV, ΔR > 0.4 from the muons.
+  - Two approximations: the NanoAOD `Jet_pt` is used (no stage-1 JEC re-correction or JER smearing), and the jets
+    are cleaned against the GEN dressed muons instead of the reco muons.
+  - `reco_any` (csv/md only): the same match to any NanoAOD reco jet with no cuts. It separates "no reco jet" from
+    "reco jet fails the cuts".
+- **VBF quarks**: each of the two LHE quarks takes its closest GenJet within ΔR < 0.4, using the GEN study's
+  `gen::truthPair`. "correct" means the pair is exactly those two GenJets. Only 2-quark events are used (70% of the
+  differing ones).
+
+As a self-check, the script's VBF-quark "correct" count must equal the count from `truthPair`; it stops otherwise.
+They agree exactly (full phase space: 4,431,687 for leading, 4,407,503 for max-m_jj). The reco-jet selection and
+the GEN-RECO match were cross-checked against an independent uproot + correctionlib version on one Powheg file
+(18,900 events). There were 0 mismatches in the selected reco jets per event and 0 in the matched count for the
+leading pair.
+
+Results: Powheg 2024, 190 files, unweighted. The full phase space is ≥ 2 GenJets, 7.0 M events. The pairs differ in
+669,847 of them (9.6%); the reco table has 11.3%, with a different selection (reco muons, b-veto, HE/HF cut). Cells give correct (pass); fiducial (muon cuts and
+115 < m_µµ < 135 GeV, 9.3% differ) is within about 3 points of full (largest: LHE q/g, no cut, leading 72.7%):
+
+| Truth | Cut (own pair) | GEN leading | GEN max-m_jj | Reco leading | Reco max-m_jj |
+|---|---|---|---|---|---|
+| LHE q/g | none | 69.6% | 61.7% | 69.6% | 39.5% |
+| LHE q/g | both | 83.5% (27.4%) | 64.3% (71.9%) | 84.7% (37.4%) | 39.4% (78.8%) |
+| VBF quarks | none | 31.2% | 26.1% | 42.9% | 17.2% |
+| VBF quarks | both | 65.9% (27.4%) | 27.3% (71.9%) | 73.3% (37.4%) | 17.2% (78.8%) |
+
+GEN-RECO on the same events (no reco counterpart; correct (pass), full phase space; fiducial within 3 points):
+
+| Match | Cut | Leading | Max-m_jj |
+|---|---|---|---|
+| selected reco jet | none | 82.7% | 64.5% |
+| selected reco jet | both | 84.6% (27.4%) | 65.1% (71.9%) |
+| any reco jet (`reco_any`) | none | 97.1% | 91.8% |
+| any reco jet (`reco_any`) | both | 97.9% (27.4%) | 92.1% (71.9%) |
+
+- The leading pair is "true" as often at GEN as at reco: 69.6% in both, and 83.5% vs 84.7% after both cuts.
+- The max-m_jj pair is far more often a parton jet at GEN than at reco: 64% vs 39% after both cuts.
+  This is consistent with the reco max-m_jj pair often picking a jet with no GenJet (36%, truth 1), i.e. pileup or
+  detector jets, which do not exist among GenJets.
+- Even at GEN, leading-pT beats max-m_jj once the VBF cuts are applied. The gap is 19 points with LHE q/g truth and
+  39 points with VBF-quark truth.
+- With VBF-quark truth and no cut, both pairs are rarely the two quark jets (31% / 26%), and "one jet" dominates (61% /
+  63%). The events where the pairs differ are mostly ones with a third hard jet, from ISR/FSR or gluon emission.
+- In the GEN max-m_jj pair, one of the two GenJets has no selected reco jet in 35% of events (leading: 17%). For most
+  of them a reco jet exists but fails the reco cuts (any reco jet: 92% vs 65% both matched). Without the HE
+  pT > 50 GeV cut, max-m_jj goes from 64.5% to 71.6% and leading from 82.7% to 85.8% (no cut on the pair). So the HE cut
+  is about 7 of the 27 points. The remaining ~20 come from the other reco cuts (the 25 GeV threshold for GenJets near
+  25 GeV, ID, muon cleaning), which have not been separated. Test output: `validation/vbf_genmatch/test_noHEcut/`,
+  made with a scratch copy of `switches_vbf_genmatch.yaml` that has `do_jet_horn_ptcut` 2024 false.
+- The reco "VBF quarks" rows use stage-1 `vbfq<i>_jetidx_reco_dr` (reco jet within ΔR 0.4 of the quark). The GEN rows
+  match to GenJets, so the two agree in definition but not in object.
+
+Outputs:
+- `validation/vbf_genmatch/Dec14_2024_signal/genjet_pairs_differ_powheg_{full,fiducial}_dr0p4/`
+  (`genjet_pairs_differ.{csv,md}`, `frame_genjet_pairs_differ.tex`).
+- The full run takes about 1 min with 32 threads.
+- **2-quark events only** (added 2026-12-15): the same tables over the events with exactly two outgoing LHE quarks,
+  with every fraction, pass included, over those events. 467,800 of the 669,847 differing events (70%) qualify.
+  - Output: `genjet_pairs_differ_2q.csv` and the `.md`.
+  - The script checks that its VBF-quark correct/one/none rows equal the inclusive ones, since they are 2-quark-only
+    there too.
+  - Full phase space, correct (pass after both cuts), leading / max-m_jj: GEN-RECO 83.4% / 65.1% (27.6% / 71.2%),
+    GEN-LHE 83.1% / 63.6%. These are within 2 points of the inclusive table.
+- Dec 10 deck slides 11-12 ("When the Pairs Differ based on GEN-jets", 34-page build):
+  `frame_genjet_pairs_differ_slide_{inclusive,2q}.tex`, in the reco slide's two-panel layout, GEN-RECO | GEN-LHE.
+  `frame_genjet_pairs_differ_inclusive_2q.tex` puts all four tables on one slide, but its font is too small to present.
+
+The frame shows GEN-LHE (left) and GEN-RECO (right); all four truths (`lhe_qg`, `vbfq`, `reco`, `reco_any`) are in
+the csv/md. The reco cuts come from `--switches-yaml` (default `configs/switches/switches_vbf_genmatch.yaml`).
+
+```bash
+./run_in_pixi.sh default python scripts/vbf_genmatch/genjet_pairs_differ.py --label Dec14_2024_signal --sample powheg --nthreads 32
+./run_in_pixi.sh default python scripts/vbf_genmatch/genjet_pairs_differ.py --label Dec14_2024_signal --sample powheg --nthreads 32 --phase-space fiducial
 ```
 
 ## Validation
