@@ -96,8 +96,8 @@ def add_muon_sfs_correctionlib(mu1, mu2, config):
     # -----------------------------
     # ID (event = mu1*mu2)
     # -----------------------------
-    mu1_id_nom, mu1_id_up, mu1_id_down = _evaluate_nom_up_down(muID_corr, mu1.eta_raw, mu1.pt_raw)
-    mu2_id_nom, mu2_id_up, mu2_id_down = _evaluate_nom_up_down(muID_corr, mu2.eta_raw, mu2.pt_raw)
+    mu1_id_nom, mu1_id_up, mu1_id_down = _evaluate_nom_up_down(muID_corr, mu1.eta_raw, mu1.pt_bsc)
+    mu2_id_nom, mu2_id_up, mu2_id_down = _evaluate_nom_up_down(muID_corr, mu2.eta_raw, mu2.pt_bsc)
 
     muID = {
         "nom": mu1_id_nom * mu2_id_nom,
@@ -108,8 +108,8 @@ def add_muon_sfs_correctionlib(mu1, mu2, config):
     # -----------------------------
     # ISO (event = mu1*mu2)
     # -----------------------------
-    mu1_iso_nom, mu1_iso_up, mu1_iso_down = _evaluate_nom_up_down(muIso_corr, mu1.eta_raw, mu1.pt_raw)
-    mu2_iso_nom, mu2_iso_up, mu2_iso_down = _evaluate_nom_up_down(muIso_corr, mu2.eta_raw, mu2.pt_raw)
+    mu1_iso_nom, mu1_iso_up, mu1_iso_down = _evaluate_nom_up_down(muIso_corr, mu1.eta_raw, mu1.pt_bsc)
+    mu2_iso_nom, mu2_iso_up, mu2_iso_down = _evaluate_nom_up_down(muIso_corr, mu2.eta_raw, mu2.pt_bsc)
 
     muIso = {
         "nom": mu1_iso_nom * mu2_iso_nom,
@@ -127,11 +127,11 @@ def add_muon_sfs_correctionlib(mu1, mu2, config):
     trig_pt_lower_limit = config["muon_leading_pt"]
     logger.debug(f"trig_eta_upper_limit: {trig_eta_upper_limit}")
     logger.debug(f"trig_pt_lower_limit: {trig_pt_lower_limit}")
-    in_bounds = (mu1.pt_raw > trig_pt_lower_limit) & (abs(mu1.eta_raw) < trig_eta_upper_limit)
+    in_bounds = (mu1.pt_bsc > trig_pt_lower_limit) & (abs(mu1.eta_raw) < trig_eta_upper_limit)
 
     # Clip inputs to valid range to prevent correctionlib from throwing errors
     # (we only use the computed SF where in_bounds=True; out-of-bounds get SF=1.0)
-    pt_safe = ak.where(mu1.pt_raw > trig_pt_lower_limit, mu1.pt_raw, (trig_pt_lower_limit + .01))
+    pt_safe = ak.where(mu1.pt_bsc > trig_pt_lower_limit, mu1.pt_bsc, (trig_pt_lower_limit + .01))
     eta_safe = ak.where(abs(mu1.eta_raw) < trig_eta_upper_limit, mu1.eta_raw, 0.0)
 
     # Evaluate trigger SFs using safe inputs
@@ -187,7 +187,7 @@ def muon_sfs_stat_syst_correctionlib(mu1, mu2, config):
     corrs = {name: corrset[info[k]] for name, k in keys.items()}
     mus = (mu1, mu2)
     # muon_sel_corrected_kinematics (Round-1): SFs at the ScaRe+FSR pT/eta the selection cut on, else raw
-    pt_f, eta_f = ("pt", "eta") if config["switches"]["muon_sel_corrected_kinematics"] else ("pt_raw", "eta_raw")
+    pt_f, eta_f = ("pt", "eta") if config["switches"]["muon_sel_corrected_kinematics"] else ("pt_bsc", "eta_raw")
 
     # muon_id_pt_split > 0: muons below it passed Tight ID/iso, so they take the *_lowpt SFs
     pt_split = float(config.get("muon_id_pt_split", 0.0) or 0.0)

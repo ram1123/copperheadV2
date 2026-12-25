@@ -185,15 +185,9 @@ muon_sv_vars = [
 ]
 
 mu12_pt_comb_vars = [
-    "mu12_pt_sum",
     "mu12_pt_diff",
-    "mu12_pt_absdiff",
     "mu12_pt_prod",
-    "mu12_pt_ratio12",
-    "mu12_pt_ratio21",
-    "mu12_pt_min",
-    "mu12_pt_max",
-    "mu12_pt_asym",
+    "mu1_pt_over_mu2_pt",
 ]
 
 mu12_eta_comb_vars = [

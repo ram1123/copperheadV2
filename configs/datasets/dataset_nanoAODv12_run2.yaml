@@ -538,7 +538,7 @@ years:
       st_t_antitop:
         skip_sample: False
         datasets:
-          - /eos/purdue/store/user/rasharma/Run2_CustomNanoAODv12/haddedv2/UL2017/ST_tW_antitop_5f_NoFullyHadronicDecays_TuneCP5_13TeV-powheg-pythia8
+          - /eos/purdue/store/user/rasharma/customNanoAOD_Gautschi_v2/UL2017/ST_t-channel_antitop_5f_InclusiveDecays_TuneCP5_13TeV-powheg-pythia8
         cross_section_pb: 80.95
         cross_section_source: null
         kfactor:

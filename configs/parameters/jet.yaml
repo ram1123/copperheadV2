@@ -61,6 +61,7 @@ btag_jet_eta_cut:
 jet_id:
     # INFO: For 2016UL, we don't have loose ID, so make it just tight https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookNanoAOD#Jets
     # INFO: Use tight, tightPassLepVeto, or tightFailLepVeto
+    # Run 3: Tight (JME prescription), group selection; was tightPassLepVeto before (14 Dec 2026)
     2016preVFP: tight
     2016postVFP: tight
     "2017": tight
@@ -68,13 +69,13 @@ jet_id:
     2016_RERECO: loose
     "2017_RERECO": tight
     "2018_RERECO": tight
-    "2022preEE": tightPassLepVeto
-    "2022postEE": tightPassLepVeto
-    "2023": tightPassLepVeto
-    "2023BPix": tightPassLepVeto
-    "2024": tightPassLepVeto
-    "2025": tightPassLepVeto
-    "2026": tightPassLepVeto
+    "2022preEE": tight
+    "2022postEE": tight
+    "2023": tight
+    "2023BPix": tight
+    "2024": tight
+    "2025": tight
+    "2026": tight
 jet_veto_map_jet_id:
     # Fixed by the official JME jet-veto-map minimal selection
     # (https://cms-jme-jerc.docs.cern.ch/recommendations/jet-veto-maps/#application):
