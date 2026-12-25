@@ -3,8 +3,389 @@ base_dir: /work/projects/hmm/shar1172/hmm_ntuples/copperheadV1clean
 
 trials:
     current:
-        stage1: "{base_dir}/Run3_nanoAODv12_FilterJetsHorn25GeV_pySR_Apr09_tightPassLepVeto_NoJER/stage1_output/"
-        comment: "What plotter should use by default"
+        stage1: "{base_dir}/Run3_nanoAODv15_FilterEvents_Nov21_Final_Syst_LumiSplit/stage1_output/"
+        comment: "What plotter should use by default. Set to the final-results label 2026-12-23; the previous target (pySR_Apr09) no longer exists."
+
+    # ======================================================================================================
+    # Cleaned 2026-12-23: entries whose stage-1 no longer exists were removed (see git history); entries that only
+    # survive on EOS or /depot now use that absolute path. Smoke tests (test, test_Dec01, flag_skim_test/) are not listed.
+    # Added 2026-12-20: every stage-1 label under {base_dir} or the EOS archive that was missing here.
+    # SHAs/dates/years read from stage1_output/<year>/git_info_*.txt (first-last run); switches from the
+    # snakemake plan in logs/plans/ when one exists. EOS = /eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean
+    # (labels with stage1 only on EOS use that absolute path). Every run had uncommitted changes: see git_info.
+    # ======================================================================================================
+
+    # --- December 2026
+
+    Run3_nanoAODv12_FilterJets_Dec23_UsingBaseline_Syst:
+        stage1: "{base_dir}/Run3_nanoAODv12_FilterJets_Dec23_UsingBaseline_Syst/stage1_output/"
+        comment: "Inter-group agreed Run-3 selection, systematics (switches_official_systematics.yaml), JVM rejects jets; rerun with the VXBS muon ScaRe, replaces the deleted Dec15 _Syst labels. INCOMPLETE as of 2026-12-23: 2023BPix stage-1 done (40 samples), 2023 has 18 done and 4 failed, nothing compacted. 2024-2026 will go to the nanoAODv15 sibling, not started."
+        date: December 23, 2026
+        years: 2023, 2023BPix
+        gitSHA: 0857fb9 (2023BPix), df0357f (2023)
+        branch: dev_groupRun3Selection
+
+    Test_PSWeightTitleFix_Dec15:
+        stage1: "{base_dir}/Test_PSWeightTitleFix_Dec15/stage1_output/"
+        comment: "TEST of the PS-weight name fix (different names in nanoAODv12 and v15). 2022preEE: dy_VBF_filter, ggh_amcatnlo, vbf_powheg_herwig; 2024: ggh_amcatnlo, vbf_powheg_herwig. f1_0 only."
+        date: December 15, 2026
+        years: 2022preEE, 2024
+        gitSHA: feca091 (2024), d27d254 + uncommitted changes (2022preEE)
+        branch: dev_groupRun3Selection
+        NOTE: "Also on EOS."
+
+    Run3_nanoAODv15_FilterJets_Dec14_UsingBaseline_NoSyst:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterJets_Dec14_UsingBaseline_NoSyst/stage1_output/"
+        comment: "First 2024 group-selection production (cb8fe89, switches_official.yaml, nominal only), 45 samples after the Dec15 top-up. Group-comparison histograms/trees in its group_comparison/ dir. The Dec15 _Syst label that superseded it was deleted 2026-12-23 (stale muon ScaRe); its replacement is the Dec23 _Syst label."
+        date: December 15, 2026
+        years: 2024
+        gitSHA: cb8fe89 (later chunks e5e5df4)
+        branch: dev_groupRun3Selection
+
+    Run3_nanoAODv15_FilterEvents_Dec14_VBFGenMatch_Signal:
+        stage1: "{base_dir}/Run3_nanoAODv15_FilterEvents_Dec14_VBFGenMatch_Signal/stage1_output/"
+        comment: "VBF LHE-quark -> jet gen-matching study (save_vbf_genmatch, worktree /work/users/shar1172/copperhead_vbfGenMatch). 2024 signal only, 5 samples. genacc columns predate the 2026-12-15 'no HE/HF pT cut on GenJets' change."
+        date: December 14, 2026
+        years: 2024
+        gitSHA: 08d4c0a
+        branch: dev_vbfGenMatch
+
+    Run3_nanoAODv12_FilterEvents_Dec10_Repro_Sep22Switches_Systematics:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv12_FilterEvents_Dec10_Repro_Sep22Switches_Systematics/stage1_output/"
+        comment: "2022preEE reproduction of the Sep22 _Systematics trial with the split code (/work/users/shar1172/copperheadV2_split), switches only (switches_official_systematics.yaml). Differences switches cannot undo: validation/stage1_repro_2022preEE/README.md."
+        date: December 10, 2026
+        years: 2022preEE
+        gitSHA: 5141d67
+        branch: split/05-ps-generator-systs
+
+    Run3_nanoAODv12_FilterEvents_Dec10_Repro_Oct23Switches_IPAdditionalLepVeto_Systematics:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv12_FilterEvents_Dec10_Repro_Oct23Switches_IPAdditionalLepVeto_Systematics/stage1_output/"
+        comment: "2022preEE reproduction of the Oct23 IPAdditionalLepVeto _Systematics trial with the split code (switches_official_lepton_ip_veto_systematics.yaml)."
+        date: December 10, 2026
+        years: 2022preEE
+        gitSHA: 5141d67
+        branch: split/05-ps-generator-systs
+
+    Run3_nanoAODv12_FilterEvents_Dec10_ReproClosure_Sep22_2022preEE:
+        stage1: "{base_dir}/Run3_nanoAODv12_FilterEvents_Dec10_ReproClosure_Sep22_2022preEE/stage1_output/"
+        comment: "Closure run for the Sep22 2022preEE reproduction (not compacted). Summary: validation/stage1_repro_2022preEE/closure/Sep22_summary.md."
+        date: December 10, 2026
+        years: 2022preEE
+        gitSHA: 5141d67
+        branch: split/05-ps-generator-systs
+
+    Run3_nanoAODv12_FilterEvents_Dec10_ReproClosure_Oct23_2022preEE:
+        stage1: "{base_dir}/Run3_nanoAODv12_FilterEvents_Dec10_ReproClosure_Oct23_2022preEE/stage1_output/"
+        comment: "Closure run for the Oct23 2022preEE reproduction (not compacted). Summary: validation/stage1_repro_2022preEE/closure/Oct23_summary.md."
+        date: December 10, 2026
+        years: 2022preEE
+        gitSHA: 5141d67
+        branch: split/05-ps-generator-systs
+
+    Run3_nanoAODv15_FilterEvents_Dec01_Final_NoLepVeto_NoSyst_LumiSplit:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Dec01_Final_NoLepVeto_NoSyst_LumiSplit/stage1_output/"
+        comment: "Lepton veto OFF counterpart of Nov21 Final, nominal only (switches_final_noLepVeto_noSyst.yaml; 2026-12-01 electron veto definition). Stage-2/3 postfix Dec03_2026_NoSyst_DNNRun3Ray050_DY105 (VBF only). See docs/Run3_results_summary.md."
+        date: December 02, 2026
+        years: 2022preEE, 2022postEE, "2023", "2023BPix", 2024, 2025, 2026
+        gitSHA: 5d6f219a40d9054f1b1eac7a4dfcc03787626498
+
+    # --- November 2026
+
+    Run3_nanoAODv15_FilterEvents_Nov21_Final_Syst_LumiSplit:
+        stage1: "{base_dir}/Run3_nanoAODv15_FilterEvents_Nov21_Final_Syst_LumiSplit/stage1_output/"
+        comment: "CURRENT FINAL-RESULTS LABEL (lepton veto ON, full systematics incl. PS/alt samples). switches_final.yaml, all 7 years, per-year LumiSplit MC for 2024-26. Headline VBF/ggH/VBF+ggH numbers and stage-2/3 postfixes: docs/Run3_results_summary.md."
+        date: November 23, 2026
+        years: 2022preEE, 2022postEE, "2023", "2023BPix", 2024, 2025, 2026
+        gitSHA: 776a971 (2024-2026, Nov 21), 24c0a6d (2022-2023, Nov 22-23)
+        NOTE: "stage1_output is a symlink to the EOS copy. SHAs read 2026-12-20 from git_info (2024 and 2022postEE checked), confirming the inferred values in the results summary."
+
+    Run3_nanoAODv15_FilterEvents_Nov21_Final_Syst_LumiSplit_DNNinclDY:
+        stage1: "{base_dir}/Run3_nanoAODv15_FilterEvents_Nov21_Final_Syst_LumiSplit_DNNinclDY/stage1_output/"
+        comment: "Alias of Nov21 Final (stage1_output symlink) so a DNN trained with inclusive DY can be keyed by its own label in dnn_binning.yaml."
+        date: December 07, 2026
+        years: 2022preEE, 2022postEE, "2023", "2023BPix", 2024, 2025, 2026
+
+    Run3_nanoAODv15_JVMStudy_Nov20_FilterEvents_NoSyst:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_JVMStudy_Nov20_FilterEvents_NoSyst/stage1_output/"
+        comment: "JVM study, event-veto mode (switches_jvm_study_FilterEvents.yaml), 2024 subset (data C-I, vbf_powheg, ggh_powhegPS, DY M-50 + M-105To160), nominal only, not compacted. Results: validation/jvm_study/2024/JVMStudy_Nov20/README.md."
+        date: November 20, 2026
+        years: 2024
+        gitSHA: 776a971
+
+    Run3_nanoAODv15_JVMStudy_Nov20_FilterJets_NoSyst:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_JVMStudy_Nov20_FilterJets_NoSyst/stage1_output/"
+        comment: "JVM study, jet-veto mode (switches_jvm_study_FilterJets.yaml); otherwise identical to the FilterEvents sibling."
+        date: November 20, 2026
+        years: 2024
+        gitSHA: 776a971
+
+    Run3_nanoAODv15_FilterEvents_Nov16_VBFPairStudy_Syst_LumiSplit:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Nov16_VBFPairStudy_Syst_LumiSplit/stage1_output/"
+        comment: "VBF jet-pair study, full 2024 with systematics (switches_vbf_pair_study_syst.yaml, prestage LumiSplitNov14PS). Stage-2/3 postfix Nov16_2026_Syst_DNN2024Ray050_DY105_GenSyst. Details: docs/vbf_jet_selection.md."
+        date: November 16, 2026
+        years: 2024
+        gitSHA: 322b9fd
+
+    Run3_nanoAODv15_FilterEvents_Nov16_VBFPairStudy_Syst_LumiSplit_PairMaxMjj:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Nov16_VBFPairStudy_Syst_LumiSplit_PairMaxMjj/stage1_output/"
+        comment: "Pair-selection variant derived offline from the Nov16 Syst 2024 output (docs/vbf_jet_selection.md, --out ..._PairMaxMjj); no git_info in stage1_output. Stage-2/3 postfix Nov17_2026_NoSystPairCmp."
+        date: November 17, 2026
+        years: 2024
+
+    Run3_nanoAODv15_FilterEvents_Nov16_VBFPairStudy_Syst_LumiSplit_QvG:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Nov16_VBFPairStudy_Syst_LumiSplit/stage1_output/"
+        comment: "No stage-1 of its own: the label dir only holds stage2_histograms (QvG-input DNN score dumps, Nov16_2026_QvGstudy). stage1 here points at the Nov16 Syst label it was built from."
+        date: November 16, 2026
+        years: 2024
+
+    Run3_nanoAODv15_FilterEvents_Nov16_VBFPairStudy_Syst_LumiSplit_BaseSeed1:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Nov16_VBFPairStudy_Syst_LumiSplit/stage1_output/"
+        comment: "No stage-1 of its own: baseline DNN retrained with another seed (seed-noise reference for the QvG study); label dir holds only stage2_histograms. stage1 points at the Nov16 Syst label."
+        date: November 16, 2026
+        years: 2024
+
+    Run3_nanoAODv15_FilterEvents_Nov16_VBFPairStudy_Signal_LumiSplit:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Nov16_VBFPairStudy_Signal_LumiSplit/stage1_output/"
+        comment: "VBF pair study, 13 signal samples, all Run-3 years (switches_vbf_pair_study.yaml, prestage VBFPairStudySigNov16). f1_0 only, not compacted."
+        date: November 16, 2026
+        years: 2022preEE, 2022postEE, "2023", "2023BPix", 2024, 2025, 2026
+        gitSHA: 3a7b95a (2024 at 4ed4bbc)
+
+    Run3_nanoAODv15_FilterEvents_Nov14_tightPassLepVeto_OfficialRecomendation_CommonVBFBaseline_FatJet_Systematics_LumiSplit:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Nov14_tightPassLepVeto_OfficialRecomendation_CommonVBFBaseline_FatJet_Systematics_LumiSplit/stage1_output/"
+        comment: "Official + systematics + FatJet variables + common VBF baseline (switches_official_systematics_FatJet.yaml, prestage LumiSplitNov14 for 2024-26). Reference for the VBF pair study and the base of switches_final.yaml."
+        date: November 15, 2026
+        years: 2022preEE, 2022postEE, "2023", "2023BPix", 2024, 2025, 2026
+        gitSHA: 20d8f3a, d19bd55
+
+    Run3_nanoAODv15_FilterEvents_Nov13_CleanupTest_OfficialRecomendation_NoSyst_LumiSplit_DataC_DY105:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Nov13_CleanupTest_OfficialRecomendation_NoSyst_LumiSplit_DataC_DY105/stage1_output/"
+        comment: "TEST: copperhead_processor refactor check (2024 data_C, DY M-105To160, vbf_powheg vs Nov07). No git_info. Report: .claude/reports/implementations/2026-11-13_copperhead-processor-cleanup.md."
+        date: November 13, 2026
+        years: 2024
+
+    Run3_nanoAODv15_sync2024_round1_v4:
+        stage1: "/depot/cms/hmm/shar1172/hmm_ntuples/copperheadV1clean/Run3_nanoAODv15_sync2024_round1_v4/stage1_output/"
+        comment: "Inter-group sync exercise, Round 1: as v3 plus the 2026-09-18 JER-smearing payload and the HE-only jer_strat 4. 2024 only, 6 samples (data_H, ggH, VBF, ttH, W+H, ZH), f1_0 only."
+        date: November 12, 2026
+        years: 2024
+        gitSHA: 8134594 + uncommitted changes
+        branch: sync_2024
+
+    Run3_nanoAODv15_sync2024_round1_v3:
+        stage1: "/depot/cms/hmm/shar1172/hmm_ntuples/copperheadV1clean/Run3_nanoAODv15_sync2024_round1_v3/stage1_output/"
+        comment: "Inter-group sync exercise, Round 1: same switches as v2, newer commit. 2024 only, 6 samples (data_H, ggH, VBF, ttH, W+H, ZH), f1_0 only."
+        date: November 11, 2026
+        years: 2024
+        gitSHA: 8134594
+        branch: sync_2024
+
+    Run3_nanoAODv15_sync2024_round1_v2:
+        stage1: "/depot/cms/hmm/shar1172/hmm_ntuples/copperheadV1clean/Run3_nanoAODv15_sync2024_round1_v2/stage1_output/"
+        comment: "Inter-group sync exercise, Round 1. Replaces sync2024_round1, where every MC sample failed (not listed). 2024 only, 6 samples (data_H, ggH, VBF, ttH, W+H, ZH), f1_0 only."
+        date: November 11, 2026
+        years: 2024
+        gitSHA: 4fe61e4
+        branch: sync_2024
+
+    Run3_nanoAODv15_FilterEvents_Nov07_tightPassLepVeto_OfficialRecomendation_NoSyst_ExtJetVars_LumiSplit:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Nov07_tightPassLepVeto_OfficialRecomendation_NoSyst_ExtJetVars_LumiSplit/stage1_output/"
+        comment: "Official, nominal only, with extended all-jet variables for the VBF DNN new-features study (validation/vbf_dnn_new_features/2024_Nov07_extjetvars_v1/README.md)."
+        date: November 07, 2026
+        years: 2024
+        gitSHA: b6d77e1
+
+    Run3_nanoAODv15_FlagSkimV2_HLTMu50_Nov05_OfficialRecomendation_Systematics_LumiSplit:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FlagSkimV2_HLTMu50_Nov05_OfficialRecomendation_Systematics_LumiSplit/stage1_output/"
+        comment: "Flag-skim v2 (worktree /work/users/shar1172/copperhead_test) with HLT_Mu50 added; official selection, systematics. Used in the Nov05 working-meeting report."
+        date: November 05, 2026
+        years: 2024
+        gitSHA: 055b67b
+        branch: dev_flagSkim
+
+    Run3_nanoAODv15_sync2024_r0v3:
+        stage1: "/depot/cms/hmm/shar1172/hmm_ntuples/copperheadV1clean/Run3_nanoAODv15_sync2024_r0v3/stage1_output/"
+        comment: "Inter-group sync exercise, Round 0 (v3); no do_jec_residual_freeze switch yet. 2024 only, 6 samples (data_H, ggH, VBF, ttH, W+H, ZH), f1_0 only."
+        date: November 02, 2026
+        years: 2024
+        gitSHA: d0f1c4e
+        branch: sync_2024
+
+    Run3_nanoAODv15_FlagSkimV2_Oct30_OfficialRecomendation_Systematics_LumiSplit_DYzptNov03:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FlagSkimV2_Oct30_OfficialRecomendation_Systematics_LumiSplit_DYzptNov03/stage1_output/"
+        comment: "Flag-skim v2 DY rerun with the Nov03 Z-pT weights (3 samples only)."
+        date: November 04, 2026
+        years: 2024
+        gitSHA: cf2da73
+        branch: dev_flagSkim
+
+    Run3_nanoAODv15_FlagSkimV2_Oct30_OfficialRecomendation_Systematics_LumiSplit_newZpt:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FlagSkimV2_Oct30_OfficialRecomendation_Systematics_LumiSplit_newZpt/stage1_output/"
+        comment: "Flag-skim v2 with new Z-pT weights; stage1_output/2024 has no git_info and no compacted output (likely incomplete or aliases only). Referenced in the Nov05 report metadata."
+        years: 2024
+
+    # --- October 2026
+
+    Run3_nanoAODv15_FlagSkimV2_Oct30_OfficialRecomendation_Systematics_LumiSplit:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/flag_skim_2024/Run3_nanoAODv15_FlagSkimV2_Oct30_OfficialRecomendation_Systematics_LumiSplit/stage1_output/"
+        comment: "Flag-skim v2 (one row per muon pair), official selection, systematics. 24 samples, compacted; has stage2_histograms and the stage-3 datacards of the flag-skim cases. Parent of the _DYzptNov03 and _newZpt labels."
+        date: October 31, 2026
+        years: 2024
+        gitSHA: 1fbbfd1
+        branch: dev_flagSkim
+
+    Run3_nanoAODv15_FlagSkim_Oct29_OfficialRecomendation_Systematics_LumiSplit:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/flag_skim_2024/Run3_nanoAODv15_FlagSkim_Oct29_OfficialRecomendation_Systematics_LumiSplit/stage1_output/"
+        comment: "Flag-skim v1, superseded by the v2 label above. 24 samples, f1_0 only."
+        date: October 29, 2026
+        years: 2024
+        gitSHA: 1fbbfd1
+        branch: dev_flagSkim
+
+    Run3_nanoAODv15_FilterEvents_Oct29_tightPassLepVeto_Official_JERStrat4_JetIDVars_LumiSplit:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Oct29_tightPassLepVeto_Official_JERStrat4_JetIDVars_LumiSplit/stage1_output/"
+        comment: "2024 PU-DNN re-evaluation step 8a: official (event JVM, JER strat 4) + jet-ID vars (switches_official.yaml). Compare with step 8b."
+        date: October 29, 2026
+        years: 2024
+        gitSHA: e31be2b
+
+    Run3_nanoAODv15_FilterEvents_Oct29_tightPassLepVeto_PUDNNTrain1Oct29_JERStrat4_JetIDVars_LumiSplit:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Oct29_tightPassLepVeto_PUDNNTrain1Oct29_JERStrat4_JetIDVars_LumiSplit/stage1_output/"
+        comment: "Step 8b: PU-DNN (run2024_dy_top_ewk_Train1_Oct29_ray) with event JVM, JER strat 4, systematics (switches_official_PUDNN_EventFilter_JERStrat4.yaml). 2024 VBF Z 1.033 vs official 0.977. Stage-2/3 Nov01_2026_Syst_DNN2024Ray200_DY105."
+        date: October 29, 2026
+        years: 2024
+        gitSHA: e31be2b
+
+    Run3_nanoAODv15_FilterJets_Oct29_tightPassLepVeto_JetPt25GeV_PUDNNTrain1Oct29_Syst_LumiSplit:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterJets_Oct29_tightPassLepVeto_JetPt25GeV_PUDNNTrain1Oct29_Syst_LumiSplit/stage1_output/"
+        comment: "Step 3: PU-DNN (Oct29 2024 model), jet JVM, 25 GeV jets, systematics (switches_official_JetPt25GeV_PUDNN_systematics.yaml). 2024 VBF Z 1.018. Stage-2/3 Nov01_2026_Syst_DNN2024Ray200_DY105."
+        date: October 29, 2026
+        years: 2024
+        gitSHA: e31be2b
+
+    Run3_nanoAODv15_FilterJets_Oct28_tightPassLepVeto_DefaultjetPt25GeV_JetIDVars_LumiSplit:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterJets_Oct28_tightPassLepVeto_DefaultjetPt25GeV_JetIDVars_LumiSplit/stage1_output/"
+        comment: "Step 0: no-DNN 25 GeV jet baseline + PU-DNN training input (switches_official_JetPt25GeV.yaml), nominal only."
+        date: October 28, 2026
+        years: 2024
+        gitSHA: 1fbbfd1
+
+    Run3_nanoAODv15_FilterEvents_Oct26_tightPassLepVeto_OfficialRecomendation_Systematics_LumiSplit:
+        stage1: "{base_dir}/Run3_nanoAODv15_FilterEvents_Oct26_tightPassLepVeto_OfficialRecomendation_Systematics_LumiSplit/stage1_output/"
+        comment: "Official (NO lepton IP veto), full systematics, all 7 years, LumiSplit 2024-26 (switches_official_systematics.yaml; plan logs/plans/snakemake_oct26_run3_syst_noipveto_DY105.yaml). Predecessor of Nov21 Final without the veto."
+        date: October 27, 2026
+        years: 2022preEE, 2022postEE, "2023", "2023BPix", 2024, 2025, 2026
+        gitSHA: 1f7d398 (some 2023/2024 chunks 0650e03)
+        NOTE: "Also on EOS."
+
+    Run3_nanoAODv15_FilterEvents_Oct26_tightPassLepVeto_OfficialRecomendation_Systematics_LumiSplit_DNN2024:
+        stage1: "{base_dir}/Run3_nanoAODv15_FilterEvents_Oct26_tightPassLepVeto_OfficialRecomendation_Systematics_LumiSplit_DNN2024/stage1_output/"
+        comment: "Symlink alias of Oct26 so the 2024-only official DNN gets its own dnn_binning.yaml key (dnn_binning is keyed by label)."
+        date: December 07, 2026
+        years: 2022preEE, 2022postEE, "2023", "2023BPix", 2024, 2025, 2026
+
+    Run3_nanoAODv15_FilterEvents_Oct26_tightPassLepVeto_OfficialRecomendation_Systematics_LumiSplit_DNN2024HPO200:
+        stage1: "{base_dir}/Run3_nanoAODv15_FilterEvents_Oct26_tightPassLepVeto_OfficialRecomendation_Systematics_LumiSplit_DNN2024HPO200/stage1_output/"
+        comment: "Symlink alias of Oct26 for the 2024-only HPO-200 DNN."
+        date: December 07, 2026
+        years: 2022preEE, 2022postEE, "2023", "2023BPix", 2024, 2025, 2026
+
+    Run3_nanoAODv15_FilterEvents_Oct23_tightPassLepVeto_OfficialRecomendation_IPAdditionalLepVeto_Systematics_LumiSplit:
+        stage1: "{base_dir}/Run3_nanoAODv15_FilterEvents_Oct23_tightPassLepVeto_OfficialRecomendation_IPAdditionalLepVeto_Systematics_LumiSplit/stage1_output/"
+        comment: "Official + lepton IP veto, full systematics, all 7 years (switches_official_lepton_ip_veto_systematics.yaml). 2022-23 also under the nanoAODv12 sibling label on EOS (same runs/SHAs). See sep22-vs-oct23 production comparison in validation/production_comparison/."
+        date: October 28, 2026
+        years: 2022preEE, 2022postEE, "2023", "2023BPix", 2024, 2025, 2026
+        gitSHA: 1fbbfd1 (reruns at 34ac190 / a5cf0cf)
+        NOTE: "Also on EOS."
+
+    Run3_nanoAODv12_FilterEvents_Oct23_tightPassLepVeto_OfficialRecomendation_IPAdditionalLepVeto_Systematics:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv12_FilterEvents_Oct23_tightPassLepVeto_OfficialRecomendation_IPAdditionalLepVeto_Systematics/stage1_output/"
+        comment: "nanoAODv12 half (2022preEE-2023BPix) of the Oct23 IPAdditionalLepVeto Systematics production."
+        date: October 28, 2026
+        years: 2022preEE, 2022postEE, "2023", "2023BPix"
+        gitSHA: 1fbbfd1 (reruns at 34ac190 / a5cf0cf)
+
+    Run3_nanoAODv15_FilterEvents_Oct23_tightPassLepVeto_OfficialRecomendation_IPAdditionalLepVeto_LumiSplit_CutBasedSlimNominal:
+        stage1: "{base_dir}/Run3_nanoAODv15_FilterEvents_Oct23_tightPassLepVeto_OfficialRecomendation_IPAdditionalLepVeto_LumiSplit_CutBasedSlimNominal/stage1_output/"
+        comment: "Slim nominal-only copy of Oct23 (scripts/build_transformer_slim_stage1.py, slim on /depot/cms/users/shar1172/hmm/transformer_slim/), cut-based VBF tag: reference for the transformer-tag comparison. Stage-2/3 Nov11_2026_CutBased; ggH BDT ggH_Nov11_2026_Oct23CutBased."
+        date: November 11, 2026
+        years: 2022preEE, 2022postEE, "2023", "2023BPix", 2024, 2025, 2026
+
+    Run3_nanoAODv15_FilterEvents_Oct23_tightPassLepVeto_OfficialRecomendation_IPAdditionalLepVeto_LumiSplit_TransfVBF0p2SlimNominal:
+        stage1: "{base_dir}/Run3_nanoAODv15_FilterEvents_Oct23_tightPassLepVeto_OfficialRecomendation_IPAdditionalLepVeto_LumiSplit_TransfVBF0p2SlimNominal/stage1_output/"
+        comment: "Slim Oct23 with transformer VBF tag (ggH-vs-VBF score < 0.2). Stage-2/3 Nov11_2026_TransfTag."
+        date: November 11, 2026
+        years: 2022preEE, 2022postEE, "2023", "2023BPix", 2024, 2025, 2026
+
+    Run3_nanoAODv15_FilterEvents_Oct23_tightPassLepVeto_OfficialRecomendation_IPAdditionalLepVeto_LumiSplit_TransfVBF0p8SlimNominal:
+        stage1: "{base_dir}/Run3_nanoAODv15_FilterEvents_Oct23_tightPassLepVeto_OfficialRecomendation_IPAdditionalLepVeto_LumiSplit_TransfVBF0p8SlimNominal/stage1_output/"
+        comment: "Slim Oct23 with transformer VBF tag, score < 0.8. Stage-2/3 Nov11_2026_TransfTag."
+        date: November 11, 2026
+        years: 2022preEE, 2022postEE, "2023", "2023BPix", 2024, 2025, 2026
+
+    Run3_nanoAODv15_FilterEvents_Oct23_tightPassLepVeto_OfficialRecomendation_IPAdditionalLepVeto_LumiSplit_TransfVBFPerCatSlimNominal:
+        stage1: "{base_dir}/Run3_nanoAODv15_FilterEvents_Oct23_tightPassLepVeto_OfficialRecomendation_IPAdditionalLepVeto_LumiSplit_TransfVBFPerCatSlimNominal/stage1_output/"
+        comment: "Retag of the 0p2 slim with per-jet-category thresholds (2J CC 0.1, CF 0.1, FF 0.2, 0J 0.05, 1J 0.1). Stage-2/3 Nov12_2026_TransfPerCat. validation/transformer_categorization/summary_Nov12_2026_PerCatThr/README.md."
+        date: November 12, 2026
+        years: 2022preEE, 2022postEE, "2023", "2023BPix", 2024, 2025, 2026
+
+    Run3_nanoAODv15_FilterEvents_Oct23_tightPassLepVeto_OfficialRecomendation_IPAdditionalLepVeto_LumiSplit_TransfVBF0p2SlimNominal_NewMuVars:
+        stage1: "{base_dir}/Run3_nanoAODv15_FilterEvents_Oct23_tightPassLepVeto_OfficialRecomendation_IPAdditionalLepVeto_LumiSplit_TransfVBF0p2SlimNominal_NewMuVars/stage1_output/"
+        comment: "Transformer 0p2 slim with new muon variables in the VBF DNN. Stage-2/3 Nov12_2026_NewMuVars (CF/FF only)."
+        date: November 12, 2026
+        years: 2022preEE, 2022postEE, "2023", "2023BPix", 2024, 2025, 2026
+
+    Run3_nanoAODv15_FilterEvents_Oct12_tightPassLepVeto_OfficialRecomendation_IPOnly_StatOnly_LumiSplit:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Oct12_tightPassLepVeto_OfficialRecomendation_IPOnly_StatOnly_LumiSplit/stage1_output/"
+        comment: "Official + muon IP cut only, no extra lepton veto (switches_official_muon_ip_only.yaml), nominal only. Not compacted."
+        date: October 13, 2026
+        years: 2024
+        gitSHA: 503cb8b
+
+    Run3_nanoAODv15_FilterEvents_Oct08_tightPassLepVeto_OfficialRecomendation_IPAdditionalLepVeto_Systematics_LumiSplit:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Oct08_tightPassLepVeto_OfficialRecomendation_IPAdditionalLepVeto_Systematics_LumiSplit/stage1_output/"
+        comment: "Plan 3 #1: official + lepton IP veto (do_lepton_ip_veto true), systematics. Also the sync-ntuple comparison reference. Stage-2/3 Oct12_2026_Syst."
+        date: October 08, 2026
+        years: 2024
+        gitSHA: 3abaec4, 4aa8919
+
+    Run3_nanoAODv15_FilterJets_Oct08_tightPassLepVeto_DefaultjetPt25GeV_PUDNN_Systematics_LumiSplit:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterJets_Oct08_tightPassLepVeto_DefaultjetPt25GeV_PUDNN_Systematics_LumiSplit/stage1_output/"
+        comment: "Plan 3 #2: 25 GeV jets + PU-DNN, jet JVM, systematics, no JER syst (jer_strat -1). Stage-2/3 Oct12_2026_Syst_DY012."
+        date: October 12, 2026
+        years: 2024
+        gitSHA: 4aa8919, 95372dd
+
+    Run3_nanoAODv15_FilterEvents_Oct08_tightPassLepVeto_DefaultjetPt25GeV_PUDNN_JERStrat4_Systematics_LumiSplit:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Oct08_tightPassLepVeto_DefaultjetPt25GeV_PUDNN_JERStrat4_Systematics_LumiSplit/stage1_output/"
+        comment: "Plan 3 #3: 25 GeV jets + PU-DNN, event JVM, JER strat 4, systematics. Stage-2/3 Oct12_2026_Syst."
+        date: October 12, 2026
+        years: 2024
+        gitSHA: 95372dd
+
+    Run3_nanoAODv15_FilterEvents_Oct07_tightPassLepVeto_OfficialRecomendation_StatOnly_LumiSplit:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Oct07_tightPassLepVeto_OfficialRecomendation_StatOnly_LumiSplit/stage1_output/"
+        comment: "Plan 2 run A: official, nominal only (switches_official.yaml). Lepton IP veto yields: validation/lepton_ip_veto_yields/2024/summary.md."
+        date: October 07, 2026
+        years: 2024
+        gitSHA: 3d30ba0
+        KNOWN_ISSUE: "Predates the 2026-10-08 BR(H->mumu) fix in the dataset YAML; check the signal xsec before using it (see the KNOWN ISSUE note below)."
+
+    Run3_nanoAODv15_FilterEvents_Oct07_tightPassLepVeto_OfficialRecomendation_IPAdditionalLepVeto_StatOnly_LumiSplit:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Oct07_tightPassLepVeto_OfficialRecomendation_IPAdditionalLepVeto_StatOnly_LumiSplit/stage1_output/"
+        comment: "Plan 2 run B: official + lepton IP veto, nominal only (switches_official_lepton_ip_veto.yaml)."
+        date: October 07, 2026
+        years: 2024
+        gitSHA: 3abaec4
+        KNOWN_ISSUE: "Predates the 2026-10-08 BR(H->mumu) fix; check the signal xsec before using it."
+
+    Run3_nanoAODv15_FilterEvents_Sep22_tightPassLepVeto_OfficialRecomendation_LumiSplit:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Sep22_tightPassLepVeto_OfficialRecomendation_LumiSplit/stage1_output/"
+        comment: "Nominal-only (no syst) LumiSplit counterpart of the Sep22 _Systematics_LumiSplit label, 2024-2026. Stage-2/3 Oct02_2026 / Oct03_2026. docs/Run3_2024_2025_2026_MC_split.md."
+        date: October 02, 2026
+        years: 2024, 2025, 2026
+        gitSHA: 678e84a
+        KNOWN_ISSUE: "Predates the BR(H->mumu) fix: signal ~16-18% too high (see the KNOWN ISSUE note below)."
 
     # KNOWN ISSUE (2026-10-08), every Run-3 trial below whose stage-1 predates the dataset-YAML fix:
     # ggh_powhegPS / vbf_powheg / vbf_powheg_dipole were weighted with BR(H->mumu) = 2.6e-4 (YR4: ~2.154e-4 at mH = 125.38).
@@ -13,7 +394,7 @@ trials:
 
     Run3_nanoAODv15_FilterEvents_Sep22_tightPassLepVeto_OfficialRecomendation_Systematics_LumiSplit:
         stage1: "{base_dir}/Run3_nanoAODv15_FilterEvents_Sep22_tightPassLepVeto_OfficialRecomendation_Systematics_LumiSplit/stage1_output/"
-        comment: "Current final-results label. 2022preEE-2023BPix are symlinks to the nanoAODv12 Sep22 _Systematics trial. 2024-2026 are their own stage-1 with per-year LumiSplit MC (PC guideline). Stage-2/3 postfix Oct07_2026_Syst_RegBins_mjj300 (stage-2 mjj 300 GeV fix)."
+        comment: "SUPERSEDED as final-results label by Run3_nanoAODv15_FilterEvents_Nov21_Final_Syst_LumiSplit (2026-11-21). 2022preEE-2023BPix are symlinks to the nanoAODv12 Sep22 _Systematics trial. 2024-2026 are their own stage-1 with per-year LumiSplit MC (PC guideline). Stage-2/3 postfix Oct07_2026_Syst_RegBins_mjj300 (stage-2 mjj 300 GeV fix)."
         date: October 03, 2026
         years: 2022preEE, 2022postEE, "2023", "2023BPix", 2024, 2025, 2026
         gitSHA: 678e84a8ced222cd0905ae130f20bb70a22a6724
@@ -25,27 +406,27 @@ trials:
     # Switch values below are read from each run's stage1_output/<year>/switches_used_*.yaml.
 
     Run3_nanoAODv15_FilterEvents_Sep22_tightPassLepVeto_OfficialRecomendation_IPAdditionalLepVeto:
-        stage1: "{base_dir}/Run3_nanoAODv15_FilterEvents_Sep22_tightPassLepVeto_OfficialRecomendation_IPAdditionalLepVeto/stage1_output/"
-        comment: "Sep22 OfficialRecomendation (same switches) + lepton IP cuts and an extra loose-lepton veto (AN-19-124 baseline). 2024 compacted; 2025 IN PROGRESS (f1_0 only, 5 samples as of Sep 30)."
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Sep22_tightPassLepVeto_OfficialRecomendation_IPAdditionalLepVeto/stage1_output/"
+        comment: "Sep22 OfficialRecomendation (same switches) + lepton IP cuts and an extra loose-lepton veto (AN-19-124 baseline). 2024 and 2025 compacted; 2026 incomplete (4 samples, f1_0 only)."
         changed:
             muon_ip: "selected muons now require |dxy| < 0.05 cm, |dz| < 0.1 cm (muon_dxy_cut/muon_dz_cut)"
             muon_multiplicity: "nmuons == 2 -> nmuons >= 2 AND exactly 2 loose muons (pT > 10, looseId, pfRelIso04_all < 0.25, same IP cuts); cutflow rows nMuons_ge2 / nLooseMuons_eq2"
             electron_veto: "electron_pt_cut 20 -> 10 GeV; adds pfRelIso03_all < 0.25 and IP cuts (barrel |dxy|<0.05, |dz|<0.1; endcap |dxy|<0.1, |dz|<0.2, split on |eta+deltaEtaSC| = 1.479)"
-        date: September 30, 2026
-        years: 2024, 2025
-        gitSHA: 995731a6b51147140138c4a765d5e949fe57ef7a
-        NOTE: "The lepton changes were UNCOMMITTED at run time (configs/parameters/muon.yaml, electron.yaml, src/copperhead_processor.py; 65-66 diff hunks) -- gitSHA alone does not reproduce this run; see stage1_output/<year>/git_info_*.txt. Only on /work, no EOS copy yet."
+        date: October 01, 2026
+        years: 2024, 2025, 2026
+        gitSHA: 894cface5d2872ba47862862add7fcdd4c8ebf1a
+        NOTE: "The lepton changes were UNCOMMITTED at run time (configs/parameters/muon.yaml, electron.yaml, src/copperhead_processor.py; 65-66 diff hunks) -- gitSHA alone does not reproduce this run; see stage1_output/<year>/git_info_*.txt. First runs at 995731a, last run of every year at 894cfac (Oct 01)."
 
     Run3_nanoAODv12_FilterEvents_Sep22_tightPassLepVeto_OfficialRecomendation_IPAdditionalLepVeto:
-        stage1: "{base_dir}/Run3_nanoAODv12_FilterEvents_Sep22_tightPassLepVeto_OfficialRecomendation_IPAdditionalLepVeto/stage1_output/"
-        comment: "nanoAODv12 half of the IPAdditionalLepVeto trial above (same lepton changes). IN PROGRESS as of Sep 30: 2023BPix compacted (16 samples); 2023 f1_0 only, not compacted; 2022preEE just started (data_C only); 2022postEE not started."
-        date: September 30, 2026
-        years: 2022preEE, "2023", "2023BPix"
-        gitSHA: 995731a6b51147140138c4a765d5e949fe57ef7a
-        NOTE: "Same uncommitted lepton changes as the v15 sibling (65-66 diff hunks) -- see stage1_output/<year>/git_info_*.txt. Only on /work."
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv12_FilterEvents_Sep22_tightPassLepVeto_OfficialRecomendation_IPAdditionalLepVeto/stage1_output/"
+        comment: "nanoAODv12 half of the IPAdditionalLepVeto trial above (same lepton changes). All four years compacted."
+        date: October 01, 2026
+        years: 2022preEE, 2022postEE, "2023", "2023BPix"
+        gitSHA: 894cface5d2872ba47862862add7fcdd4c8ebf1a
+        NOTE: "Same uncommitted lepton changes as the v15 sibling (65-66 diff hunks) -- see stage1_output/<year>/git_info_*.txt. First runs at 995731a, last run of every year at 894cfac (Oct 01)."
 
     Run3_nanoAODv15_FilterEvents_Sep22_tightPassLepVeto_DefaultjetPt25GeV_PUDNN_JERStrat4:
-        stage1: "{base_dir}/Run3_nanoAODv15_FilterEvents_Sep22_tightPassLepVeto_DefaultjetPt25GeV_PUDNN_JERStrat4/stage1_output/"
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Sep22_tightPassLepVeto_DefaultjetPt25GeV_PUDNN_JERStrat4/stage1_output/"
         comment: "Event-filter JVM (like OfficialRecomendation) but default 25 GeV jets with NO HE/HF horn pT cut, PU-DNN score gating on, jer_strat 4; do_THU/do_nnlops/do_pdf off; save_four_jets_kinematics on. Presumably from configs/switches/switches_JetPt25GeV_PUDNN_EventFilter_JetStrat4.yaml. 2024 only."
         changed:
             do_jet_horn_ptcut: {from: 50, to: false}
@@ -57,7 +438,7 @@ trials:
         NOTE: "2 runs (Sep28, Sep29), both at 34bc240, dirty tree (61-62 hunks). Also copied to EOS: /eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/<same label>."
 
     Run3_nanoAODv15_FilterEvents_Sep22_tightPassLepVeto_OfficialRecomendation:
-        stage1: "{base_dir}/Run3_nanoAODv15_FilterEvents_Sep22_tightPassLepVeto_OfficialRecomendation/stage1_output/"
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Sep22_tightPassLepVeto_OfficialRecomendation/stage1_output/"
         comment: "Sep22 re-run of the official-recommendation baseline (no systematics). Current run_tag in workflow/config.yaml. 2024 only."
         date: September 27, 2026
         years: 2024
@@ -65,7 +446,7 @@ trials:
         NOTE: "2 git_info files (Sep27), both d0664a4, dirty tree (59-60 hunks). Also copied to EOS: /eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/<same label>."
 
     Run3_nanoAODv15_FilterJets_Sep22_tightPassLepVeto_DefaultjetPt25GeV_PUDNN:
-        stage1: "{base_dir}/Run3_nanoAODv15_FilterJets_Sep22_tightPassLepVeto_DefaultjetPt25GeV_PUDNN/stage1_output/"
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterJets_Sep22_tightPassLepVeto_DefaultjetPt25GeV_PUDNN/stage1_output/"
         comment: "Sep22 FilterJets (JVM removes jets, not events), default 25 GeV jets, no horn pT cut, jer_strat -1, PU-DNN score gating on; do_THU/do_nnlops/do_pdf off. Compare with the _DefaultjetPt25GeV sibling (identical except PU-DNN, and save_four_jets_kinematics). 2024 only."
         changed:
             do_use_pu_dnn_score: {from: false, to: true}
@@ -75,7 +456,7 @@ trials:
         NOTE: "Runs Sep25 (88 hunks) and Sep27 (53 hunks), both d0664a4, dirty tree. Also copied to EOS under the same label."
 
     Run3_nanoAODv15_FilterJets_Sep22_tightPassLepVeto_DefaultjetPt25GeV:
-        stage1: "{base_dir}/Run3_nanoAODv15_FilterJets_Sep22_tightPassLepVeto_DefaultjetPt25GeV/stage1_output/"
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterJets_Sep22_tightPassLepVeto_DefaultjetPt25GeV/stage1_output/"
         comment: "Sep22 FilterJets, default 25 GeV jets, no horn pT cut, jer_strat -1, NO PU-DNN -- the no-DNN baseline for the _PUDNN sibling. 2024 only."
         date: September 26, 2026
         years: 2024
@@ -83,7 +464,7 @@ trials:
         NOTE: "Runs Sep26 04:03 (91 hunks) and Sep26 20:39 (53 hunks), both d0664a4, dirty tree. Also copied to EOS under the same label."
 
     Run3_nanoAODv15_FilterEvents_Sep22_tightPassLepVeto_OfficialRecomendation_Systematics:
-        stage1: "{base_dir}/Run3_nanoAODv15_FilterEvents_Sep22_tightPassLepVeto_OfficialRecomendation_Systematics/stage1_output/"
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Sep22_tightPassLepVeto_OfficialRecomendation_Systematics/stage1_output/"
         comment: "SAME selection/corrections as Run3_nanoAODv15_FilterEvents_Aug30_tightPassLepVeto_OfficialRecomendation_Systematics -- re-run only to add the systematic variations missing there (see `changed`). Supersedes the Aug30 _Systematics trial. do_jec_unc/do_jer_unc/do_pdf/save_muon_roccor_variations on in both. nanoAODv15 half (2024/2025/2026). /work copy also has stage2_histograms/ and stage3_datacards_Sep29_2026{,_jj_both_central}/."
         changed: # vs the Aug30 _Systematics trial, from switches_used_*.yaml; all years
             save_all_weight_variations: {from: false, to: true}
@@ -97,7 +478,7 @@ trials:
         NOTE: "2024 first run at 99199e4, then d41465b; 2025 all d41465b; 2026 at d41465b then 7be5783 (Sep24, last run). Dirty tree throughout (30-84 hunks). EOS copy (stage1 only) under the same label."
 
     Run3_nanoAODv12_FilterEvents_Sep22_tightPassLepVeto_OfficialRecomendation_Systematics:
-        stage1: "{base_dir}/Run3_nanoAODv12_FilterEvents_Sep22_tightPassLepVeto_OfficialRecomendation_Systematics/stage1_output/"
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv12_FilterEvents_Sep22_tightPassLepVeto_OfficialRecomendation_Systematics/stage1_output/"
         comment: "nanoAODv12 half (2022preEE/2022postEE/2023/2023BPix) of the Sep22 Systematics trial above. SAME selection/corrections as Run3_nanoAODv12_FilterEvents_Aug30_tightPassLepVeto_OfficialRecomendation_Systematics -- re-run only to add the missing systematic variations (see `changed`); supersedes it. /work copy also has stage2_histograms/ and stage3_datacards_Sep29_2026{,_jj_both_central}/."
         changed: # vs the Aug30 _Systematics trial, from switches_used_*.yaml; all years
             save_all_weight_variations: {from: false, to: true}
@@ -161,7 +542,7 @@ trials:
         NOTE: "6 attempts Sep12-13, all 34d97ed, dirty tree (31-37 hunks). Kept as verification evidence."
 
     Run3_nanoAODv15_FilterEvents_Aug30_tightPassLepVeto_OfficialRecomendation_MuonID-tightId:
-        stage1: "{base_dir}/Run3_nanoAODv15_FilterEvents_Aug30_tightPassLepVeto_OfficialRecomendation_MuonID-tightId/stage1_output/"
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Aug30_tightPassLepVeto_OfficialRecomendation_MuonID-tightId/stage1_output/"
         comment: "Muon-ID variation, otherwise identical to the OfficialRecomendation baseline (nanoAODv15, FilterEvents Aug30, tightPassLepVeto jet ID): muon_id changed from mediumId to tightId."
         changed:
             muon_id:
@@ -297,273 +678,64 @@ trials:
         gitSHA: f44348ffb0789b4b5dce3b464c07bce598cf9f17
         NOTE: "2023/2023BPix first ran at 96c9636/6d93982 (May15); every year's last run at f44348f (May19). Dirty tree (70-152 hunks). f1_0 only (not compacted)."
 
-    Run3_JetIDFix_pySR:
-        base_dir: /work/projects/hmm/shar1172/hmm_ntuples/copperheadV1clean
-        stage1: "{base_dir}/Run3_nanoAODv12_FilterJetsHorn25GeV_pySR_Apr09_tightPassLepVeto_NoJER/stage1_output/"
-        comment: Rerun all year after JetID fix and b-tag update, using score based on pySR
-        date: April 07, 2025
-        years: 2022preEE, 2022postEE, 2023, 2023BPix, 2024
-        gitSHA: 707c069c0e59c509c4e702cca11941c619dd401c
-
-    Run3_JetIDFix_pySR_Apr03:
-        base_dir: /work/projects/hmm/shar1172/hmm_ntuples/copperheadV1clean
-        stage1: "{base_dir}/Run3_nanoAODv12_FilterJetsHorn25GeV_pySR_Apr03_tightPassLepVeto_NoJER_JetIDFix/stage1_output/"
-        comment: Rerun 2022postEE after JetID fix, using score based on pySR
-        date: April 07, 2025
-        years: 2022postEE
-        gitSHA: f943ca6c76bd97994330cedad2888f178d35ebca
-
-    Run3_JetIDFix_HEnConst03:
-        base_dir: /work/projects/hmm/shar1172/hmm_ntuples/copperheadV1clean
-        stage1: "{base_dir}/Run3_nanoAODv12_FilterJetsHorn25GeV_nConst03_Apr03_tightPassLepVeto_NoJER_JetIDFix/stage1_output/"
-        comment: Rerun 2022postEE after JetID fix, after adding the nConstituents > 3 for the HE region.
-        date: April 06, 2025
-        years: 2022postEE
-        gitSHA: f943ca6c76bd97994330cedad2888f178d35ebca
-
-    Run3_JetIDFix_HEpT30:
-        base_dir: /work/projects/hmm/shar1172/hmm_ntuples/copperheadV1clean
-        stage1: "{base_dir}/Run3_nanoAODv12_FilterJetsHorn25GeV_HE30GeV_Apr03_tightPassLepVeto_NoJER_JetIDFix/stage1_output/"
-        comment: Rerun 2022postEE after JetID fix, after adding the pT > 30 for the HE region.
-        date: April 05, 2025
-        years: 2022postEE
-        gitSHA: f943ca6c76bd97994330cedad2888f178d35ebca
-
-    Run3_JetIDFix:
-        base_dir: /work/projects/hmm/shar1172/hmm_ntuples/copperheadV1clean
-        stage1: "{base_dir}/Run3_nanoAODv12_FilterJetsHorn25GeV_Apr03_tightPassLepVeto_NoJER_JetIDFix/stage1_output/"
-        comment: Rerun 2022postEE after JetID fix
-        date: April 05, 2025
-        years: 2022postEE
-        gitSHA: f943ca6c76bd97994330cedad2888f178d35ebca
-
-    Run3_HMuMuFeb2026_report:
-        base_dir: /work/projects/hmm/shar1172/hmm_ntuples/copperheadV1clean
-        stage1: "{base_dir}/Run3_nanoAODv12_FilterJetsHorn30GeV_Feb23_tightPassLepVeto_NoJER_AddVars_v2/stage1_output/"
-        comment:  HE jet pT > 30, No JER, JETID = tightPassLepVeto
-        date: April 05, 2025
-        years: 2022preEE, 2022postEE, 2023, 2023BPix, 2024
-        gitSHA: ---
-
-    Run2_HEMVetoFix_v1:
-        stage1: "{base_dir}/Run2_nanoAODv12_HEMVetoFix_NoSyst/stage1_output/"
-        comment: Rerun 2018 after HEM veto fix
-        date: December 07, 2025
-        years: all 4 run-2 era
-        gitSHA: 001b85faee5c7c6b97ba0fc3c9027d7e2f7d7e78
-
-    Run2_HEMVetoFix:
-        stage1: "{base_dir}/Run2_nanoAODv12_28Nov_HEMVetoFix_NoSyst_V2/stage1_output/"
-        comment: Rerun 2018 after HEM veto fix
-        date: December 07, 2025
-        years: all 4 run-2 era
-        gitSHA: 001b85faee5c7c6b97ba0fc3c9027d7e2f7d7e78
-
-    Run2_HEMVetoFix_WithSyst:
-        stage1: "{base_dir}/Run2_nanoAODv12_28Nov_HEMVetoFix/stage1_output/"
-        comment: Rerun 2018 after HEM veto fix
-        date: December 12, 2025
-        gitSHA: bbb80648733e28155430d221f7f552615896535b
-
     Run2_legacy_NoSyst:
-        stage1: "{base_dir}/Run2_nanoAODv12_UpdatedQGL_FixPUJetIDWgt/stage1_output/"
+        stage1: "/depot/cms/hmm/shar1172/hmm_ntuples/copperheadV1clean/Run2_nanoAODv12_UpdatedQGL_FixPUJetIDWgt/stage1_output/"
         comment: For September 25, 2025 HMuMu report
         gitTab: V1.0
         Reference: https://github.com/ram1123/copperheadV2/discussions/61
 
     Run2_legacy:
-        stage1: "{base_dir}/Run2_nanoAODv12_UpdatedQGL_FixPUJetIDWgt_JESVar/stage1_output/"
+        stage1: "/depot/cms/hmm/shar1172/hmm_ntuples/copperheadV1clean/Run2_nanoAODv12_UpdatedQGL_FixPUJetIDWgt_JESVar/stage1_output/"
         comment: For September 25, 2025 HMuMu report
         gitTab: V1.0
         Reference: https://github.com/ram1123/copperheadV2/discussions/61
 
-    Run3_nanoAODv12_JVM_JetFilter_WithJecJer_JetPt_30GeV_v2:
-        stage1: "{base_dir}/Run3_nanoAODv12_10Feb_FilterJetsHorn30GeV/stage1_output/"
-        comment:
-            - Generated this version as a sanity check. It should be identical to `Run3_nanoAODv12_02Feb_FilterJetsHorn30GeV`
-            - Used jet pT threshold of 30 GeV (Default one is 25 GeV)
-            - used JVM to filter jets only.
-            - Preliminary EBE is derived for data and MC for all year (missing one is 2024 MC EBE).
-            - Updated ZpT weights should be used with aMCatNLO inclusive samples only
-            - Latest zpt after the bug fixes (SHA a03553013bfbbc836524c9cc126ab602075e2f10 and 943088ae14744834140787103af6657b48ef09c9) are available only for 2022postEE, 2023BPix and 2024.
-        gitSHA: a33728e8d6ff9b12d6844b8e9276f546ba99a8e9
-        date: February 10, 2026
-        years: 2022postEE, 2022preEE, 2023, 2023BPix
+    # --- Run 2 (EOS / depot only)
 
-    Run3_nanoAODv15_JVM_JetFilter_WithJecJer_JetPt_30GeV_v2:
-        stage1: "{base_dir}/Run3_nanoAODv15_10Feb_FilterJetsHorn30GeV/stage1_output/"
-        comment:
-            - Generated this version as a sanity check. It should be identical to `Run3_nanoAODv12_02Feb_FilterJetsHorn30GeV`
-            - Used jet pT threshold of 30 GeV (Default one is 25 GeV)
-            - used JVM to filter jets only.
-            - Preliminary EBE is derived for data and MC for all year (missing one is 2024 MC EBE).
-            - Updated ZpT weights should be used with aMCatNLO inclusive samples only
-            - Latest zpt after the bug fixes (SHA a03553013bfbbc836524c9cc126ab602075e2f10 and 943088ae14744834140787103af6657b48ef09c9) are available only for 2022postEE, 2023BPix and 2024.
-        gitSHA: a33728e8d6ff9b12d6844b8e9276f546ba99a8e9
-        date: February 15, 2026
-        years: 2024
+    Run2_nanoAODv15_24Feb:
+        stage1: "/depot/cms/hmm/shar1172/hmm_ntuples/copperheadV1clean/Run2_nanoAODv15_24Feb/stage1_output/"
+        comment: "Small 2017 test, nanoAODv15 (data_B, vbf_powheg_dipole), f1_0 only."
+        date: February 25, 2026
+        years: 2017
+        gitSHA: 50bf1e5
+        branch: dev_Feb26_week4
 
-    Run3_nanoAODv12_JVM_JetFilter_WithJecJer_JetPt_30GeV:
-        stage1: "{base_dir}/Run3_nanoAODv12_02Feb_FilterJetsHorn30GeV/stage1_output/"
-        comment:
-            - Used jet pT threshold of 30 GeV (Default one is 25 GeV)
-            - used JVM to filter jets only.
-            - Preliminary EBE is derived for data and MC for all year (missing one is 2024 MC EBE).
-            - Updated ZpT weights should be used with aMCatNLO inclusive samples only
-            - Latest zpt after the bug fixes (SHA a03553013bfbbc836524c9cc126ab602075e2f10 and 943088ae14744834140787103af6657b48ef09c9) are available only for 2022postEE, 2023BPix and 2024.
-        gitSHA: 943088ae14744834140787103af6657b48ef09c9
-        date: February 02, 2026
-        years: 2022postEE, 2022preEE, 2023, 2023BPix
+    Run2_nanoAODv12_24Feb:
+        stage1: "/depot/cms/hmm/shar1172/hmm_ntuples/copperheadV1clean/Run2_nanoAODv12_24Feb/stage1_output/"
+        comment: "Small 2017 test, nanoAODv12 (data_B, data_C, vbf_powheg_dipole), f1_0 only."
+        date: February 25, 2026
+        years: 2017
+        gitSHA: 50bf1e5
+        branch: dev_Feb26_week4
 
-    Run3_nanoAODv15_JVM_JetFilter_WithJecJer_JetPt_30GeV:
-        stage1: "{base_dir}/Run3_nanoAODv15_02Feb_FilterJetsHorn30GeV/stage1_output/"
-        comment:
-            - Used jet pT threshold of 30 GeV (Default one is 25 GeV)
-            - used JVM to filter jets only.
-            - Preliminary EBE is derived for data and MC for all year (missing one is 2024 MC EBE).
-            - Updated ZpT weights should be used with aMCatNLO inclusive samples only
-            - Latest zpt after the bug fixes (SHA a03553013bfbbc836524c9cc126ab602075e2f10 and 943088ae14744834140787103af6657b48ef09c9) are available only for 2022postEE, 2023BPix and 2024.
-        gitSHA: 943088ae14744834140787103af6657b48ef09c9
-        date: February 02, 2026
-        years: 2024
+    Run2_nanoAODv15_18Dec_NoSyst:
+        stage1: "/depot/cms/hmm/shar1172/hmm_ntuples/copperheadV1clean/Run2_nanoAODv15_18Dec_NoSyst/stage1_output/"
+        comment: "2017 nanoAODv15 test without systematics: data_B-F, DY MiNNLO M-100to200, ttbar; f1_0 only."
+        date: December 18, 2025
+        years: 2017
+        gitSHA: 56fc245
+        branch: dev_nanoAODv15
 
-    Run3_nanoAODv12_JVM_JetFilter_WithJecJer:
-        stage1: "{base_dir}/Run3_nanoAODv12_02Feb_FilterJets/stage1_output/"
-        comment:
-            - used JVM to filter jets only.
-            - Preliminary EBE is derived for data and MC for all year (missing one is 2024 MC EBE).
-            - Updated ZpT weights should be used with aMCatNLO inclusive samples only
-            - Latest zpt after the bug fixes (SHA a03553013bfbbc836524c9cc126ab602075e2f10 and 943088ae14744834140787103af6657b48ef09c9) are available only for 2022postEE, 2023BPix and 2024.
-        gitSHA: 943088ae14744834140787103af6657b48ef09c9
-        date: February 02, 2026
-        years: 2022postEE, 2022preEE, 2023, 2023BPix
+    Run2_nanoAODv15_25Nov_SwitchOffJec:
+        stage1: "/depot/cms/hmm/shar1172/hmm_ntuples/copperheadV1clean/Run2_nanoAODv15_25Nov_SwitchOffJec/stage1_output/"
+        comment: "2017 nanoAODv15 test with JEC off (per label): data_B-F, dy_M-50_aMCatNLO; f1_0 only."
+        date: November 27, 2025
+        years: 2017
+        gitSHA: 6841066
+        branch: dev_nanoAODv15
 
-    Run3_nanoAODv15_JVM_JetFilter_WithJecJer:
-        stage1: "{base_dir}/Run3_nanoAODv15_02Feb_FilterJets/stage1_output/"
-        comment:
-            - used JVM to filter jets only.
-            - Preliminary EBE is derived for data and MC for all year (missing one is 2024 MC EBE).
-            - Updated ZpT weights should be used with aMCatNLO inclusive samples only
-            - Latest zpt after the bug fixes (SHA a03553013bfbbc836524c9cc126ab602075e2f10 and 943088ae14744834140787103af6657b48ef09c9) are available only for 2022postEE, 2023BPix and 2024.
-        gitSHA: 943088ae14744834140787103af6657b48ef09c9
-        date: February 02, 2026
-        years: 2024
+    Run2_nanoAODv12_AK8jets:
+        stage1: "/depot/cms/hmm/shar1172/hmm_ntuples/copperheadV1clean/Run2_nanoAODv12_AK8jets/stage1_output/"
+        comment: "Run-2 production with AK8 jets, f1_0 only; has stage2_histograms and the HPScan_03Sep_17bins datacards with and without the VH veto."
+        date: October 07, 2025
+        years: 2016preVFP, 2016postVFP, 2017, 2018
+        gitSHA: 0eae5ce (2016preVFP), eeaa033 (2016postVFP), 2e477fa (2017, 2018)
+        branch: dev_fatjet
 
-    Run3_nanoAODv12_JVM_EventFilter_WithJecJer:
-        stage1: "{base_dir}/Run3_nanoAODv12_01Feb_JecJer/stage1_output/"
-        comment:
-            - used JVM to filter events.
-            - Preliminary EBE is derived for data and MC for all year (missing one is 2024 MC EBE).
-            - Updated ZpT weights should be used with aMCatNLO inclusive samples only
-        gitSHA: 386a3e431dcdde442b9a2960656497904b3e6def
-        date: February 01, 2026
-        years: 2022postEE, 2022preEE, 2023, 2023BPix
-
-    Run3_nanoAODv15_JVM_EventFilter_WithJecJer:
-        stage1: "{base_dir}/Run3_nanoAODv15_01Feb_JecJer/stage1_output/"
-        comment:
-            - used JVM to filter events.
-            - Preliminary EBE is derived for data and MC for all year (missing one is 2024 MC EBE).
-            - Updated ZpT weights should be used with aMCatNLO inclusive samples only
-        gitSHA: 386a3e431dcdde442b9a2960656497904b3e6def
-        date: February 01, 2026
-        years: 2024
-
-    Run3_nanoAODv15_JVM_JetFilter_WithJecJer:
-        stage1: "{base_dir}/Run3_nanoAODv15_01Feb_JecJerFilterJets/stage1_output/"
-        comment:
-            - used JVM to filter jets.
-            - Preliminary EBE is derived for data and MC for all year (missing one is 2024 MC EBE).
-            - Updated ZpT weights should be used with aMCatNLO inclusive samples only
-        gitSHA: 73ee37144f2f57cf218658d67e12dedb6666d329
-        date: February 02, 2026
-        years: 2024
-
-    Run3_nanoAODv12_JVMjetfilter_v2:
-        stage1: "{base_dir}/Run3_nanoAODv12_23Jan_JVMFilterJets/stage1_output/"
-        comment:
-            - used JVM to filter jets. EBE is only derived for data, and applied to both data and MC. Also, for EBE, I still need to fix few fits.
-            - ZpT bug fixed, updated the var list so that by default it should have all input features that we need for BDT or DNN.
-            - Finally I decided to use 0j, 1j and 2j sample for the further study. the zpt weights are old ones.
-        gitSHA: 862f5884e0a33eb35fa41fdaa680ffb9f0e9dfcd
-        date: January 23, 2026
-        years: 2022postEE, 2022preEE, 2023, 2023BPix
-
-    Run3_nanoAODv15_NoJVM:
-        stage1: "{base_dir}/Run3_nanoAODv15_16Dec_NoJVM/stage1_output/"
-        comment: "DEPRECATED: DO NOT USE. NO JVM used and pileup weights are wrong (uses 2023 PU for 2024). Superseded by Run3_nanoAODv15_NoJVM_v2."
-        gitSHA: 684106663a2537928230ef5374c0fad04195867b
-        date: December 16, 2025
-        years: 2024
-        deprecated: true
-        NOTE: OLD should be removed after checking `Run3_nanoAODv15_NoJVM_v2`.
-
-    Run3_nanoAODv15_NoJVM_v2:
-        stage1: "{base_dir}/Run3_nanoAODv15_15Jan_NoJVM/stage1_output/"
-        comment: No JVM used. Rerunning to cross-check if it is generated with official PU json file or not
-        gitSHA: d0e9a00c133c6e9eff3322e8f26b5e401bf5f4f5
-        date: January 15, 2026
-        years: 2024
-
-    Run3_noJetVetoMap_v1:
-        stage1: "{base_dir}/Run3_nanoAODv12_01Dec_NoJVM/stage1_output/"
-        comment: "Run-3 without using any Jet veto map"
-        date: December 02, 2025
-        gitSHA: a0c2aa7efbcd6ec5fe3bfa9f81734e8f3f109fa7
-        year: 2023
-
-    Run3_WithJetVetoMap:
-        stage1: "{base_dir}/Run3_nanoAODv12_02Feb_FilterJetsHorn30GeV/stage1_output/"
-        comment: "Run-3 using the official JET veto map"
-
-    Run3_WithJetVetoMap_v1:
-        stage1: "{base_dir}/Run3_nanoAODv12_01Dec_JVM/stage1_output/"
-        comment: "Run-3 using the official JET veto map"
-        years: 2023
-        date: December 02, 2025
-        gitSHA: a0c2aa7efbcd6ec5fe3bfa9f81734e8f3f109fa7
-
-    Run3_WithJetVetoMap_Horn50GeV:
-        stage1: "{base_dir}/Run3_nanoAODv12_17Nov_JetVetoMap_HornpT50GeV/stage1_output/"
-        comment: "Run-3 using the official JET veto map and adding the recommended jet pT (>50 GeV) in the horn region (3.0 > abs(eta) > 2.5)"
-
-    Run3_WithJetVetoMap_Horn50GeV_v1:
-        stage1: "{base_dir}/Run3_nanoAODv12_01Dec_JVM_Horn50GeV/stage1_output/"
-        comment: "Run-3 using the official JET veto map and adding the recommended jet pT (>50 GeV) in the horn region (3.0 > abs(eta) > 2.5)"
-        years: 2023
-        date: December 02, 2025
-        gitSHA: a0c2aa7efbcd6ec5fe3bfa9f81734e8f3f109fa7
-
-    Run3_JetVeto_jetfilter:
-        stage1: "{base_dir}/Run3_nanoAODv12_18Nov_JetVetoFilterJetsOnly/stage1_output/"
-        comment: "Run-3 using the official JET veto map but instead of events, we removed jets. Also, updated MET and PuppiMET variables. set the MET_pt, phi and sumEt to ZERO."
-
-    Run3_JetVeto_jetfilter_v1:
-        stage1: "{base_dir}/Run3_nanoAODv12_01Dec_JVMFilterJets/stage1_output/"
-        comment: "Run-3 using the official JET veto map but instead of events, we removed jets. "
-        years: 2023
-        date: December 02, 2025
-        gitSHA: a0c2aa7efbcd6ec5fe3bfa9f81734e8f3f109fa7
-
-    Run3_JetVeto_jetfilter_Horn50GeV:
-        stage1: "{base_dir}/Run3_nanoAODv12_17Nov_JetVetoFilterJetsOnly_HornpT50GeV/stage1_output/"
-        comment: "Run-3 using the official JET veto map but instead of events, we removed jets. Also, added the recommended jet pT (>50 GeV) in the horn region (3.0 > abs(eta) > 2.5)"
-
-    Run3_JetVeto_jetfilter_Horn50GeV_v1:
-        stage1: "{base_dir}/Run3_nanoAODv12_18Nov_JetVetoFilterJetsOnly_HornPt50GeV/stage1_output/"
-        comment: "Run-3 using the official JET veto map but instead of events, we removed jets. Also, updated MET and PuppiMET variables. set the MET_pt, phi and sumEt to ZERO. Added the recommended jet pT (>50 GeV) in the horn region (3.0 > abs(eta) > 2.5)"
-
-    Run3_JetVeto_jetfilter_Horn50GeV_v2:
-        stage1: "{base_dir}/Run3_nanoAODv12_01Dec_JVMFilterJets_Horn50GeV/stage1_output/"
-        comment: "Run-3 using the official JET veto map but instead of events, we removed jets. Also, added the recommended jet pT (>50 GeV) in the horn region (3.0 > abs(eta) > 2.5)"
-        years: 2023
-        date: December 02, 2025
-        gitSHA: a0c2aa7efbcd6ec5fe3bfa9f81734e8f3f109fa7
-
-    Run3_JetVeto_jetfilter_Horn50GeV_tightMuon:
-        stage1: "{base_dir}/Run3_nanoAODv12_18Nov_JetVetoFilterJetsOnly_HornPt50GeV_TightMuon/stage1_output/"
-        comment: "Run-3 using the official JET veto map but instead of events, we removed jets. Also, updated MET and PuppiMET variables. set the MET_pt, phi and sumEt to ZERO. Added the recommended jet pT (>50 GeV) in the horn region (3.0 > abs(eta) > 2.5). Also, changed the muon ID to tight"
-
-    Run3_JetVeto_jetfilter_Horn50GeV_JetIDTightLepVetoPass:
-        stage1: "{base_dir}/Run3_nanoAODv12_18Nov_JetVetoFilterJetsOnly_HornPt50GeV_JetIDTightLepVetoPass/stage1_output/"
-        comment: "Run-3 using the official JET veto map but instead of events, we removed jets. Also, updated MET and PuppiMET variables. set the MET_pt and sumEt to ZERO. Added the recommended jet pT (>50 GeV) in the horn region (3.0 > abs(eta) > 2.5). Used jetID ==6 which is pass jet ID and tightlepton veto"
+    Run2_nanoAODv12_08June:
+        stage1: "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/Run2_nanoAODv12_08June/stage1_output/"
+        comment: "Older full Run-2 production, compacted; has stage2_histograms, stage3_templates and stage3_datacards."
+        date: June 2025 (from the commit dates)
+        years: 2016preVFP, 2016postVFP, 2017, 2018
+        gitSHA: 4d22780 (2016preVFP), 3ad2a4c (2016postVFP), 6119276 (2017), 23ea012 (2018)
+        branch: dev_vbf

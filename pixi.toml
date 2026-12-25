@@ -168,3 +168,6 @@ default = { features = ["analysis_base", "coffea_latest", "dev", "root", "ml", "
 combine-legacy = { features = ["analysis_base", "coffea_legacy", "combine", "ml", "style", "dev", "workflow"], solve-group = "combine-stack-legacy" }
 
 combine = { features = ["analysis_base", "coffea_latest", "combine", "ml", "style", "dev", "workflow"], solve-group = "combine-stack-latest" }
+
+[dependencies]
+gh = ">=2.108.0,<3"

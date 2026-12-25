@@ -1,0 +1,502 @@
+<!doctype html>
+<!-- Page for workflow/snakemake_status_page.py: copied to validation/job_status/snakemake/index.html,
+     renders status.json (rewritten by the generator) and re-fetches it every 15 s.
+     Top to bottom: headline + pipeline steps of the whole label, problems, one strip of samples per year,
+     results, then folded details of one snakemake run. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snakemake Runs</title>
+<style>
+:root {
+  --bg: #f5f6f7; --card: #ffffff; --fg: #191919; --muted: #666666; --line: #e3e5e8; --track: #eceef0;
+  --ok: #0aac23; --run: #2f6fde; --fail: #dc3c3d; --warn: #fbb315; --pend: #d3d7dc; --none: #eceef0;
+  --oktext: #006c10; --failtext: #b3261e; --warntext: #8a5a00;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101112; --card: #191919; --fg: #efefef; --muted: #9c9c9c; --line: #2e3033; --track: #2a2c2f;
+    --run: #5b93f5; --pend: #44484d; --none: #2a2c2f; --oktext: #53c556; --failtext: #ff8a80; --warntext: #fbb315;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1240px; margin: 0 auto; padding: 20px 20px 60px; }
+a { color: var(--run); }
+.muted { color: var(--muted); }
+.topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-size: 13px; color: var(--muted); margin-bottom: 18px; }
+.topbar .sp { flex: 1; }
+.topbar a { text-decoration: none; font-weight: 600; } .topbar a:hover { text-decoration: underline; }
+select { font: inherit; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; max-width: 100%; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin-bottom: 14px; overflow-x: auto; }
+h1 { font-size: 26px; line-height: 1.25; margin: 0; font-weight: 650; display: flex; align-items: center; gap: 10px; }
+h2 { font-size: 15px; margin: 0 0 10px; font-weight: 650; }
+h3 { font-size: 13px; margin: 14px 0 6px; font-weight: 650; }
+.dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.dot.live { animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .dot.live, .smp.running { animation: none !important; } }
+.lead { margin: 4px 0 0 22px; color: var(--muted); overflow-wrap: anywhere; }
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 22px; margin: 20px 0 2px; }
+.step .n { font-size: 22px; font-weight: 650; line-height: 1.3; } .step .n small { font-size: 14px; font-weight: 400; color: var(--muted); }
+.step .t { font-size: 13px; color: var(--muted); }
+.bar { height: 6px; border-radius: 4px; background: var(--track); overflow: hidden; display: flex; gap: 2px; min-width: 90px; margin-top: 6px; }
+.bar span { display: block; height: 100%; }
+.problems { border-left: 4px solid var(--fail); } .problems ul { margin: 0; padding-left: 18px; } .problems li { margin: 3px 0; }
+/* one row per year, one square per sample */
+.year { border-top: 1px solid var(--line); } .year:first-of-type { border-top: 0; }
+.year > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 104px minmax(200px, 1fr) 60px 176px; gap: 4px 16px; align-items: center; padding: 10px 6px; border-radius: 6px; }
+.year > summary::-webkit-details-marker { display: none; }
+.year > summary:hover { background: var(--bg); }
+.year .y { font-weight: 650; white-space: nowrap; } .year .y::before { content: "▸"; color: var(--muted); display: inline-block; width: 14px; font-weight: 400; }
+.year[open] .y::before { content: "▾"; }
+.year .c { text-align: right; font-variant-numeric: tabular-nums; } .year .st { font-size: 13px; }
+.year .body { padding: 4px 6px 16px 20px; overflow-x: auto; }
+.strip { display: flex; flex-wrap: wrap; gap: 3px; }
+.smp { width: 13px; height: 13px; border-radius: 3px; background: var(--pend); font: 700 11px/13px system-ui, sans-serif; text-align: center; color: #fff; flex: none; }
+.smp.done { background: var(--ok); } .smp.running { background: var(--run); animation: pulse 1.6s ease-in-out infinite; }
+.smp.bad { background: var(--fail); } .smp.bad::before { content: "×"; }
+.smp.retry { background: transparent; box-shadow: inset 0 0 0 2px var(--warn); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--muted); margin-top: 10px; }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+@media (max-width: 760px) { .year > summary { grid-template-columns: 1fr auto; } .year .strip { grid-column: 1 / -1; grid-row: 2; } .year .st { grid-column: 1 / -1; } }
+#tip { position: fixed; z-index: 9; pointer-events: none; background: var(--fg); color: var(--bg); border-radius: 6px; padding: 6px 9px; font-size: 12px; line-height: 1.4; white-space: pre-line; max-width: 360px; display: none; overflow-wrap: anywhere; }
+/* folded details */
+details.fold { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; }
+details.fold > summary { cursor: pointer; padding: 11px 18px; font-weight: 650; } details.fold > summary .muted { font-weight: 400; margin-left: 6px; }
+details.fold > .in { padding: 2px 18px 16px; overflow-x: auto; }
+details.fold .card { border: 0; border-radius: 0; padding: 0; margin: 0 0 14px; }
+.sect { font-size: 13px; color: var(--muted); margin: 26px 0 8px; }
+table { border-collapse: collapse; width: auto; } table.wide { width: 100%; }
+th, td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; vertical-align: top; }
+th { color: var(--muted); font-weight: 500; font-size: 12px; } tr:last-child > td { border-bottom: 0; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; } td.barcell { width: 220px; min-width: 140px; }
+td.errs { white-space: normal; max-width: 460px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+td.last { max-width: 420px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--muted); }
+tr.job, tr.runrow { cursor: pointer; } tr.job:hover, tr.runrow:hover { background: var(--bg); } tr.runrow.sel td:first-child { font-weight: 650; }
+.badge { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--pend); }
+.b-running::before, .b-restarting::before, .b-start::before { background: var(--run); } .b-finished::before, .b-done::before { background: var(--ok); }
+.b-failed::before, .b-killed::before { background: var(--fail); } .b-stopped::before { background: var(--warn); }
+.etype { color: var(--failtext); }
+.stale { color: var(--failtext); font-weight: 600; } .warnt { color: var(--warntext); font-weight: 600; }
+.grid td { text-align: center; } .grid td:first-child, .grid th:first-child { text-align: left; }
+.cell { display: inline-flex; gap: 3px; }
+.sq { width: 14px; height: 14px; border-radius: 3px; display: inline-block; background: var(--none); }
+.s-done { background: var(--ok); } .s-running, .s-restarting { background: var(--run); } .s-failed, .s-killed { background: var(--fail); }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 8px; }
+.filters button { border: 1px solid var(--line); background: var(--card); color: var(--fg); border-radius: 14px; padding: 2px 10px; cursor: pointer; font: inherit; font-size: 12px; }
+.filters button.sel { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.filters input { border: 1px solid var(--line); background: var(--bg); color: var(--fg); border-radius: 6px; padding: 3px 8px; font: inherit; font-size: 13px; min-width: 180px; }
+pre { margin: 0; padding: 10px; background: var(--bg); border-radius: 6px; font-size: 12px; white-space: pre-wrap; word-break: break-word; max-height: 420px; overflow: auto; }
+code { font-size: 12px; word-break: break-all; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 3px 16px; margin: 4px 0; font-size: 13px; } .kv dt { color: var(--muted); } .kv dd { margin: 0; overflow-wrap: anywhere; }
+.two { display: flex; flex-wrap: wrap; gap: 12px 40px; }
+.grids { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 0 12px; align-items: start; }
+.death, .lineage { font-size: 13px; margin: 6px 0; } a.runlink { cursor: pointer; text-decoration: underline; }
+.delta-up { color: var(--oktext); } .delta-down { color: var(--failtext); }
+.plots { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 12px; margin: 6px 0 14px; }
+.plot { border: 1px solid var(--line); border-radius: 6px; padding: 8px; } .plot img { width: 100%; height: auto; display: block; background: #fff; }
+.plot iframe { width: 100%; height: 560px; border: 0; background: #fff; } .plot .ph { height: 120px; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <div class="topbar" id="top">loading…</div>
+  <div id="main"></div>
+  <div id="stats"></div>
+  <div id="more"></div>
+</main>
+<div id="tip" role="tooltip"></div>
+<script>
+const POLL_MS = 15000, STALL_S = 45 * 60;
+let data = null, label = null, selected = null, filter = "active", search = "", openJobs = new Set(), statsSig = null;
+const open = new Set();  // keys of the <details data-k> the user opened; survives the re-render of every poll
+const COLORS = { done: "var(--ok)", running: "var(--run)", failed: "var(--fail)" };
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const isOpen = k => open.has(k) ? "open" : "";
+const fold = (k, title, note, body) => body ? `<details class="fold" data-k="${esc(k)}" ${isOpen(k)}><summary>${title}${note ? ` <span class="muted">${note}</span>` : ""}</summary><div class="in">${body}</div></details>` : "";
+
+const attemptTip = j => (j.attempt_list || []).map((a, i) => `try ${i + 1}: ${a.start} → ${a.end || "now"} (${a.wall}, ${a.status})`).join("\n") || "";
+const S1_LABEL = { pending: "not started", killed: "interrupted" };
+const YEAR_ORDER = ["2016preVFP", "2016postVFP", "2017", "2018", "2022preEE", "2022postEE", "2023", "2023BPix", "2024", "2025", "2026"];
+const fmtEv = n => n >= 1e9 ? (n / 1e9).toFixed(1) + " G" : n >= 1e6 ? (n / 1e6).toFixed(1) + " M" : fmtN(n);
+const fmtN = n => n == null ? "" : n.toLocaleString("en-US");
+const s1Filter = {}, s1Search = {};  // per status dir
+const runLink = (id, txt) => `<a class="runlink" data-run="${esc(id)}">${esc(txt)}</a>`;
+function bar(parts, total) {
+  if (!total) return '<div class="bar"></div>';
+  return '<div class="bar">' + parts.filter(([n]) => n > 0)
+    .map(([n, c]) => `<span style="width:${100 * n / total}%;background:${c}"></span>`).join("") + "</div>";
+}
+
+function grid(title, rowsLabel, rows, cols, cellHtml, cells) {
+  if (!rows.length || !cols.length) return "";
+  if (!Object.keys(cells).length) return "";
+  return `<div class="card"><h2>${title}</h2><table class="grid"><tr><th>${rowsLabel}</th>${cols.map(c => `<th>${esc(c[1])}</th>`).join("")}</tr>` +
+    rows.map(r => `<tr><td>${esc(r)}</td>${cols.map(c => `<td>${cellHtml(r, c[0])}</td>`).join("")}</tr>`).join("") + "</table>" + legend() + "</div>";
+}
+
+function sq(st, tip) { return `<span class="sq s-${st || "none"}" title="${esc(tip)}: ${st || "not started / not in run"}"></span>`; }
+
+function legend() {
+  return `<div class="legend">${[["done", "done"], ["running", "running"], ["restarting", "restarting"], ["failed", "failed / killed"], ["none", "not started yet / not in this run"]]
+    .map(([s, t]) => `<span>${sq(s, t)} ${t}</span>`).join("")}</div>`;
+}
+
+function legend() {
+  return `<div class="legend">${[["done", "done"], ["running", "running"], ["restarting", "restarting"], ["failed", "failed / killed"], ["none", "not started yet / not in this run"]]
+    .map(([s, t]) => `<span>${sq(s, t)} ${t}</span>`).join("")}</div>`;
+}
+
+// Pipeline steps, in order: [title, rules].
+const PHASES = [["Stage-1", ["stage1"]], ["Compact", ["stage1Compact"]], ["Control plots", ["plots"]],
+  ["DNN training", ["dnn_region", "dnn_pre", "dnn_hpo", "dnn_train", "pu_dnn_train"]], ["DNN scores + bins", ["dnn_scoredump", "dnn_binscan"]],
+  ["Stage-2", ["stage2", "stage2_plot", "stage2_plot_run3"]], ["Stage-3", ["stage3", "stage3_validate"]],
+  ["Statistics", ["stats", "stats_jj_combined", "impacts", "lhscan", "impacts_jj_combined", "lhscan_jj_combined"]]];
+
+const labelRuns = () => data.runs.filter(r => r.run_tag === label);
+const ST_TEXT = { done: "done", running: "running now", bad: "failed", retry: "failed earlier, will be retried", pending: "not started" };
+
+// State of each sample of a year. A failure from before the live run's job is only "will be retried".
+function yearSamples(s, live, liveYear) {
+  const chunk = {};
+  for (const c of liveYear ? liveYear.chunks : []) if (["failed", "killed"].includes(c.status) && !c.earlier) chunk[c.sample] = true;
+  return Object.entries(s.samples).filter(([, v]) => v.status !== "skipped")
+    .sort(([a], [b]) => a.toLowerCase().localeCompare(b.toLowerCase()))
+    .map(([name, v]) => ({ name, ...v, st: ["failed", "killed"].includes(v.status) ? (live && !chunk[name] ? "retry" : "bad") : v.status }));
+}
+
+function steps(L, years) {
+  const known = new Set(PHASES.flatMap(p => p[1]));
+  const phases = [...PHASES, ...L.rules.filter(x => !known.has(x.rule)).map(x => [x.rule, [x.rule]])];
+  return `<div class="steps">` + phases.map(([title, rules]) => {
+    const xs = L.rules.filter(x => rules.includes(x.rule));
+    if (!xs.length) return "";
+    const sum = k => xs.reduce((a, x) => a + x[k], 0);
+    let done = sum("done"), run = sum("running"), bad = L.running ? 0 : sum("bad"), total = sum("total"), unit = total === 1 ? "job" : "jobs";
+    if (rules[0] === "stage1" && L.samples_total && !years.some(y => y.gone)) {  // samples say more than one job per year
+      const all = years.flatMap(y => y.list);
+      done = L.samples_done; total = L.samples_total; unit = "samples";
+      run = all.filter(x => x.st === "running").length; bad = all.filter(x => x.st === "bad").length;
+    } else if (rules[0] === "stage1Compact") unit = "years";
+    return `<div class="step" data-tip="${esc(`${done} done, ${run} running, ${bad} failed, ${total - done - run - bad} to do`)}"><div class="t">${esc(title)}</div>
+      <div class="n">${done} <small>of ${total} ${unit}</small></div>${bar([[done, COLORS.done], [run, COLORS.running], [bad, COLORS.failed]], total)}</div>`;
+  }).join("") + "</div>";
+}
+
+// What needs a look: real problems only.
+function problems(L, r, years, age) {
+  const out = [], px = data.proxy;
+  if (age > 120) out.push(`This page has not been updated for ${Math.round(age / 60)} min. Restart it with <code>workflow/snakemake_status_page.py --ensure</code>.`);
+  if (!px) out.push("The VOMS proxy could not be checked.");
+  else if (px.left_s < 48 * 3600) out.push(`The VOMS proxy expires in ${esc(px.left)} (${esc(px.expires)}).`);
+  if (L.running && data.dask && !data.dask.length) out.push("Snakemake is running, but no Dask Gateway cluster exists.");
+  if (r && r.death && !r.resumed_by && !L.complete) out.push(`The last run stopped at ${esc(r.death.at)}: ${esc(r.death.how)}. Run the same command again; finished work is skipped.`);
+  const gone = years.filter(y => y.gone);  // e.g. ntuples archived to EOS after the run
+  if (gone.length) out.push(`Stage-1 output is no longer on disk for ${gone.map(y => `<b>${esc(y.year)}</b>`).join(", ")} (moved or deleted), so its samples cannot be checked.`);
+  for (const y of years) {
+    if (y.gone) continue;
+    if (y.warn) out.push(`<b>${esc(y.year)}</b>: ${esc(y.warn)}.`);
+    const byType = {};
+    for (const x of y.list) if (x.st === "bad") (byType[x.error_type || "interrupted"] ||= []).push(x.name);
+    for (const [t, xs] of Object.entries(byType))
+      out.push(`<b>${esc(y.year)}</b>: ${plural(xs.length, "sample")} failed, <span class="etype">${esc(t)}</span>. <span class="muted">${esc(xs.slice(0, 6).join(", "))}${xs.length > 6 ? ` and ${xs.length - 6} more` : ""}</span>`);
+  }
+  const live = r && r.state === "running" ? r : null;
+  for (const j of L.bad_jobs) if (j.rule !== "stage1" && (!live || live.jobs.some(x => x.name === j.name)))
+    out.push(`<b>${esc(j.name.replace(/\.done$/, ""))}</b> ${j.status === "killed" ? "was interrupted" : j.status === "no marker" ? "finished, but its .done marker is gone" : "failed"}. <span class="muted">${esc(j.log)}</span>`);
+  if (live) for (const j of live.jobs) if (j.status === "running" && j.log_age_s > STALL_S)
+    out.push(`<b>${esc(j.name.replace(/\.done$/, ""))}</b> has written nothing for ${Math.round(j.log_age_s / 60)} min.`);
+  if (!out.length) return "";
+  return `<div class="card problems"><h2>${out.length === 1 ? "1 thing needs" : `${out.length} things need`} attention</h2><ul>${out.slice(0, 12).map(x => `<li>${x}</li>`).join("")}${out.length > 12 ? `<li class="muted">and ${out.length - 12} more, see the job list below</li>` : ""}</ul></div>`;
+}
+
+function yearRow(y, L) {
+  const n = k => y.list.filter(x => x.st === k).length, now = y.list.find(x => x.st === "running");
+  const plots = y.plots_done ? `, ${plural(y.plots_done, "plot")}` : "";
+  const text = y.gone ? '<span class="muted">finished, output gone</span>' : now ? `<b>${esc(now.name)}</b>${y.run && y.run.eta ? `<br><span class="muted">done about ${esc(y.run.eta.at)}</span>` : ""}`
+    : y.job === "running" ? "running"
+    : n("bad") ? `<span class="stale">${n("bad")} failed</span>`
+    : y.counts.done === y.need ? (y.compact === "done" ? `complete${plots || ", compacted"}` : y.compact === "running" ? "compacting now" : "complete, not compacted")
+    : n("retry") ? `waiting, ${n("retry")} to retry` : "waiting";
+  const cells = y.list.map(x => `<span class="smp ${x.st}" data-tip="${esc(`${x.name}\n${ST_TEXT[x.st]}${x.error_type ? `: ${x.error_type}` : ""}${x.processed ? `\n${fmtN(x.processed)} events` : ""}${x.end ? `\n${x.end}` : ""}${x.tries > 1 ? `\n${x.tries} tries` : ""}`)}"></span>`).join("");
+  return `<details class="year" data-k="y-${esc(y.year)}" ${isOpen("y-" + y.year)}><summary><span class="y">${esc(y.year)}</span><span class="strip">${y.gone ? "" : cells}</span>
+    <span class="c">${y.gone ? "–" : `${y.counts.done} / ${y.need}`}</span><span class="st">${text}</span></summary>
+    <div class="body">${open.has("y-" + y.year) ? (y.run ? stage1Table(y.run) : '<span class="muted">No sample table in the selected run.</span>') : ""}</div></details>`;
+}
+
+function runTable(runs) {
+  return `<table><tr><th>started</th><th>state</th><th>ran for</th><th>jobs done</th><th>why it ended</th></tr>` + runs.map(r =>
+    `<tr class="runrow ${r.id === selected ? "sel" : ""}" data-run="${esc(r.id)}"><td>${esc(r.started)}</td><td><span class="badge b-${r.state}">${esc(r.state)}</span></td><td class="num">${esc(r.elapsed)}</td>
+     <td class="num">${r.steps_done} of ${r.steps_total}</td><td class="last" data-tip="${esc(r.death ? r.death.how : "")}">${esc(r.death ? r.death.how : "")}</td></tr>`).join("") + "</table>";
+}
+
+function jobTable(r) {
+  const active = j => ["running", "restarting", "failed", "killed"].includes(j.status);
+  const count = f => r.jobs.filter(j => f === "all" || (f === "active" ? active(j) : j.status === f)).length;
+  const shown = r.jobs.filter(j => (filter === "all" || (filter === "active" ? active(j) : j.status === filter)) &&
+    (!search || (j.name + " " + j.rule + " " + j.wildcards).toLowerCase().includes(search.toLowerCase())));
+  return `<div class="filters" id="jobfilters">${[["active", "running or failed"], ["done", "done"], ["all", "all"]].map(([f, t]) =>
+      `<button class="${filter === f ? "sel" : ""}" data-f="${f}">${t} (${count(f)})</button>`).join("")}
+    <input id="search" placeholder="filter by name or rule" value="${esc(search)}"></div>
+    <table class="wide"><tr><th>job</th><th>state</th><th>started</th><th>time</th><th>tries</th><th>last log line</th></tr>` +
+    shown.map(j => `<tr class="job" data-j="${j.jobid}"><td>${esc(j.name.replace(/\.done$/, "") || j.rule)}</td><td><span class="badge b-${j.status}">${esc(j.status)}</span></td><td>${esc(j.start)}</td>
+      <td class="num" data-tip="${esc(attemptTip(j))}">${esc(j.wall)}</td><td class="num">${j.attempt}</td><td class="last" data-tip="${esc(j.last)}">${esc(j.last)}</td></tr>` +
+      (openJobs.has(j.jobid) ? `<tr><td colspan="6"><div class="muted">log: <code>${esc(j.log)}</code></div><pre>${j.tail.length ? esc(j.tail.join("\n")) : "(log tail is kept only for jobs that are not done)"}</pre></td></tr>` : "")).join("") +
+    (shown.length ? "" : '<tr><td colspan="6" class="muted">no jobs match</td></tr>') + "</table>";
+}
+
+function laterSteps(r) {
+  const ys = r.year_steps, ch = r.chain, gl = r.global;
+  const extra = ys.steps.filter(([k]) => !["stage1", "compact"].includes(k) && Object.keys(ys.cells).some(c => c.endsWith("|" + k)));
+  return [grid("Per year", "Year", ys.years, extra, (y, k) => sq(ys.cells[`${y}|${k}`], k), ys.cells),
+    grid("Year × jj region: " + ch.steps.map(s => s[1]).join(", "), "Year", ch.years, ch.regions.map(x => [x, x]),
+      (y, reg) => `<span class="cell">${ch.steps.map(([k, d]) => sq(ch.cells[`${y}|${reg}|${k}`], d)).join("")}</span>`, ch.cells),
+    grid("Per jj region", "Region", gl.regions, gl.steps, (reg, k) => sq(gl.cells[`${reg}|${k}`], k), gl.cells)].join("");
+}
+
+function render() {
+  if (!data) return;
+  const age = Date.now() / 1000 - data.generated_ts, tags = [...new Set(data.runs.map(r => r.run_tag))];
+  if (!tags.includes(label)) label = tags[0] ?? null;
+  const runs = labelRuns();
+  if (!runs.find(r => r.id === selected)) selected = runs.length ? runs[0].id : null;
+  const newest = runs[0], r = runs.find(x => x.id === selected), px = data.proxy;
+  const dash = data.dask == null ? "Dask Gateway: unknown" : !data.dask.length ? "No Dask cluster"
+    : data.dask.map(c => `<a href="${esc(c.dashboard)}" target="_blank" rel="noopener" data-tip="${esc(`${c.name}\n${c.status}, started ${c.started}`)}">Dask Gateway dashboard ↗</a>`).join(" ");
+  $("top").innerHTML = (tags.length > 1 ? `<select id="labelsel" aria-label="run label">${tags.map(t => `<option ${t === label ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>` : "") +
+    `<span>Updated ${esc(data.generated)}</span><span class="sp"></span><span class="${px && px.left_s < 48 * 3600 ? "stale" : ""}">VOMS proxy: ${px ? esc(px.left.replace(/h.*/, " h")) + " left" : "unknown"}</span>${dash}`;
+  if ($("labelsel")) $("labelsel").onchange = e => { label = e.target.value; selected = null; render(); };
+  const L = (data.labels || []).find(x => x.run_tag === label);
+  if (!r || !L) { $("main").innerHTML = '<div class="card">No Snakemake runs in the last days.</div>'; $("more").innerHTML = ""; renderStats(null); return; }
+
+  const liveRun = runs.find(x => x.state === "running");
+  const years = L.stage1.map(s => { const run = (r.stage1 || []).find(x => x.year === s.year);
+    if (run) {  // samples skipped on purpose are known per label, not always per run
+      for (const c of run.chunks) if ((s.samples[c.sample] || {}).status === "skipped") c.status = "skipped";
+      for (const k in run.counts) run.counts[k] = run.chunks.filter(c => c.status === k).length;
+    }
+    return { ...s, run, gone: s.warn.includes("directory is gone"), list: yearSamples(s, liveRun, liveRun && (liveRun.stage1 || []).find(x => x.year === s.year)) }; });
+  const all = years.filter(y => !y.gone).flatMap(y => y.list), retry = all.filter(x => x.st === "retry").length;
+  const goneOnly = L.jobs_done === L.jobs_total && years.some(y => y.gone) && years.every(y => y.gone || (!y.warn && y.counts.done === y.need));
+  const nowJobs = liveRun ? liveRun.jobs.filter(j => ["running", "restarting"].includes(j.status)) : [];
+  const nowTxt = nowJobs.map(j => { const m = j.name.match(/^stage1_(\w+?)_rep\d+/); return m ? `stage-1 ${m[1]}` : j.name.replace(/\.done$/, "").replace(/_/g, " "); });
+  const head = L.complete ? ["var(--ok)", "Everything ran"] : liveRun ? ["var(--run)", nowTxt.length ? `Running ${nowTxt.slice(0, 2).join(" and ")}${nowTxt.length > 2 ? ` and ${nowTxt.length - 2} more` : ""}` : "Running"] : goneOnly ? ["var(--warn)", "Every job ran, but stage-1 output is gone"] : ["var(--fail)", "Stopped before everything ran"];
+  const lead = [esc(label), liveRun ? `running for ${esc(liveRun.elapsed)}` : `last run ended ${esc(newest.death ? newest.death.at : newest.updated)}`, retry ? `${plural(retry, "sample")} that failed earlier will be retried` : ""].filter(Boolean).join(" · ");
+  const caret = document.activeElement && ["search"].includes(document.activeElement.id) || (document.activeElement && document.activeElement.classList && document.activeElement.classList.contains("s1search"))
+    ? { id: document.activeElement.id, at: document.activeElement.selectionStart } : null;
+
+  $("main").innerHTML = `<div class="card"><h1><span class="dot ${liveRun ? "live" : ""}" style="background:${head[0]}"></span>${esc(head[1])}</h1><p class="lead">${lead}</p>
+      ${L.years_guessed ? '<p class="lead">The command of these runs was not recorded, so the years come from workflow/config.yaml.</p>' : ""}${steps(L, years)}</div>` +
+    problems(L, newest, years, age) +
+    (years.length ? `<div class="card"><h2>Stage-1 samples</h2>${years.map(y => yearRow(y, L)).join("")}
+      <div class="legend">${[["done", "done"], ["running", "running"], ["bad", "failed"], ["retry", "failed earlier, will be retried"], ["pending", "not started"]].filter(([k]) => k === "done" || k === "pending" || all.some(x => x.st === k))
+        .map(([k, t]) => `<span><span class="smp ${k}" style="animation:none"></span>${t}</span>`).join("")}<span>Click a year for its samples.</span></div></div>` : "");
+  renderStats(r);
+
+  const nBad = r.jobs.filter(j => ["failed", "killed"].includes(j.status)).length, later = laterSteps(r);
+  $("more").innerHTML = `<div class="sect">Details</div>` +
+    fold("runs", "Run history", `${plural(runs.length, "run")} with this label`, runTable(runs) + '<p class="muted">Click a run to show its details in the sections below.</p>') +
+    fold("jobs", "Jobs", `run of ${esc(r.started)}, ${plural(r.jobs.length, "job")} started${nBad ? `, ${nBad} failed or interrupted` : ""}`, jobTable(r)) +
+    fold("later", "Step grids", "plots, stage-2, stage-3 and statistics per year and region", later) +
+    fold("dnn", "DNN training", "", dnnCard(r.dnn || [])) +
+    fold("errors", "Sample errors", "last error text per type, all runs of the label", failureSummary(r.stage1 || [])) +
+    fold("conf", "Settings and command", "", `${deathBlock(r)}${lineageBlock(r)}${configBlock(r.config)}<p class="muted">Snakemake log: <code>${esc(r.log)}</code>${r.pid ? `, pid ${r.pid}` : ""}</p>${r.cmd ? `<pre>${esc(r.cmd)}</pre>` : ""}`) +
+    fold("events", "Recent events", "", `<table>${r.events.slice(0, 30).map(e => `<tr><td>${esc(e.time)}</td><td><span class="badge b-${e.kind}">${esc(e.kind)}</span></td><td>${esc(e.name || e.rule)}</td></tr>`).join("")}</table>`);
+  if (caret && $(caret.id)) { $(caret.id).focus(); $(caret.id).setSelectionRange(caret.at, caret.at); }
+}
+
+// One set of listeners for everything the re-render replaces.
+document.addEventListener("toggle", e => {
+  const k = e.target.dataset && e.target.dataset.k;
+  if (!k || e.target.open === open.has(k)) return;
+  e.target.open ? open.add(k) : open.delete(k);
+  if (k.startsWith("y-")) render();  // the sample table is built only while its year is open
+}, true);
+document.addEventListener("click", e => {
+  const t = s => e.target.closest(s);
+  let x;
+  if ((x = t(".runrow")) || (x = t("a.runlink"))) { selected = x.dataset.run; render(); }
+  else if (x = t("#jobfilters button")) { filter = x.dataset.f; render(); }
+  else if (x = t(".year .filters button")) { s1Filter[x.dataset.d] = x.dataset.f; render(); }
+  else if (x = t("tr.job")) { const id = +x.dataset.j; openJobs.has(id) ? openJobs.delete(id) : openJobs.add(id); render(); }
+});
+document.addEventListener("input", e => {
+  if (e.target.id === "search") { search = e.target.value; render(); }
+  else if (e.target.classList.contains("s1search")) { s1Search[e.target.dataset.d] = e.target.value; render(); }
+});
+document.addEventListener("mousemove", e => {
+  const x = e.target.closest && e.target.closest("[data-tip]"), tip = $("tip");
+  if (!x || !x.dataset.tip) { tip.style.display = "none"; return; }
+  tip.textContent = x.dataset.tip; tip.style.display = "block";
+  tip.style.left = Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8) + "px";
+  tip.style.top = (e.clientY + 16 + tip.offsetHeight > innerHeight ? e.clientY - tip.offsetHeight - 10 : e.clientY + 16) + "px";
+});
+
+function failureSummary(list) {
+  const bad = list.flatMap(s => s.chunks.filter(x => x.status === "failed" || x.status === "killed").map(x => ({ ...x, year: s.year })));
+  if (!bad.length) return "";
+  const groups = {};
+  for (const x of bad) (groups[x.error_type || (x.status === "killed" ? "interrupted (no error)" : "other")] ||= []).push(x);
+  return `<table class="wide"><tr><th>type</th><th>count</th><th>samples</th><th>last error</th></tr>` +
+    Object.entries(groups).sort((a, b) => b[1].length - a[1].length).map(([t, xs]) => `<tr><td><span class="etype">${esc(t)}</span></td>
+      <td class="num">${xs.length}</td><td>${xs.slice(0, 8).map(x => `${esc(x.year)} ${esc(x.sample)}`).join("<br>")}${xs.length > 8 ? `<br><span class="muted">+${xs.length - 8} more</span>` : ""}</td>
+      <td class="errs">${esc(xs[0].error.slice(-300))}</td></tr>`).join("") + "</table>";
+}
+
+function deathBlock(r) {
+  const d = r.death;
+  if (!d) return "";
+  const list = xs => xs.map(x => `<code>${esc(x)}</code>`).join(", ");
+  return `<div class="death ${r.resumed_by ? "resumed" : ""}"><b>Died ${esc(d.at)}</b> — ${esc(d.how)}.
+    ${d.interrupted.length ? `<br>Interrupted (cut off mid-work${d.no_error ? ", no error in their logs" : ""}): ${list(d.interrupted)}.` : ""}
+    ${d.failed.length ? `<br>Failed: ${list(d.failed)}.` : ""}
+    <br>${r.resumed_by ? `Resumed by the run started ${runLink(r.resumed_by.id, r.resumed_by.started)} (${esc(r.resumed_by.state)}).`
+      : "Not resumed yet: relaunch the same command; jobs with a <code>state/*.done</code> marker are skipped."}</div>`;
+}
+function lineageBlock(r) {
+  const p = r.resumes;
+  if (!p) return "";
+  const prior = (r.stage1 || []).filter(s => (s.origin || "").startsWith("done")).map(s => s.year);
+  return `<div class="lineage">Resumes the run started ${runLink(p.id, p.started)} (${esc(p.state)}${p.died ? ", died " + esc(p.died) : ""}).
+    ${p.interrupted.length ? `Rerunning what it cut off: ${p.interrupted.map(x => `<code>${esc(x)}</code>`).join(", ")}.` : ""}
+    ${prior.length ? `<br>Stage-1 already done in earlier runs: ${prior.map(esc).join(", ")}.` : ""}</div>`;
+}
+function configBlock(c) {
+  if (!c) return "";
+  const veto = c.lepton_ip_veto == null ? "?" : c.lepton_ip_veto === "ON" ? '<b class="warnt">ON</b>' : c.lepton_ip_veto === "off" ? "<b>off</b> (official)" : esc(c.lepton_ip_veto);
+  const kv = [["label", `<code>${esc(c.label || "(per-year Run3_nanoAODv<12|15>_" + c.run_tag + ")")}</code>`],
+    ["years", esc(c.years.join(", "))], ["lepton/IP veto", veto], ["switches", `<code>${esc(c.switches)}</code>`],
+    ["prestage tag", esc(c.prestage_tag || "none")], ["jj regions", esc(c.regions.join(", ")) + (c.combine.length ? ` · combined: ${esc(c.combine.join(" + "))}` : "")],
+    ["DNN", esc(c.dnn)], ["output postfix", `<code>${esc(c.postfix)}</code>${c.with_variations ? " · with systematics" : " · nominal only (_NoSyst)"}`]];
+  if (c.reference) kv.push(["compared to", `${esc(c.reference.name || "")} <code>${esc(c.reference.label)}</code> / <code>${esc(c.reference.postfix)}</code>`]);
+  return `<dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
+}
+
+function dnnCard(list) {
+  if (!list.length) return "";
+  if (list.every(d => !d.created && !d.status && !d.preprocessed))
+    return `<div class="card"><h2 style="display:inline">VBF DNN training</h2> <span class="muted">${list.length} region(s) (${esc(list.map(d => d.region).join(", "))}),
+      ${list[0].target} trials each — waits for stage-1 + compact of every year</span></div>`;
+  return `<div class="card"><h2>VBF DNN training</h2><table><tr><th>region</th><th>status</th><th>preprocessed</th><th>HPO trials</th>
+    <th>finished / target</th><th>running</th><th>complete · pruned · failed</th><th>final folds</th><th>wall</th></tr>` +
+    list.map(d => {
+      const st = d.status ? d.status.state : d.created ? "START" : "";
+      const badge = st === "OK" ? "done" : st === "FAIL" ? "failed" : st === "START" ? "running" : st === "STOPPED" ? "stopped" : "pending";
+      const label = st === "OK" ? "done" : st === "FAIL" ? "failed" : st === "STOPPED" ? "stopped (killed run)" : st ? "training" : "not started";
+      // only trials of a live region are running; a stopped one's leftovers get marked FAIL on rerun
+      const running = st === "START" ? Math.max(d.created - d.finished - (d.fail || 0), 0) : 0;
+      return `<tr><td>${esc(d.region)}</td><td><span class="badge b-${badge}" title="${esc(d.status ? d.status.time + " UTC" : "")}">${label}</span></td>
+        <td>${d.preprocessed ? "yes" : "–"}</td>
+        <td class="barcell">${bar([[d.complete || 0, COLORS.done], [d.pruned || 0, "var(--warn)"], [d.fail || 0, COLORS.failed], [running, COLORS.running]], Math.max(d.target, d.created))}</td>
+        <td class="num">${d.finished} / ${d.target}</td><td class="num">${running}</td>
+        <td class="num">${d.complete || 0} · ${d.pruned || 0} · ${d.fail ? `<span class="stale">${d.fail}</span>` : 0}</td>
+        <td class="num">${d.folds} / 4</td><td class="num">${esc(d.status && d.status.wall || "")}</td></tr>`;
+    }).join("") + `</table><div class="legend"><span>bar: complete (green) · pruned (amber) · failed (red) · running (blue)</span>
+      <span>a rerun after a failure adds trials to the stored study: move hpo_optuna/&lt;HPO label&gt; aside first</span></div></div>`;
+}
+
+function stage1Table(s) {
+  const c = s.counts, tot = s.chunks.length;
+  const f = s1Filter[s.dir] || "active", q = (s1Search[s.dir] || "").toLowerCase();  // default: everything but skipped samples
+  const shown = s.chunks.filter(x => (f === "all" || (f === "active" && x.status !== "skipped") || x.status === f || (f === "failed" && x.status === "killed"))
+    && (!q || x.sample.toLowerCase().includes(q)));
+  const fb = (k, label, n) => `<button class="${f === k ? "sel" : ""}" data-d="${esc(s.dir)}" data-f="${k}">${label} (${n})</button>`;
+  return `<div class="muted" style="margin:6px 0">status dir: <code>${esc(s.dir)}</code>${s.summary ? " · stage1_summary.log written " + esc(s.summary) : ""} · ${s.n_samples} samples in prestage JSON</div>
+    <div class="filters">${fb("active", "all but skipped", tot - (c.skipped || 0))} ${fb("all", "all", tot)} ${fb("running", "running", c.running)} ${fb("failed", "failed/interrupted", c.failed + c.killed)}
+      ${fb("pending", "not started", c.pending)} ${fb("done", "done", c.done)} ${fb("skipped", "skipped", c.skipped || 0)}
+      <input class="s1search" id="s1q-${esc(s.year)}" data-d="${esc(s.dir)}" placeholder="filter by sample" value="${esc(s1Search[s.dir] || "")}">
+</div>
+    <table class="wide"><tr><th>status</th><th>sample</th><th>chunk</th><th title="starts of this chunk since this snakemake job began">tries</th><th>started</th><th>ended</th><th>wall</th>
+      <th>events</th><th>error</th></tr>` +
+    shown.map(x => `<tr>
+      <td><span class="badge b-${x.status}">${esc(S1_LABEL[x.status] || x.status)}</span></td>
+      <td>${esc(x.sample)}</td><td class="num">${esc(x.idx)}</td><td class="num">${x.tries || ""}</td>
+      <td>${esc(x.start)}</td><td>${esc(x.end)}</td>
+      <td class="num">${esc(x.wall)}</td>
+      <td class="num">${x.expected == null ? "" : x.status === "pending" ? `<span class="muted">${fmtN(x.expected)} to do</span>` : x.status === "done" ? fmtN(x.processed) : `${fmtEv(x.processed || 0)} of ${fmtEv(x.expected)}`}</td>
+      <td class="last" data-tip="${esc(x.error.slice(-700))}">${x.error_type ? `<span class="etype">${esc(x.error_type)}</span> ` : ""}${esc(x.error.slice(-300))}</td></tr>`).join("") +
+    (shown.length ? "" : '<tr><td colspan="9" class="muted">no chunks match</td></tr>') + "</table>";
+}
+
+// Stats results live in their own container, rebuilt only when they change, so the embedded
+// plots are not reloaded (and PDF scroll positions not lost) on every poll.
+function renderStats(r) {
+  const st = r ? r.stats || [] : [];
+  const sig = JSON.stringify([r && r.id, st]);
+  if (sig === statsSig) return;
+  statsSig = sig;
+  const el = document.getElementById("stats");
+  if (!st.length) { el.innerHTML = ""; return; }
+  const ORDER = ["2022preEE", "2022postEE", "2023", "2023BPix", "2024", "2025", "2026", "2025_2026", "Run3"];
+  const steps = reg => `<span class="cell">${Object.entries(reg.steps).map(([k, s]) => sq(s, k)).join("")}</span> ` +
+    Object.entries(reg.steps).map(([k, s]) => `${k}: ${s || "–"}`).join(" · ");
+  let h = "";
+
+  const refName = r && r.config && r.config.reference ? (r.config.reference.name || r.config.reference.label) : "";
+  const withSig = st.filter(x => x.significance.length);
+  if (withSig.length) {
+    const years = [...new Set(withSig.flatMap(x => x.significance.map(s => s.year)))]
+      .sort((a, b) => ((ORDER.indexOf(a) + 99) % 99) - ((ORDER.indexOf(b) + 99) % 99));
+    const table = (title, col, colStat) => `<div><h3>${title}</h3><table class="grid"><tr><th>Year</th>${withSig.map(x => `<th>${esc(x.region)}</th>`).join("")}</tr>` +
+      years.map(y => `<tr><td>${y === "Run3" ? "<b>Run3</b>" : esc(y)}</td>` + withSig.map(x => {
+        const row = x.significance.find(s => s.year === y);
+        if (!row || row[col] == null) {
+          const why = row && row.stale ? "only an older result (before this job started)" : x.steps.stats === "running" ? "not computed yet" : "no result";
+          return `<td class="muted" title="${why}">${x.steps.stats === "running" ? "…" : "–"}</td>`;
+        }
+        const v = row[col], vs = row[colStat], rv = row["ref_" + col];
+        // significance: higher is better; limit: lower is better
+        let ref = "";
+        if (rv != null && +rv) {
+          const d = 100 * (v - rv) / rv, good = col === "sig" ? d > 0 : d < 0;
+          ref = `<br><span class="muted" title="${esc(refName)}">ref ${esc(rv)}</span> <span class="${Math.abs(d) < 0.5 ? "muted" : good ? "delta-up" : "delta-down"}">(${d >= 0 ? "+" : ""}${d.toFixed(1)}%)</span>`;
+        }
+        return `<td title="updated ${esc(row.updated)}">${y === "Run3" ? `<b>${esc(v)}</b>` : esc(v)} <span class="muted">(${esc(vs ?? "–")})</span>${ref}</td>`;
+      }).join("") + "</tr>").join("") + "</table></div>";
+    h += `<div class="card"><h2>Expected significance &amp; limit (blinded, Asimov)</h2>
+      <div class="two">${table("Significance Z, r=1 injected — with syst (stat-only)", "sig", "sig_stat")}
+      ${table("Median expected 95% CL limit r &lt; — with syst (stat-only)", "lim", "lim_stat")}</div>
+      <div class="legend"><span>… running, not computed yet</span><span>– no result in this run</span><span>hover a value for its time</span>
+        ${refName ? `<span>ref = ${esc(refName)} (same region/year, with syst); green = better, red = worse</span>` : ""}</div>
+      <details><summary class="muted">card dirs</summary><pre>${withSig.map(x => `${x.region}: ${x.card_dir}`).map(esc).join("\n")}</pre></details></div>`;
+  }
+
+  const withPlots = st.filter(x => x.impacts.length || x.lhscan.length);
+  if (withPlots.length) {
+    const tile = (title, p, body) => `<div class="plot"><div><b>${esc(title)}</b> <span class="muted">${p.url ? esc(p.updated) : ""}</span>
+      ${p.stale ? ' <span class="stale" title="file is older than this job: from an earlier run">old</span>' : ""}
+      ${p.url ? ` · <a href="${esc(p.pdf || p.url)}" target="_blank">open</a>` : ""}</div>${body}</div>`;
+    const ph = (reg, step) => `<div class="ph">${reg.steps[step] === "running" || reg.steps[step] === "restarting" ? "running…" : reg.steps[step] ? reg.steps[step] : "not started"}</div>`;
+    h += `<div class="card"><h2>Likelihood scans &amp; impacts</h2>` + withPlots.map(reg => `
+      <h3>${esc(reg.region)} <span class="muted" style="font-weight:normal">${steps(reg)}</span></h3><div class="plots">` +
+      reg.lhscan.map(p => tile(`LH scan ${p.year} (Asimov r=1)`, p,
+        p.url ? `<a href="${esc(p.pdf || p.url)}" target="_blank"><img loading="lazy" src="${esc(p.url)}" alt="likelihood scan"></a>` : ph(reg, "lhscan"))).join("") +
+      reg.impacts.map(p => tile(`Impacts ${p.year} (${p.tag})`, p,
+        p.url ? `<iframe loading="lazy" src="${esc(p.url)}#view=FitH"></iframe>` : ph(reg, "impacts"))).join("") +
+      "</div>").join("") + "</div>";
+  }
+  el.innerHTML = h;
+}
+
+async function poll() {
+  try {
+    const res = await fetch("status.json?t=" + Date.now(), { cache: "no-store" });
+    if (res.ok) {
+      data = await res.json();
+      const sel = window.getSelection && String(window.getSelection());
+      if (!sel) render();  // re-rendering would drop a selection (copying a path / error); next poll catches up
+    }
+  } catch (e) {
+    $("top").textContent = "could not load status.json: " + e;
+  }
+}
+poll();
+setInterval(poll, POLL_MS);
+</script>
+</body>
+</html>

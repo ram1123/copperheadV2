@@ -54,6 +54,7 @@ background:
             processes:
                 - ttjets_dl
                 - ttjets_sl
+                - ttjets_fh
             processes_per_year: {}
 
         ST:
@@ -62,7 +63,9 @@ background:
                 - st_tw_antitop
                 - st_t_top
                 - st_t_antitop
-            # Run-3 st_tw_* are 2L2Nu only (Run-2 = NoFullyHadronic); st_tw_*_lnu2q (skip_sample) and st_s_* not added yet.
+                - st_s_top
+                - st_s_antitop
+            # Run-3 st_tw_* are 2L2Nu only (Run-2 = NoFullyHadronic); st_tw_*_lnu2q (enabled in the dataset YAMLs, stage-1 only) not added yet.
             processes_per_year: {}
 
         EWK:
@@ -182,7 +185,7 @@ signal:
         # Systematic-variation samples (alternate templates only; never add them to a group above,
         # that would double-count the signal):
         #   vbf_powheg_herwig                                  - VBF parton shower (vs vbf_powheg / vbf_powheg_dipole)
-        #   vbf_aMCatNLO_TuneCP5Up / vbf_aMCatNLO_TuneCP5Down  - VBF UE tune (vs vbf_aMCatNLO; 2022-2023 only)
+        #   vbf_aMCatNLO_TuneCP5Up / vbf_aMCatNLO_TuneCP5Down  - VBF UE tune (vs vbf_aMCatNLO; 2022-2024)
         #   ggh_amcatnlo_TuneCP5Up / ggh_amcatnlo_TuneCP5Down  - ggH UE tune (vs ggh_amcatnlo)
 
         # HIGGS:
