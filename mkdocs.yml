@@ -142,6 +142,9 @@ nav:
     - Validation:
           - Cut Flow Cross Check Before PR: cut-flow_beforePR.md
           - 2024 Sync Ntuples: sync_2024_ntuples.md
+          - LHE Topology ggH vs VBF: lhe_topology.md
+          - GEN Topology ggH vs VBF: gen_topology.md
+          - RECO Topology ggH vs VBF: reco_topology.md
           - Reproducing Sep22 / Oct23 Stage-1: reproduce_old_stage1.md
     - Tools:
           - Failed Jobs Check: FailedJobsCheck.md
