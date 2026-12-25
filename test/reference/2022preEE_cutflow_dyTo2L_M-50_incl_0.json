@@ -17,7 +17,7 @@
     },
     "muon_pT_roch": {
         "cumulative": 160,
-        "individual": 202
+        "individual": 201
     },
     "muon_eta": {
         "cumulative": 159,
@@ -25,7 +25,7 @@
     },
     "muon_id": {
         "cumulative": 159,
-        "individual": 235
+        "individual": 259
     },
     "muon_isGlobal_or_Tracker": {
         "cumulative": 159,
@@ -33,39 +33,43 @@
     },
     "muon_selection": {
         "cumulative": 159,
-        "individual": 191
+        "individual": 190
     },
     "muon_iso": {
-        "cumulative": 158,
-        "individual": 242
+        "cumulative": 159,
+        "individual": 250
     },
     "trigger_match": {
-        "cumulative": 147,
-        "individual": 148
+        "cumulative": 148,
+        "individual": 149
     },
     "electron_veto": {
-        "cumulative": 147,
-        "individual": 543
+        "cumulative": 148,
+        "individual": 522
     },
     "HemVeto": {
-        "cumulative": 147,
+        "cumulative": 148,
         "individual": 699
     },
     "PV_npvsGood": {
-        "cumulative": 147,
+        "cumulative": 148,
         "individual": 699
     },
     "nmuons": {
-        "cumulative": 81,
-        "individual": 88
+        "cumulative": 82,
+        "individual": 89
     },
     "mm_charge": {
-        "cumulative": 81,
-        "individual": 134
+        "cumulative": 82,
+        "individual": 135
+    },
+    "extra_muon_veto": {
+        "cumulative": 82,
+        "individual": 647
     },
     "dimuon_mass_window_76_106": {
-        "cumulative": 76,
-        "individual": 82
+        "cumulative": 77,
+        "individual": 83
     },
     "h_peak_115_135": {
         "cumulative": 0,

@@ -132,6 +132,7 @@ nav:
           - VBF:
                 - DNN: DNN_VBF.md
                 - Systematic-aware DNN: vbf_dnn_systematic_aware.md
+                - Transformer Training: TransformerBinaryTraining.md
                 - Statistics Pipeline: Statistics.md
           - ggH:
                 - Steps After Stage-1: ggH_steps_after_stage1_v2.md
@@ -140,6 +141,7 @@ nav:
                 - Datacard Generation: ggH_dataCardGeneration.md
     - Validation:
           - 2024 Sync Ntuples: sync_2024_ntuples.md
+          - Reproducing Sep22 / Oct23 Stage-1: reproduce_old_stage1.md
     - Tools:
           - Failed Jobs Check: FailedJobsCheck.md
           - Merge NanoAOD ROOT Files: MergeNanoAODRootFiles.md

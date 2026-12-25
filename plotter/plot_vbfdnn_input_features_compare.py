@@ -123,6 +123,7 @@ def _read_all(
     category: str,
     region_name: str,
     variation: str,
+    year: str,
     persist: bool = True,
 ) -> dict[str, dak.Array]:
     """
@@ -157,6 +158,7 @@ def _read_all(
             region_name=region_name,
             process=proc,
             variation=variation,
+            year=year,
         )
 
         # persist to keep results cached across many feature plots
@@ -362,6 +364,7 @@ def main():
         category=args.category,
         region_name=args.region,
         variation=args.variation,
+        year=args.year,
         persist=(not args.no_persist),
     )
 

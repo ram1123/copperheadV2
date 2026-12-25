@@ -56,9 +56,12 @@ PS_VARIATION_CORES = ("ps_isr", "ps_fsr")
 # Two-point generator-model systematics from alternate samples (run_stage3_vbf.py --alt_sample_systs;
 # stage-2 --alt_samples). Up = group nominal x (up/ref) per bin ("shape") or x the ratio of integrals
 # ("norm", for statistically small alternates); without a "down" sample, Down mirrors Up.
+# "ref" may list candidates: the first with histograms is used (era-specific nominal names).
 ALT_SAMPLE_SYSTS = {
     "qqH_hmm": [
-        {"name": "ps_herwig_VBF", "ref": "vbf_powheg", "up": "vbf_powheg_herwig", "down": None, "mode": "shape"},
+        # 2022preEE/postEE VBF nominal is vbf_powheg_dipole, 2023+ vbf_powheg
+        {"name": "ps_herwig_VBF", "ref": ("vbf_powheg", "vbf_powheg_dipole"), "up": "vbf_powheg_herwig",
+         "down": None, "mode": "shape"},
         {"name": "tune_CP5_VBF", "ref": "vbf_aMCatNLO", "up": "vbf_aMCatNLO_TuneCP5Up",
          "down": "vbf_aMCatNLO_TuneCP5Down", "mode": "norm"},
     ],
@@ -74,12 +77,17 @@ ALT_SAMPLE_SYSTS = {
 }
 
 
+def _ref_candidates(entry):
+    ref = entry["ref"]
+    return (ref,) if isinstance(ref, str) else tuple(ref)
+
+
 def alt_sample_datasets():
     """Every dataset ALT_SAMPLE_SYSTS reads (refs that are not a group's nominal included)."""
     names = []
     for entries in ALT_SAMPLE_SYSTS.values():
         for e in entries:
-            names += [d for d in (e["ref"], e["up"], e["down"]) if d and d not in names]
+            names += [d for d in (*_ref_candidates(e), e["up"], e["down"]) if d and d not in names]
     return names
 
 
@@ -99,7 +107,11 @@ def alt_sample_variations(group, nominal, hist_df, region, channel, var_name):
     """[(nuisance name, up, down)] for `group` from ALT_SAMPLE_SYSTS; entries with missing inputs are skipped."""
     out = []
     for e in ALT_SAMPLE_SYSTS.get(group, []):
-        ref = _dataset_nominal_values(hist_df, e["ref"], region, channel, var_name)
+        ref = next(
+            (v for v in (_dataset_nominal_values(hist_df, d, region, channel, var_name) for d in _ref_candidates(e))
+             if v is not None),
+            None,
+        )
         alts = {d: _dataset_nominal_values(hist_df, e[d], region, channel, var_name) for d in ("up", "down") if e[d]}
         if ref is None or any(v is None for v in alts.values()):
             logger.warning(f"alt-sample syst {e['name']} ({group} {region} {channel}): missing input histograms; skipped")

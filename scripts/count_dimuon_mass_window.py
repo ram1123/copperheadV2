@@ -8,8 +8,8 @@ selection.
 
 Why this exists
 ---------------
-`scripts/get_yields.py` only reports the Higgs regions (h-peak 115-135,
-h-sidebands 110-115 & 135-150) because its `applyRegionCatCuts` hard-codes
+`scripts/get_yields.py` only reports the Higgs regions (h-peak 120-130,
+h-sidebands 110-120 & 130-150) because its `applyRegionCatCuts` hard-codes
 them. The compacted stage-1 parquet itself is NOT mass-window filtered -- it
 holds the full `dimuon_mass` spectrum after the baseline dimuon selection
 (two good opposite-charge muons, trigger, etc.). So a plain Z-window count,

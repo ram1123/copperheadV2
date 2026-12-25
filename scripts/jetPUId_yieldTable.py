@@ -34,6 +34,7 @@ def compute_weighted_yields(samples: dict[str, str], region: str, year: str, wei
                     sample,
                     "nominal",
                     False,
+                    year=year,
                 )
 
         # Sum weights (lazy) -> then compute to get a scalar
