@@ -24,35 +24,35 @@
         "individual": 984
     },
     "muon_id": {
-        "cumulative": 554,
-        "individual": 889
+        "cumulative": 558,
+        "individual": 952
     },
     "muon_isGlobal_or_Tracker": {
-        "cumulative": 554,
+        "cumulative": 558,
         "individual": 975
     },
     "muon_selection": {
-        "cumulative": 554,
-        "individual": 693
+        "cumulative": 558,
+        "individual": 698
     },
     "muon_iso": {
-        "cumulative": 515,
-        "individual": 653
+        "cumulative": 534,
+        "individual": 703
     },
     "trigger_match": {
-        "cumulative": 483,
-        "individual": 483
+        "cumulative": 495,
+        "individual": 495
     },
     "electron_veto": {
-        "cumulative": 482,
+        "cumulative": 494,
         "individual": 998
     },
     "HemVeto": {
-        "cumulative": 482,
+        "cumulative": 494,
         "individual": 1000
     },
     "PV_npvsGood": {
-        "cumulative": 482,
+        "cumulative": 494,
         "individual": 998
     },
     "nmuons": {
@@ -61,7 +61,11 @@
     },
     "mm_charge": {
         "cumulative": 31,
-        "individual": 263
+        "individual": 271
+    },
+    "extra_muon_veto": {
+        "cumulative": 31,
+        "individual": 871
     },
     "dimuon_mass_window_76_106": {
         "cumulative": 26,

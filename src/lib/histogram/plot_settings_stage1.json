@@ -880,12 +880,28 @@
         "xlabel": "$p_T^{\\mathrm{raw}}(\\mu_1)$ [GeV]",
         "color": "royalblue"
     },
+    "mu1_pt_bsc": {
+        "variable": "mu1_pt_bsc",
+        "binning_linspace": [20, 300, 51],
+        "density": false,
+        "ylabel": "Events",
+        "xlabel": "$p_T^{\\mathrm{BSC}}(\\mu_1)$ [GeV]",
+        "color": "royalblue"
+    },
     "mu2_pt_raw": {
         "variable": "mu2_pt_raw",
         "binning_linspace": [20, 300, 51],
         "density": false,
         "ylabel": "Events",
         "xlabel": "$p_T^{\\mathrm{raw}}(\\mu_2)$ [GeV]",
+        "color": "royalblue"
+    },
+    "mu2_pt_bsc": {
+        "variable": "mu2_pt_bsc",
+        "binning_linspace": [20, 300, 51],
+        "density": false,
+        "ylabel": "Events",
+        "xlabel": "$p_T^{\\mathrm{BSC}}(\\mu_2)$ [GeV]",
         "color": "royalblue"
     },
 

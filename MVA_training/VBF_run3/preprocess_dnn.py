@@ -566,7 +566,7 @@ def events_to_dataframe(
         do_vbf_filter_study=stitch_dy_vbf_filter,
         do_VH_veto=False,
         jj_eta_region=cfg.jj_eta_region,
-        year=year,  # only sets the stitching gjj threshold (Run 3: 300, Run 2: 350)
+        year=year,  # sets the b-jet veto rule (Run 2 vs Run 3) and the stitching gjj threshold (Run 3: 300, Run 2: 350)
     )
 
     arr = _compute_with_retry(events, f"{year} {process}")

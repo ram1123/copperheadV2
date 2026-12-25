@@ -104,10 +104,11 @@ run_lhscan: true
 # Stage-1 prestage JSON variant: "" = prestage_output/processor_samples_<year>_NanoAODv<v>.json;
 # "LumiSplit" = the Summer24 MC split disjointly across 2024/2025/2026 by lumi (PC guideline: 2025+2026
 # are one year sharing Summer24 MC with 2024) -- produced by scripts/split_prestage_by_year_lumi.py.
-# prestage_tag: "LumiSplit"
-# A {year: tag} mapping sets it per year; years not listed get the plain JSON, e.g.
-# prestage_tag: {"2024": "LumiSplit", "2025": "LumiSplit", "2026": "LumiSplit"}
-prestage_tag: ""
+# Per-year map; years not listed (2022-2023, Run 2) use the untagged file. A plain string applies to ALL years.
+prestage_tag:
+  "2024": "LumiSplit"
+  "2025": "LumiSplit"
+  "2026": "LumiSplit"
 
 # Sample-group YAML for stage-2/stage2_plot/stage-3 (passed as SAMPLE_CONFIG), e.g.
 # configs/samples/samples_DY105.yaml for DY = dyTo2Mu_M-105To160; use a new run_tag and save_postfix with it.
@@ -138,8 +139,8 @@ plot_vbf_filter_study: true
 # "nocat" = fully inclusive (no VBF/ggH/btag category cut, just the mass-region
 # selection) -- see modules/selection.py's prod_cat_cut for "nocat" vs "vbf"/"ggh".
 # plot_categories: ["vbf", "ggh"]
-# plot_categories: ["nocat", "vbf", "ggh"]
-plot_categories: ["vbf"]
+plot_categories: ["nocat", "vbf", "ggh"]
+# plot_categories: ["vbf"]
 # plot_categories: ["nocat"]   # inclusive plots only, no vbf/ggh categorization
 
 # Which njets_plot bins to produce, per non-vbf category (vbf is always
