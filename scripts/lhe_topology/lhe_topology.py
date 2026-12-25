@@ -35,18 +35,15 @@ needed at the config's x509_proxy; outputs go to the config's output_dir):
     ./run_in_pixi.sh default python scripts/lhe_topology/lhe_topology.py --config <cfg.yaml> \
         [--nthreads N] [--max-files N] [--output-dir DIR] [--replot]
 
-Example (POWHEG ggH vs POWHEG VBF, Run3Summer22; quick test with 2 files per sample):
+Example (2024 VBF generators: POWHEG+Pythia8 reference, aMC@NLO+Pythia8, POWHEG+Herwig7; quick test, then all files):
     ./run_in_pixi.sh default python scripts/lhe_topology/lhe_topology.py \
-        --config scripts/lhe_topology/configs/powheg.yaml --max-files 2 --output-dir validation/lhe_topology/test
-    ./run_in_pixi.sh default python scripts/lhe_topology/lhe_topology.py \
-        --config scripts/lhe_topology/configs/amcatnlo.yaml
-VBF generator comparison (2024: POWHEG+Pythia8 reference, aMC@NLO+Pythia8, POWHEG+Herwig7):
+        --config scripts/lhe_topology/configs/vbf_samples_2024.yaml --max-files 2 --output-dir validation/lhe_topology/test
     ./run_in_pixi.sh default python scripts/lhe_topology/lhe_topology.py \
         --config scripts/lhe_topology/configs/vbf_samples_2024.yaml --nthreads 56
 GEN level (run once per phase space):
     ./run_in_pixi.sh default python scripts/lhe_topology/lhe_topology.py \
-        --config scripts/lhe_topology/configs/gen_powheg.yaml --phase-space fiducial
-RECO level (run once per phase space):
+        --config scripts/lhe_topology/configs/gen_vbf_samples_2024.yaml --phase-space fiducial
+RECO level incl. GEN-RECO matching (2022 NanoAODv12 ggH vs VBF; run once per phase space):
     ./run_in_pixi.sh default python scripts/lhe_topology/lhe_topology.py \
         --config scripts/lhe_topology/configs/reco_powheg.yaml --phase-space selected
 --replot re-reads histograms.root from output_dir and only redoes metrics, plots and tables.
