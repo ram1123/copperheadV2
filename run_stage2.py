@@ -11,11 +11,10 @@ import glob, os
 from src.lib.MVA_functions import prepare_features, evaluate_bdt, evaluate_dnn, apply_variation
 import argparse
 import time
-import sys, inspect
-import configs.categories.category_cuts as category_cuts
+import sys
 import json
 # from modules.utils import removeForwardJets, fromPdDftoAkZip
-from modules.selection import filterRegion
+from modules.selection import applyRegionCatCuts
 import time
 from modules.utils import logger
 
@@ -75,93 +74,6 @@ def prepare_features(events, features, variation="nominal"):
             logger.info(f"Variable {trf} not found in training dataframe!")
     return features_var
 
-def renameFieldsToV2(events):
-    V2_fields = [
-        "jet1_pt",
-        'jet1_eta', 
-        'jet2_pt', 
-        'mmj1_dEta', 
-        'mmj1_dPhi',  
-        'jj_dEta', 
-        'jj_dPhi', 
-        'jj_mass', 
-        'zeppenfeld', 
-        'mmj_min_dEta', 
-        'mmj_min_dPhi', 
-        'njets',
-        "nBtagLoose",
-        "nBtagMedium",
-        "mmj2_dEta",
-        "mmj2_dPhi",
-        "dimuon_rapidity",
-        "wgt_nominal_total",
-        "zeppenfeld",
-    ]
-    for V2_field in V2_fields:
-        if V2_field == "dimuon_rapidity":
-            V1_field = "dimuon_eta"
-        elif V2_field == "wgt_nominal_total":
-            V1_field = "wgt_nominal"
-        else:
-            V1_field = V2_field+"_nominal"
-        events[V2_field] = events[V1_field]
-
-    # manuall add in region fields
-    # V2_field = "h_peak"
-    # events[V2_field] = events["region"] == "h-peak"
-    # V2_field = "h_sidebands"
-    # events[V2_field] = events["region"] == "h-sidebands"
-    return events
-
-def categoryWrapper(name: str, events) -> ak.Array:
-    """
-    wrapper function to take a string representation of cuts and applying the python implementation 
-    saved in configs.categories.category_cuts
-    """
-    found_cut = False
-    for class_name, obj in inspect.getmembers(category_cuts):
-        if ("__" not in class_name) and ("Custom" in class_name):  # only look at classes I wrote
-            if name == obj.name:
-                # logger.info(f"found category cut for {name}!")
-                return obj.filterCategory(events) # this is a 1-D boolean awkward array with length of events
-    if not found_cut:
-        logger.info(f"ERROR: given category name {name} for categoryWrapper is not supported!")
-        raise ValueError
-
-def categoryWrapperLoop(names: List[str], events) -> ak.Array:
-    """
-    Wrapper function that implements categoryWrapper in a loop
-    """
-    if len(names) == 0:
-        logger.info(f"ERROR: given names in categoryWrapperLoop is empty!")
-        raise ValueError
-    bool_arrs = [categoryWrapper(name, events) for name in names]
-    out_arr = bool_arrs[0]
-    if len(bool_arrs) > 1:
-        for ix in range(1, len(bool_arrs)):
-            out_arr = out_arr & bool_arrs[ix]
-    return out_arr
-
-def getCategoryCutNames(category:str) -> List[str]:
-    """
-    simple wrapper function that loads configs/categories/categories.yml
-    and extracts the relevelt list of strings representation of cuts for
-    the given category
-    """
-    category = category.lower() # force all lower character for simplicity
-    category_config = OmegaConf.load("configs/categories/categories.yml")
-    out_list = category_config["baseline"]
-    out_list += category_config[category]
-    logger.info(f"getCategoryCutNames out_list: {out_list}")
-    return out_list
-
-def getDeltaPhi(phi1,phi2):
-    """
-    This is the Dmitry's old direct implementation od dPhi
-    """
-    dphi = abs(np.mod(phi1 - phi2 + np.pi, 2 * np.pi) - np.pi)
-    return dphi
-        
 def process4gghCategory(events: ak.Record, edge_cfg_path:str, year:str, model_trainYear:str, model_name:str, wgt_unc_fields=[], jec_unc_fields=[], do_6p7=False, model_base_path=".") -> ak.Record:
     """
     Takes the given stage1 output, runs MVA, and returns a new 
@@ -289,22 +201,16 @@ def process4gghCategory(events: ak.Record, edge_cfg_path:str, year:str, model_tr
     # # original end -------------------------------
     logger.info(f"fields available: {events.fields}")
 
-    # filter events for ggH category
-    # region, _ = filterRegion(events, region="full")
-    region, _ = filterRegion(events, region="signal")
-    category_str = "ggh"
-    cut_names = getCategoryCutNames(category_str)
-    gghCat_selection = (
-        categoryWrapperLoop(cut_names, events)
-        & region
+    # ggH selection (mass window, b-jet veto, not VBF-tagged): modules/selection.py, the only place it is defined.
+    # Always on the nominal jets, also for the JES/JER variations, so every call keeps the same events (mergeAkZips).
+    events = applyRegionCatCuts(
+        events,
+        category="ggh",
+        region_name="signal",
+        process="",  # only used by the DY VBF-filter cut, which is off here
+        variation="nominal",
+        year=year,
     )
-    logger.info(f"gghCat_selection: {gghCat_selection}")
-    logger.info(f"gghCat_selection sum: {ak.sum(gghCat_selection)}")
-    logger.info(f"gghCat_selection anti sum: {ak.sum(~gghCat_selection)}")
-    logger.info(f"gghCat_selection sum: {ak.sum(events['wgt_nominal'][gghCat_selection])}")
-    logger.info(f"events num b4: {ak.num(events, axis=0)}")
-    events = events[gghCat_selection]
-    logger.info(f"events num after: {ak.num(events, axis=0)}")
 
     logger.info(f"fields to load: {fields2load}")
     logger.info(f"fields available: {events.fields}")
@@ -430,161 +336,6 @@ def process4gghCategory(events: ak.Record, edge_cfg_path:str, year:str, model_tr
         processed_events["wgt_l1prefiring_up"] = ak.ones_like(wgt_nominal)*wgt_nominal # make copy of wgt nominal just ones_like doesn't work
         processed_events["wgt_l1prefiring_down"] = ak.ones_like(wgt_nominal)*wgt_nominal # make copy of wgt nominal just ones_like doesn't work
     return processed_events
-
-# def process4vbfCategory(events: ak.Record, variation="nominal") -> ak.Record:
-#     """
-#     Takes the given stage1 output, runs MVA, and returns a new 
-#     ak.Record with MVA score + relevant info from stage1 output
-#     for VBF category
-
-#     Params
-#     ------------------------------------------------------------
-#     events: ak.Record of stage1 output
-#     """
-#     # load and obtain MVA outputs
-#     events["dimuon_dEta"] = np.abs(events.mu1_pt - events.mu2_pt)
-#     events["dimuon_pt_log"] = np.log(events.dimuon_pt)
-#     events["jj_mass_log"] = np.log(events.jj_mass)
-#     events["mu1_pt_over_mass"] = events.mu1_pt / events.dimuon_mass
-#     events["mu2_pt_over_mass"] = events.mu2_pt / events.dimuon_mass
-#     events["dimuon_ebe_mass_res_rel"] = events.dimuon_ebe_mass_res / events.dimuon_mass
-#     events["rpt"] = events.mmjj_pt / (events.dimuon_pt + events.jet1_pt + events.jet2_pt)# as of writing this code, rpt variable is calculated, but not saved during stage1
-#     logger.info("Warning find a way to fix the year thing")
-#     raise ValueError
-#     events["year"] = ak.ones_like(events.mu1_pt)* 2018
-
-#     # original start --------------------------------------
-#     # training_features = [
-#     #     "dimuon_mass",
-#     #     "dimuon_pt",
-#     #     "dimuon_pt_log",
-#     #     "dimuon_eta",
-#     #     "dimuon_ebe_mass_res",
-#     #     "dimuon_ebe_mass_res_rel",
-#     #     "dimuon_cos_theta_cs",
-#     #     "dimuon_phi_cs",
-#     #     # "dimuon_pisa_mass_res",
-#     #     # "dimuon_pisa_mass_res_rel",
-#     #     # "dimuon_cos_theta_cs_pisa",
-#     #     # "dimuon_phi_cs_pisa",
-#     #     "jet1_pt",
-#     #     "jet1_eta",
-#     #     "jet1_phi",
-#     #     "jet1_qgl",
-#     #     "jet2_pt",
-#     #     "jet2_eta",
-#     #     "jet2_phi",
-#     #     "jet2_qgl",
-#     #     "jj_mass",
-#     #     "jj_mass_log",
-#     #     "jj_dEta",
-#     #     "rpt",
-#     #     "ll_zstar_log",
-#     #     "mmj_min_dEta",
-#     #     "nsoftjets5",
-#     #     "htsoft2",
-#     # ]
-#     # model_name = "PhiFixedVBF"
-#     # original end --------------------------------------
-
-#     # teset start ----------------------------------
-#     training_features = [
-#         "dimuon_mass",
-#         "dimuon_pt",
-#         "dimuon_pt_log",
-#         "dimuon_eta",
-#         "dimuon_ebe_mass_res",
-#         "dimuon_ebe_mass_res_rel",
-#         "dimuon_cos_theta_cs",
-#         "dimuon_phi_cs",
-#         "jet1_pt",
-#         "jet1_eta",
-#         "jet1_phi",
-#         "jet1_qgl",
-#         "jet2_pt",
-#         "jet2_eta",
-#         "jet2_phi",
-#         "jet2_qgl",
-#         "jj_mass",
-#         "jj_mass_log",
-#         "jj_dEta",
-#         "rpt",
-#         "ll_zstar_log",
-#         "mmj_min_dEta",
-#         "nsoftjets5",
-#         "htsoft2",
-#         "year",
-#     ]
-#     model_name = "pytorch_jun27"
-#     # test end --------------------------------------
-#     len(training_features)
-#     # load training features from the ak.Record
-#     for training_feature in training_features:
-#         if training_feature not in events.fields:
-#             logger.info(f"mssing feature: {training_feature}")
-
-#     # ----------------------------------
-#     # do preprocessing
-#     # ----------------------------------
-#     training_features = prepare_features(events,training_features, variation=variation, add_year=False)
-#     # original start -----------------------------------------------------
-#     fields2load = training_features + ["h_peak", "h_sidebands", "nBtagLoose", "nBtagMedium", "vbf_cut", "dimuon_mass", "wgt_nominal_total", "mmj2_dEta", "mmj2_dPhi"]
-#     # original end -----------------------------------------------------
-
-#     # temporary save everything start -----------------------------------------------
-#     # fields2load = events.fields# temp overwrite to koeep everything
-#     # temporary save everything end -----------------------------------------------
-
-#     fields2load = list(set(fields2load)) # remove redundancies
-#     # load data to memory using compute()
-#     events = ak.zip({
-#         field : events[field] for field in fields2load
-#     }).compute()
-
-#     # filter events for VBF category
-#     region = (events.h_peak != 0) | (events.h_sidebands != 0) # signal region cut
-#     category_str = "vbf"
-#     cut_names = getCategoryCutNames(category_str)
-#     vbfCat_selection = (
-#         categoryWrapperLoop(cut_names, events)
-#         & region
-#     )
-    
-#     events = events[vbfCat_selection]
-    
-#     # make sure to replace nans with -99.0 values   
-#     none_val = -99.0
-#     for field in events.fields:
-#         events[field] = ak.fill_none(events[field], value= none_val)
-
-#     parameters = {
-#     # "models_path" : "/depot/cms/hmm/vscheure/data/trained_models/",
-#         "models_path" : "/depot/cms/hmm/copperhead/trained_models/",
-        
-#     }
-#     processed_events = evaluate_dnn(events, "nominal", model_name, training_features, parameters) 
-#     # original start -----------------------------------------------------
-#     # filter in only the variables you need to do stage3
-#     fields2save = [
-#         "dimuon_mass",
-#         "dimuon_pt",
-#         "DNN_score",
-#         "DNN_score_sigmoid",
-#         "wgt_nominal_total",
-#         "h_peak",
-#         "h_sidebands",
-#     ]
-#     fields2save += training_features # this line is for debugging
-#     # original end -----------------------------------------------------
-
-#     # temporary save everything start -----------------------------------------------
-#     # fields2save = fields2load
-#     # temporary save everything end -----------------------------------------------
-    
-#     processed_events = ak.zip({
-#         field : processed_events[field] for field in fields2save
-#     })
-#     return processed_events
 
 def getOtherSamples(load_path):
     otherMC_samples = [
@@ -916,7 +667,7 @@ if __name__ == "__main__":
                     logger.warning(f"[partition_idx:{partition_idx}] This is 3rd call of process4gghCategory")
                     processed_events = process4gghCategory(events, args.edge_cfg_path, args.year, args.model_trainYear, args.model_name, do_6p7=args.do_6p7, model_base_path=mva_base_path)
             elif category == "vbf":
-                processed_events = process4vbfCategory(events) 
+                raise ValueError("run_stage2.py is ggH only; use run_stage2_vbf.py for the VBF category")
             else: 
                 print ("unsupported category given!")
                 raise ValueError

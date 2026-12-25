@@ -10,20 +10,38 @@ set -euo pipefail
 # PYTHONPATH) and then runs the given command, exiting with its status.
 #
 # Usage:
-#   ./run_in_pixi.sh <env> <command> [args...]
+#   ./run_in_pixi.sh [--local|--cvmfs] <env> <command> [args...]
 #
 # Examples:
-#   ./run_in_pixi.sh default python3 src/copperhead/zpt_rewgt/derive/get_polyFit.py -l ... -y 2024 --njet 1 --save_postfix Sep14_2026
-#   ./run_in_pixi.sh default bash scripts/zpt_loop.sh -m zpt_fit12 -y "2024 2025" -n "0 1 2" -c configs/datasets/dataset_nanoAODv15_run3.yaml -v 15 -l my_label
-#   ./run_in_pixi.sh combine bash run_stats_pipeline_VBF.sh -m 9 -y 2024 -l my_label
+#   Defaults to the local project.
+#   ./run_in_pixi.sh default python script.py
+#   ./run_in_pixi.sh --local default python script.py
+#   ./run_in_pixi.sh --cvmfs default python script.py
+#   ./run_in_pixi.sh --cvmfs combine python script.py
 
 WORKDIR="$(pwd)"
-PIXI_PROJECT="/cvmfs/cms-af.opensciencegrid.org/paf/pixi/copperheadV2"
-PIXI_ENV="${1:-default}"
+LOCAL_PIXI_PROJECT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+CVMFS_PIXI_PROJECT="/cvmfs/cms-af.opensciencegrid.org/paf/pixi/copperheadV2"
+
+case "${1:-}" in
+    --local)
+        PIXI_PROJECT="$LOCAL_PIXI_PROJECT"
+        shift
+        ;;
+    --cvmfs)
+        PIXI_PROJECT="$CVMFS_PIXI_PROJECT"
+        shift
+        ;;
+    *)
+        PIXI_PROJECT="${PIXI_PROJECT:-$LOCAL_PIXI_PROJECT}"
+        ;;
+esac
+
+PIXI_ENV="${1:-}"
 shift || true
 
 if [[ $# -eq 0 ]]; then
-    echo "[ERROR] Usage: $0 <env> <command> [args...]" >&2
+    echo "[ERROR] Usage: $0 [--local|--cvmfs] <env> <command> [args...]" >&2
     exit 1
 fi
 

@@ -10,27 +10,20 @@ def component_years(year: str) -> tuple:
     return MERGED_YEARS.get(str(year), (str(year),))
 
 
-def classify_year(year: str) -> dict:
-    run2 = any(x in year for x in ["2016", "2017", "2018", "RERECO"])
-    run3 = any(x in year for x in ["22", "23", "24","25"])
-    return {"run2": run2, "run3": run3}
+def _run_period(year) -> int:
+    """2 or 3, from the leading year ('2018_RERECO', '2022preEE', 2024) or 'run2'/'run3' (any case)."""
+    y = str(year).lower()
+    if y == "run2" or y.startswith(("2016", "2017", "2018")):
+        return 2
+    if y == "run3" or y.startswith(("2022", "2023", "2024", "2025", "2026")):
+        return 3
+    # no default: an unknown year must not silently get Run-3 cuts
+    raise ValueError(f"Cannot tell Run 2 from Run 3 for year {year!r}")
 
 
 def is_run2(year) -> bool:
-    """
-    Accepts:
-      - '2016preVFP', '2016postVFP', '2017', '2018'
-      - 2016, 2017, 2018 (int)
-    """
-    if isinstance(year, int):
-        return year in (2016, 2017, 2018)
-
-    if isinstance(year, str):
-        return year.startswith("2016") or year in ("2017", "2018")
-
-    raise TypeError(f"Unsupported year type: {year} ({type(year)})")
+    return _run_period(year) == 2
 
 
 def is_run3(year) -> bool:
-    """ if not run2, then run3 """
-    return not is_run2(year)
+    return _run_period(year) == 3

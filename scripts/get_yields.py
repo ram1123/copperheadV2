@@ -29,14 +29,26 @@ time python scripts/get_yields.py \
     --output-csv yield_Run3_nanoAODv12_FilterEvents_Aug30_tightPassLepVeto_OfficialRecomendation_Systematics.csv \
     --summary-output-csv yield_Run3_nanoAODv12_FilterEvents_Aug30_tightPassLepVeto_OfficialRecomendation_Systematics_summary.csv
 
+time python scripts/get_yields.py \
+    --input /eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterJets_Dec14_UsingBaseline_NoSyst/stage1_output \
+    --years 2024 \
+    --categorizer cutbased \
+    --output-csv Run3_nanoAODv15_FilterJets_Dec14_UsingBaseline_NoSyst/Run3_nanoAODv15_FilterJets_Dec14_UsingBaseline_NoSyst.csv \
+    --summary-output-csv Run3_nanoAODv15_FilterJets_Dec14_UsingBaseline_NoSyst/Run3_nanoAODv15_FilterJets_Dec14_UsingBaseline_NoSyst_summary.csv
+
+
 Selection grid: --regions, --categories, --jj-eta-regions and --njets-selections
 each take a list (or `every` for all valid values of that option); yields are
 computed for every compatible combination. Each sample is read once.
 
-Stage-1 sync regression (CI, .github/workflows/sync-stage1.yml): explicit sample
-directories, no Dask, wgt_nominal as stored, JSON output, then compare:
+Samples come from configs/samples/samples_DY105.yaml (Run-3 DY: mll 105-160 only). For
+Run-3 z-peak/full yields pass --sample-config configs/samples/samples.yaml. A sample
+without parquet files stops the script unless --allow-missing-samples is given.
 
-python scripts/get_yields.py -y 2017 --no-dask --keep-zpt-weight --no-summary \
+Stage-1 sync regression (CI, .github/workflows/sync-stage1.yml): explicit sample
+directories, wgt_nominal as stored, JSON output, then compare:
+
+python scripts/get_yields.py -y 2017 --keep-zpt-weight --no-summary \
     --samples data_B=test/output/label_output/stage1_output/2017/f1_0/data_B/0 \
               vbf_powheg_dipole=test/output/label_output/stage1_output/2017/f1_0/vbf_powheg_dipole/0 \
     --regions z-peak h-sidebands h-peak --categories every \
@@ -46,6 +58,7 @@ python scripts/get_yields.py -y 2017 --no-dask --keep-zpt-weight --no-summary \
 python scripts/get_yields.py --compare test/reference/2017_category_yields.json 2017_category_yields.json \
     --output-csv diff_category_yields_2017.csv
     # the diff CSV is removed when everything agrees, so "absent or empty" means OK
+
 """
 
 import glob
@@ -63,7 +76,7 @@ import pyarrow.parquet as pq
 
 # Your modules
 from modules import selection
-from modules.dask_utils import close_dask_client, get_dask_client
+from modules.classify_year import is_run3
 from modules.utils import get_compacted_path, logger
 from modules.sample_config import get_bkg_sig_dicts
 from cli.common_argparser import build_common_parser
@@ -228,6 +241,9 @@ COUNT_COLUMNS = ["raw_events", "raw_events_0j", "raw_events_1j", "raw_events_2pl
 YIELD_COLUMNS = ["yield", "yield_0j", "yield_1j", "yield_2plusj"]
 DEFAULT_COMPARE_REL_TOLERANCE = 1e-6
 
+# Only for this script: the shared parser default also drives stage-2/3 and the plotters
+DEFAULT_SAMPLE_CONFIG = "configs/samples/samples_DY105.yaml"
+
 
 def expand_grid_option(name: str, values: List[str]) -> List[str]:
     valid = GRID_OPTIONS[name]
@@ -275,12 +291,26 @@ def find_sample_dir_parquet_files(sample_dir: str) -> List[str]:
     return sorted(glob.glob(os.path.join(sample_dir, "**", "*.parquet"), recursive=True))
 
 
+def processes_for_year(args, year: str) -> List[str]:
+    """Sample-dir globs to process for `year` from --sample-config (plus data)."""
+    if args.data_only:
+        return [args.data_glob]
+    _, _, combined_sample_dict = get_bkg_sig_dicts(yaml_path=args.sample_config, year=year)
+    processes = {args.data_glob}
+    for group_name, group_samples in combined_sample_dict.items():
+        if group_name == "DYVBF" and not args.do_vbf_filter_study:
+            continue
+        processes.update(group_samples)
+    return order_processes(list(processes))
+
+
 def load_process_events(process: str, parquet_files: List[str], categorizer: str):
     """Read the columns the selection and the yields need; None if there are no files."""
     if not parquet_files:
         return None
 
-    fields = list(V1_FIELDS_2COMPUTE)
+    # without the tag column the selection falls back to the kinematic VBF cut
+    fields = list(V1_FIELDS_2COMPUTE) + [selection.VBF_TAG_FIELD]
     if "data" not in process:
         fields.append("gjj_mass")  # DY VBF-filter overlap removal (do_vbf_filter_study)
     if categorizer == "transformer-score":
@@ -422,6 +452,7 @@ def compare_yield_json(reference: str, new: str, out_path: Path, tolerance: floa
 # ----------------------------------------------------------------------
 def main() -> None:
     parser = build_common_parser()
+    parser.set_defaults(sample_config=DEFAULT_SAMPLE_CONFIG)
     parser.add_argument(
         "--categorizer",
         default="cutbased",
@@ -497,9 +528,9 @@ def main() -> None:
         ),
     )
     parser.add_argument(
-        "--no-dask",
+        "--allow-missing-samples",
         action="store_true",
-        help="Do not start a Dask client (read with the local scheduler); for small inputs and CI.",
+        help="Count samples without parquet files as zero (listed at the end) instead of stopping.",
     )
     parser.add_argument(
         "--keep-zpt-weight",
@@ -618,6 +649,36 @@ def main() -> None:
             stage1_dir.parent.name if input_layout == "stage1" else stage1_dir.name
         )
 
+    # Check every sample before reading any: a missing one would count as zero yield
+    missing_samples: List[str] = []
+    if not sample_dirs:
+        for year in years:
+            missing_samples += [
+                f"{year}/{proc}"
+                for proc in processes_for_year(args, year)
+                if not find_process_parquet_files(str(load_paths_by_year[year]), proc)
+            ]
+        if missing_samples and not args.allow_missing_samples:
+            raise FileNotFoundError(
+                f"No parquet files for {len(missing_samples)} sample(s) of {args.sample_config}: "
+                f"{missing_samples}. Use --allow-missing-samples to count them as zero."
+            )
+
+    # The Run-3 DY sample of the default list is generated in 105 < mll < 160 only
+    no_z_peak_dy = (
+        not args.data_only
+        and not sample_dirs
+        and Path(args.sample_config).name == Path(DEFAULT_SAMPLE_CONFIG).name
+        and any(is_run3(year) for year in years)
+        and any(region in ("z-peak", "full") for region in regions)
+    )
+    if no_z_peak_dy:
+        logger.warning(
+            "Run-3 DY in %s starts at mll = 105 GeV: z-peak/full yields miss the Z peak. "
+            "Use --sample-config configs/samples/samples.yaml for them.",
+            args.sample_config,
+        )
+
     suffix = "_VHVeto" if do_VH_veto else ""
     if do_vbf_filter_study:
         suffix += "_vbf_filter_study"
@@ -631,9 +692,8 @@ def main() -> None:
 
     print(f"Will write yields to: {outfile}")
 
-    # Start Dask client
-    if not args.no_dask:
-        get_dask_client(args.use_gateway, cluster_index=args.cluster_index)
+    if args.use_gateway:
+        logger.warning("--use_gateway has no effect: this script reads the parquet itself, without Dask.")
 
     rows: List[Dict[str, Any]] = []
 
@@ -643,20 +703,8 @@ def main() -> None:
 
         if sample_dirs:
             processes = list(sample_dirs)
-        elif args.data_only:
-            processes = [args.data_glob]
         else:
-            _, _, combined_sample_dict = get_bkg_sig_dicts(
-                yaml_path=args.sample_config,
-                year=year,
-            )
-            processes = set()
-            for group_name, group_samples in combined_sample_dict.items():
-                if group_name == "DYVBF" and not do_vbf_filter_study:
-                    continue
-                processes.update(group_samples)
-            processes.add(args.data_glob)
-            processes = order_processes(list(processes))
+            processes = processes_for_year(args, year)
         print(f"Processes to compute yields for (total {len(processes)}):")
         print(processes)
 
@@ -715,9 +763,10 @@ def main() -> None:
             f.write("\n")
         print(f"Wrote {len(json_rows)} rows to {args.json_output}")
 
+    if missing_samples:
+        logger.warning("Samples without parquet files, counted as zero: %s", missing_samples)
+
     if args.no_summary:
-        if not args.no_dask:
-            close_dask_client()
         return
 
     # Print sum of data / signal / background per (year, category, region, jet selection)
@@ -811,15 +860,6 @@ def main() -> None:
                     g.loc[g["sample_type"] == "signal", "yield"].sum()
                     + g.loc[g["sample_type"] == "background", "yield"].sum(),
                 ),
-                "raw_events_0j": g["raw_events_0j"].sum(),
-                "raw_events_1j": g["raw_events_1j"].sum(),
-                "raw_events_2plusj": g["raw_events_2plusj"].sum(),
-                "yield_0j": g["yield_0j"].sum(),
-                "yield_1j": g["yield_1j"].sum(),
-                "yield_2plusj": g["yield_2plusj"].sum(),
-                "frac_0j": safe_divide(g["yield_0j"].sum(), g["yield"].sum()),
-                "frac_1j": safe_divide(g["yield_1j"].sum(), g["yield"].sum()),
-                "frac_2plusj": safe_divide(g["yield_2plusj"].sum(), g["yield"].sum()),
                 "data_yield_0j": sum_for_type(g, "data", "yield_0j"),
                 "data_yield_1j": sum_for_type(g, "data", "yield_1j"),
                 "data_yield_2plusj": sum_for_type(g, "data", "yield_2plusj"),
@@ -902,8 +942,6 @@ def main() -> None:
     )
     summary.to_csv(summary_outfile, index=False)
     print(f"\nWrote summary to {summary_outfile}")
-    if not args.no_dask:
-        close_dask_client()
 
 
 

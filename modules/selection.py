@@ -1,4 +1,4 @@
-from functools import reduce
+from functools import lru_cache, reduce
 from pathlib import Path
 from typing import NamedTuple
 
@@ -12,6 +12,7 @@ from modules.utils import logger
 # repo_root/modules/selection.py -> repo_root
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DNN_BINNING_YAML = REPO_ROOT / "configs" / "MVA" / "VBF" / "dnn_binning.yaml"
+TRANSFORMER_CATEGORIZER_YAML = REPO_ROOT / "configs" / "MVA" / "transformer_categorizer.yaml"
 
 # Each kind of option is defined once, in the dict below that implements it; the
 # public name lists/tuples are derived from those dicts.
@@ -19,10 +20,13 @@ DNN_BINNING_YAML = REPO_ROOT / "configs" / "MVA" / "VBF" / "dnn_binning.yaml"
 # dimuon-mass regions: region -> windows [lo, hi) in GeV, the region being their union
 _MASS_REGION_WINDOWS = {
     "z-peak": [(70.0, 110.0)],
-    "h-peak": [(115.0, 135.0)],
-    "h-sidebands": [(110.0, 115.0), (135.0, 150.0)],
-    "signal": [(110.0, 115.0), (135.0, 150.0), (115.0, 135.0)],  # h-sidebands + h-peak
-    "full": [(70.0, 110.0), (110.0, 115.0), (135.0, 150.0), (115.0, 135.0)],  # z-peak + signal
+    "h-peak": [(120.0, 130.0)],
+    "h-sidebands": [(110.0, 120.0), (130.0, 150.0)],
+    "signal": [(110.0, 120.0), (130.0, 150.0), (120.0, 130.0)],  # h-sidebands + h-peak
+    "full": [(70.0, 110.0), (110.0, 120.0), (130.0, 150.0), (120.0, 130.0)],  # z-peak + signal
+    # alternative: the wider peak that was the default h-peak / h-sidebands until 2026-12-22
+    "h-peak-115-135": [(115.0, 135.0)],
+    "h-sidebands-110-115-135-150": [(110.0, 115.0), (135.0, 150.0)],
 }
 
 # Production categories (see _select):
@@ -88,6 +92,20 @@ VBF_TAG_FIELD = "vbf_tag_override"
 
 # applyRegionCatCutsByScore: VBF if vbf_score / (vbf_score + ggh_score) is above this
 TRANSFORMER_VBF_FRACTION_CUT = 0.92522
+
+
+# Binary ggH-vs-VBF transformer (MVA_training/transformer_binary); its own score column, separate from the
+# vbf/ggh-score fraction cut above.
+@lru_cache(maxsize=None)
+def transformer_config() -> dict:
+    """TRANSFORMER_CATEGORIZER_YAML, read once."""
+    with open(TRANSFORMER_CATEGORIZER_YAML) as stream:
+        return yaml.safe_load(stream)
+
+
+def transformer_score_field() -> str:
+    """Stage-1 column of the binary transformer score (yaml score_field)."""
+    return transformer_config()["score_field"]
 
 
 def _quoted(names):
@@ -193,18 +211,21 @@ def _make_varcol(events, variation):
     return varcol
 
 
-def _other_production_veto(events, varcol, njets, do_VH_veto):
+def _other_production_veto(events, varcol, njets, do_VH_veto, year=None):
     """Pass mask for events NOT claimed by other Higgs production modes (VH, ttH).
 
-    Always: the b-jet veto. Drop events with >= 2 loose b-tagged jets, or >= 1
-    medium b-tagged jet together with >= 2 jets.
+    Always: the b-jet veto. Drop events with >= 2 loose b-tagged jets, or >= 1 medium b-tagged jet:
+    in Run 3 at any njets (agreed between groups), in Run 2 only together with >= 2 jets (AN-19-124).
     If do_VH_veto: also drop events with a fat jet (nfatJets_drmuon > 0) or
     MET_pt >= 150 GeV. These columns are only read when the VH veto is on.
     """
     btag_loose = ak.fill_none(varcol("nBtagLoose") >= 2, value=False)
-    btag_medium = ak.fill_none(varcol("nBtagMedium") >= 1, value=False) & ak.fill_none(
-        njets >= 2, value=False
-    )
+    if is_run3(year):
+        btag_medium = ak.fill_none(varcol("nBtagMedium") >= 1, value=False)
+    else:
+        btag_medium = ak.fill_none(varcol("nBtagMedium") >= 1, value=False) & ak.fill_none(
+            njets >= 2, value=False
+        )
     keep = ~(btag_loose | btag_medium)
     if do_VH_veto:
         logger.debug("Applying VH veto!")
@@ -359,7 +380,7 @@ def _select(
     # do category cut (see CATEGORIES)
     if category != "nocat":
         # vbf, ggh and bJetVeto: drop events that belong to VH/ttH
-        prod_cat_cut = prod_cat_cut & _other_production_veto(events, varcol, njets, do_VH_veto)
+        prod_cat_cut = prod_cat_cut & _other_production_veto(events, varcol, njets, do_VH_veto, year)
         if category == "vbf":
             prod_cat_cut = prod_cat_cut & is_vbf
         elif category == "ggh":

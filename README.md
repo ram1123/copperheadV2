@@ -114,8 +114,8 @@ the samples themselves, in all four Run2 eras (2016preVFP, 2016postVFP, 2017, 20
 | Sample | Dataset | Problem |
 |---|---|---|
 | `tt_inclusive_amcatnlo` | `/TTJets_TuneCP5_13TeV-amcatnloFXFX-pythia8/...` | The PDF central weight is 1.0 while the members are ~0.5, so member/central ratios are meaningless. |
-| `st_tchannel_top` | `/ST_t-channel_top_4f_InclusiveDecays_.../...` | Invalid PDF weights; skipped together with the antitop sample so the t-channel is treated consistently. |
-| `st_tchannel_antitop` | `/ST_t-channel_antitop_4f_InclusiveDecays_.../...` | The antitop sample has `w0 = 0`, which breaks the PDF variations (division by the central weight). |
+| `st_t_top` | `/ST_t-channel_top_4f_InclusiveDecays_.../...` | Invalid PDF weights; skipped together with the antitop sample so the t-channel is treated consistently. |
+| `st_t_antitop` | `/ST_t-channel_antitop_4f_InclusiveDecays_.../...` | The antitop sample has `w0 = 0`, which breaks the PDF variations (division by the central weight). |
 
 The per-sample survey these findings come from is
 `.agent-system/tasks/pdf_unc_hessian_implementation/pdf-set-inventory.md`.

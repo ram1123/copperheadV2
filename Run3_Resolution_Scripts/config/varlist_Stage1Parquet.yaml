@@ -52,7 +52,9 @@ dimuon_cos_theta_eta:   [50, -1.0, 1.0,   "cos#theta^{#eta}",                   
 dimuon_phi_eta:         [32, -3.14, 3.14, "#phi^{#eta}",                              0.95, 1.05]
 
 mu1_pt_raw:             [50, 20, 200,     "Leading Muon p_{T}^{raw} [GeV]",           0.9,  1.1]
+mu1_pt_bsc:             [50, 20, 200,     "Leading Muon p_{T}^{BSC} [GeV]",           0.9,  1.1]
 mu2_pt_raw:             [50, 20, 200,     "Sub-leading Muon p_{T}^{raw} [GeV]",       0.9,  1.1]
+mu2_pt_bsc:             [50, 20, 200,     "Sub-leading Muon p_{T}^{BSC} [GeV]",       0.9,  1.1]
 mu1_pt_fsr:             [50, 20, 200,     "Leading Muon p_{T}^{FSR} [GeV]",           0.9,  1.1]
 mu2_pt_fsr:             [50, 20, 200,     "Sub-leading Muon p_{T}^{FSR} [GeV]",       0.9,  1.1]
 
