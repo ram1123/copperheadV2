@@ -380,6 +380,7 @@ def plotDataMC_compare(
     hep.cms.label(data=True, loc=0, text=status, com=CenterOfMass, lumi=lumi, ax=ax_main)
     # tight box: 6-digit y tick labels otherwise push the y title off the canvas
     plt.savefig(save_full_path, bbox_inches="tight")
+    plt.savefig(save_full_path.replace(".pdf", ".png"), bbox_inches="tight")
     plt.close(fig)
 
     # Save the raw event number/yield for each MC and data to the text file, along
@@ -862,7 +863,6 @@ def plotDataMC_compare_eager(
         # add relative uncertainty of data and bkg_mc by adding by quadrature
         rel_unc_ratio = np.sqrt((bkg_mc_err/bkg_mc_sum)**2 + (data_hist_err/data_hist)**2)
         ratio_err = rel_unc_ratio*ratio_hist
-        # print(f"plotDataMC_compare ratio_err: {ratio_err}")
 
 
         hep.histplot(ratio_hist, 
