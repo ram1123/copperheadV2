@@ -105,7 +105,7 @@ def plotStage2DNN_score(hist_dict_bySampleGroup, var, plot_settings, full_save_p
         }
 
         if "data" in group_name:
-            if region_name != "h-peak":
+            if not region_name.startswith("h-peak"):  # h-peak and its alternative window
                 data_dict = hist_dict
             else: # keep data blinded
                 data_dict = {key: np.zeros_like(value) for key, value in hist_dict.items()}

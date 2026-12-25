@@ -310,7 +310,7 @@ years:
                 references:
                     - null
 
-            st_tW_top:
+            st_tw_top:
                 skip_sample: False
                 datasets:
                     - /ST_tW_top_5f_inclusiveDecays_TuneCP5_13TeV-powheg-pythia8/RunIISummer20UL17NanoAODv15-150X_mc2017_realistic_v1-v1/NANOAODSIM
@@ -323,7 +323,7 @@ years:
                 references:
                     - null
 
-            st_tW_antitop:
+            st_tw_antitop:
                 skip_sample: False
                 datasets:
                     - /ST_tW_antitop_5f_inclusiveDecays_TuneCP5_13TeV-powheg-pythia8/RunIISummer20UL17NanoAODv15-150X_mc2017_realistic_v1-v1/NANOAODSIM
@@ -336,7 +336,7 @@ years:
                 references:
                     - null
 
-            st_tchannel_top:
+            st_t_top:
                 skip_sample: False
                 datasets:
                     - /ST_t-channel_top_4f_InclusiveDecays_TuneCP5_13TeV-powheg-madspin-pythia8/RunIISummer20UL17NanoAODv15-150X_mc2017_realistic_v1-v1/NANOAODSIM
@@ -349,7 +349,7 @@ years:
                 references:
                     - null
 
-            st_tchannel_antitop:
+            st_t_antitop:
                 skip_sample: False
                 datasets:
                     - /ST_t-channel_antitop_4f_InclusiveDecays_TuneCP5_13TeV-powheg-madspin-pythia8/RunIISummer20UL17NanoAODv15-150X_mc2017_realistic_v1-v1/NANOAODSIM
@@ -362,7 +362,7 @@ years:
                 references:
                     - null
 
-            st_schannel_had:
+            st_s_had:
                 skip_sample: False
                 datasets:
                     - /ST_s-channel_4f_hadronicDecays_TuneCP5_13TeV-amcatnlo-pythia8/RunIISummer20UL17NanoAODv15-150X_mc2017_realistic_v1-v1/NANOAODSIM
@@ -375,7 +375,7 @@ years:
                 references:
                     - null
 
-            st_schannel_lep:
+            st_s_lep:
                 skip_sample: False
                 datasets:
                     - /ST_s-channel_4f_leptonDecays_TuneCP5_13TeV-amcatnlo-pythia8/RunIISummer20UL17NanoAODv15-150X_mc2017_realistic_v1-v1/NANOAODSIM
@@ -885,7 +885,7 @@ years:
           filter_efficiency: null
           references: [null]
 
-        st_tW_top:
+        st_tw_top:
           skip_sample: False
           datasets:
             - /ST_tW_top_5f_inclusiveDecays_TuneCP5_13TeV-powheg-pythia8/RunIISummer20UL18NanoAODv15-150X_mc2018_realistic_v1-v1/NANOAODSIM
@@ -895,7 +895,7 @@ years:
           filter_efficiency: null
           references: [null]
 
-        st_tW_antitop:
+        st_tw_antitop:
           skip_sample: False
           datasets:
             - /ST_tW_antitop_5f_inclusiveDecays_TuneCP5_13TeV-powheg-pythia8/RunIISummer20UL18NanoAODv15-150X_mc2018_realistic_v1-v1/NANOAODSIM
@@ -905,7 +905,7 @@ years:
           filter_efficiency: null
           references: [null]
 
-        st_tchannel_top:
+        st_t_top:
           skip_sample: False
           datasets:
             - /ST_t-channel_top_4f_InclusiveDecays_TuneCP5_13TeV-powheg-madspin-pythia8/RunIISummer20UL18NanoAODv15-150X_mc2018_realistic_v1-v1/NANOAODSIM
@@ -915,7 +915,7 @@ years:
           filter_efficiency: null
           references: [null]
 
-        st_tchannel_antitop:
+        st_t_antitop:
           skip_sample: False
           datasets:
             - /ST_t-channel_antitop_4f_InclusiveDecays_TuneCP5_13TeV-powheg-madspin-pythia8/RunIISummer20UL18NanoAODv15-150X_mc2018_realistic_v1-v1/NANOAODSIM
@@ -1263,7 +1263,7 @@ years:
           filter_efficiency: null
           references: [null]
 
-        st_tW_top:
+        st_tw_top:
           skip_sample: False
           datasets:
             - /ST_tW_top_5f_inclusiveDecays_TuneCP5_13TeV-powheg-pythia8/RunIISummer20UL16NanoAODv15-150X_mcRun2_asymptotic_v1-v1/NANOAODSIM
@@ -1273,7 +1273,7 @@ years:
           filter_efficiency: null
           references: [null]
 
-        st_tW_antitop:
+        st_tw_antitop:
           skip_sample: False
           datasets:
             - /ST_tW_antitop_5f_inclusiveDecays_TuneCP5_13TeV-powheg-pythia8/RunIISummer20UL16NanoAODv15-150X_mcRun2_asymptotic_v1-v1/NANOAODSIM
@@ -1283,7 +1283,7 @@ years:
           filter_efficiency: null
           references: [null]
 
-        st_tchannel_top:
+        st_t_top:
           skip_sample: False
           datasets:
             - /ST_t-channel_top_4f_InclusiveDecays_TuneCP5_13TeV-powheg-madspin-pythia8/RunIISummer20UL16NanoAODv15-150X_mcRun2_asymptotic_v1-v1/NANOAODSIM
@@ -1293,7 +1293,7 @@ years:
           filter_efficiency: null
           references: [null]
 
-        st_tchannel_antitop:
+        st_t_antitop:
           skip_sample: False
           datasets:
             - /ST_t-channel_antitop_4f_InclusiveDecays_TuneCP5_13TeV-powheg-madspin-pythia8/RunIISummer20UL16NanoAODv15-150X_mcRun2_asymptotic_v1-v1/NANOAODSIM
@@ -1662,7 +1662,7 @@ years:
           filter_efficiency: null
           references: [null]
 
-        st_tW_top:
+        st_tw_top:
           skip_sample: False
           datasets:
             - /ST_tW_top_5f_inclusiveDecays_TuneCP5_13TeV-powheg-pythia8/RunIISummer20UL16NanoAODAPVv15-150X_mcRun2_asymptotic_preVFP_v1-v2/NANOAODSIM
@@ -1672,7 +1672,7 @@ years:
           filter_efficiency: null
           references: [null]
 
-        st_tW_antitop:
+        st_tw_antitop:
           skip_sample: False
           datasets:
             - /ST_tW_antitop_5f_inclusiveDecays_TuneCP5_13TeV-powheg-pythia8/RunIISummer20UL16NanoAODAPVv15-150X_mcRun2_asymptotic_preVFP_v1-v1/NANOAODSIM
@@ -1682,7 +1682,7 @@ years:
           filter_efficiency: null
           references: [null]
 
-        st_tchannel_top:
+        st_t_top:
           skip_sample: False
           datasets:
             - /ST_t-channel_top_4f_InclusiveDecays_TuneCP5_13TeV-powheg-madspin-pythia8/RunIISummer20UL16NanoAODAPVv15-150X_mcRun2_asymptotic_preVFP_v1-v1/NANOAODSIM
@@ -1692,7 +1692,7 @@ years:
           filter_efficiency: null
           references: [null]
 
-        st_tchannel_antitop:
+        st_t_antitop:
           skip_sample: False
           datasets:
             - /ST_t-channel_antitop_4f_InclusiveDecays_TuneCP5_13TeV-powheg-madspin-pythia8/RunIISummer20UL16NanoAODAPVv15-150X_mcRun2_asymptotic_preVFP_v1-v1/NANOAODSIM

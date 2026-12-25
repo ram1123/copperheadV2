@@ -41,6 +41,7 @@ from coffea import processor
 from coffea.ml_tools.torch_wrapper import torch_wrapper
 from coffea.nanoevents import BaseSchema
 from modules import selection
+from modules.classify_year import is_run2
 from modules.dask_utils import enable_safe_coffea_progress, get_dask_client
 from modules.utils import get_compacted_path, logger, fillEventNans
 from modules.sample_config import get_bkg_sig_dicts
@@ -653,6 +654,17 @@ class CoffeaStage2VBFProcessor(processor.ProcessorABC):
         # ps_* are PSWeight / whole-sample mean (acceptance + shape); no wgt_ prefix in stage-1 so
         # they only become nuisances on request.
         if self.ps_weights and "wgt_nominal" in fields:
+            # A Run-3 nominal MC sample without them would drop its group's PS nuisances in stage-3's
+            # per-group variation intersection; Run-2 stage-1 has no PS columns by design (warned in main).
+            missing_ps = [c for c in PS_WEIGHT_COLUMNS if c not in fields]
+            if (
+                missing_ps and "data" not in sample_type
+                and sample_type not in self.alt_samples and not is_run2(year)
+            ):
+                raise ValueError(
+                    f"--ps_weights: {dataset_key} ({year}) has no stage-1 PS column(s) {missing_ps}; "
+                    "rerun stage-1 with do_ps_wgt (needs psSumwRatio in the prestage JSON) or drop --ps_weights"
+                )
             for ps_col in PS_WEIGHT_COLUMNS:
                 if ps_col in fields and f"wgt_{ps_col}" not in fields:
                     events = ak.with_field(events, events["wgt_nominal"] * events[ps_col], f"wgt_{ps_col}")
@@ -1196,6 +1208,11 @@ if __name__ == "__main__":
     base_path = Path(args.input_path)
     years = parse_years_option(args.year, args.years)
     logger.info(f"Years scheduled together: {years}")
+    if args.ps_weights and any(is_run2(y) for y in years):
+        logger.warning(
+            "--ps_weights: Run-2 MC without stage-1 PS columns (do_ps_wgt off) gets no wgt_ps_* variations: "
+            f"{[y for y in years if is_run2(y)]}"
+        )
 
     bkg_samples = args.bkg_samples
     sig_samples = args.sig_samples
