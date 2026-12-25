@@ -73,13 +73,15 @@ components share one `DY` nuisance, EWK is excluded because its nominal sample i
    `ps_{isr,fsr}_{up,down}`; samples with a dummy or absent PSWeight (e.g. Herwig7) get unity ratios,
    and a sample with a real PSWeight but no `psSumwRatio` stops stage-1 with an error.
 3. Stage-2 with `--ps_weights` (Snakemake `ps_weights=True`, or `STAGE2_PS_WEIGHTS=1`) turns them
-   into `wgt_ps_*` variations; stage-3 then adds the nuisances by itself.
+   into `wgt_ps_*` variations; stage-3 then adds the nuisances by itself. A Run-3 MC sample without the
+   four columns stops stage-2 with an error, because one such sample would drop its group's PS nuisances.
+   Run-2 years only get a warning (`do_ps_wgt` is off for Run 2).
 
 **Alternative-sample two-point systematics** (`run_stage3_vbf.py --alt_sample_systs`):
 
 | Nuisance | Group | Nominal vs alternative | Mode |
 | --- | --- | --- | --- |
-| `ps_herwig_VBF` | qqH | `vbf_powheg` vs `vbf_powheg_herwig` | shape (Down mirrors Up) |
+| `ps_herwig_VBF` | qqH | `vbf_powheg` (2022: `vbf_powheg_dipole`) vs `vbf_powheg_herwig` | shape (Down mirrors Up) |
 | `tune_CP5_VBF` | qqH | `vbf_aMCatNLO` vs `vbf_aMCatNLO_TuneCP5Up/Down` | normalization |
 | `tune_CP5_ggH` | ggH | `ggh_amcatnlo` vs `ggh_amcatnlo_TuneCP5Up/Down` | normalization |
 | `ps_pythia_EWK` | EWK | `ewk_mmjj_mll_105_160` (Herwig7) vs `ewk_mmjj_mll_105_160_mjj120` (Pythia8) | shape (Down mirrors Up) |
@@ -87,7 +89,8 @@ components share one `DY` nuisance, EWK is excluded because its nominal sample i
 Stage-2 must histogram the alternative samples (nominal only) with `--alt_samples <samples>`
 (Snakemake `alt_samples=...`, or `STAGE2_ALT_SAMPLES=a,b`); stage-3 needs `--alt_sample_systs`
 (Snakemake `alt_sample_systs=True`, or `ALT_SAMPLE_SYSTS=1`). A nuisance whose input histograms are
-missing is skipped with a warning.
+missing is skipped with a warning. In Snakemake, `ps_weights`, `alt_samples` and `alt_sample_systs` are
+rule params: changing them reruns stage-2/stage-3 even for an existing `run_tag` and postfix.
 
 ```bash
 snakemake -s workflow/Snakefile stage23_all -j 2 --resources gateway=1 --rerun-incomplete --restart-times 3 --latency-wait 60 \

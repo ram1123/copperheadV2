@@ -62,17 +62,16 @@ if DY_SCHEME not in DY_SCHEME_TAGS:
 DY_SCHEME_ENV = f"DY_SCHEME={DY_SCHEME} " if DY_SCHEME != "matched" else ""
 # Generator-model systematics (common_workflow.sh): ps_weights -> stage-2 wgt_ps_* (needs stage-1 do_ps_wgt);
 # alt_samples (list) -> stage-2 alternate-sample histograms; alt_sample_systs -> stage-3 two-point nuisances.
-if config.get("ps_weights", False):
-    os.environ["STAGE2_PS_WEIGHTS"] = "1"
+# Passed as rule params, not os.environ, so changing them reruns stage2/stage3 instead of reusing old .done markers.
+GEN_STAGE2_ENV = "STAGE2_PS_WEIGHTS=1 " if config.get("ps_weights", False) else ""
 if config.get("alt_samples"):
     # --config alt_samples=a,b arrives as a str; ",".join(str) would split it into letters
     _alt = config["alt_samples"]
     _alt = [s.strip() for s in (_alt.split(",") if isinstance(_alt, str) else _alt) if str(s).strip()]
     if any(len(s) < 3 for s in _alt):
         raise ValueError(f"alt_samples looks malformed: {_alt}")
-    os.environ["STAGE2_ALT_SAMPLES"] = ",".join(_alt)
-if config.get("alt_sample_systs", False):
-    os.environ["ALT_SAMPLE_SYSTS"] = "1"
+    GEN_STAGE2_ENV += f"STAGE2_ALT_SAMPLES={','.join(_alt)} "
+GEN_STAGE3_ENV = "ALT_SAMPLE_SYSTS=1 " if config.get("alt_sample_systs", False) else ""
 # Interim signal BR fix for stage-1 made with BR(H->mumu) = 2.6e-4 (run_stage3_vbf.py --signal_xsec_rescale):
 # stage3 writes to <save_postfix>_SigXS, so validate/stats read from there too.
 SIGXS_ENV = "SIGNAL_XSEC_RESCALE=1 " if config.get("signal_xsec_rescale", False) else ""
@@ -80,12 +79,14 @@ SIGXS_ENV = "SIGNAL_XSEC_RESCALE=1 " if config.get("signal_xsec_rescale", False)
 STAGE3_POSTFIX = SAVE_POSTFIX + DY_SCHEME_TAGS[DY_SCHEME] + ("_SigXS" if SIGXS_ENV else "")
 
 # Prestage JSON variant for stage-1 (PRESTAGE_TAG), e.g. "LumiSplit" -> processor_samples_<year>_NanoAODv<v>_LumiSplit.json.
+# Per-year map (years not listed: untagged file) or one string for all years.
 PRESTAGE_TAG = config.get("prestage_tag") or ""
-PRESTAGE_ENV = f"PRESTAGE_TAG={PRESTAGE_TAG} " if PRESTAGE_TAG else ""
 
-# Prestage JSON variant for stage-1 (PRESTAGE_TAG), e.g. "LumiSplit" -> processor_samples_<year>_NanoAODv<v>_LumiSplit.json.
-PRESTAGE_TAG = config.get("prestage_tag") or ""
-PRESTAGE_ENV = f"PRESTAGE_TAG={PRESTAGE_TAG} " if PRESTAGE_TAG else ""
+
+def prestage_env(year):
+    tag = PRESTAGE_TAG.get(year, "") if isinstance(PRESTAGE_TAG, dict) else PRESTAGE_TAG
+    return f"PRESTAGE_TAG={tag} " if tag else ""
+
 
 YEARS = config["years"]
 # Stage-3-only merged years (modules/classify_year.py MERGED_YEARS) whose components are
@@ -393,7 +394,7 @@ rule stage1:
             f"{label_for_year(wc.year)}/stage1_output/{wc.year}/"
             "_status/stage1_summary.log"
         ),
-        prestage_env=PRESTAGE_ENV,
+        prestage_env=lambda wc: prestage_env(wc.year),
     resources:
         gateway=1,
     shell:
@@ -447,9 +448,20 @@ rule stage1:
 # ---------------------------------------
 # 2) Compact Stage-1 Outputs
 # ---------------------------------------
+def other_years_stage1(wc):
+    # Barrier: no compact until stage-1 of every year is done. An already compacted year ignores pending years,
+    # else a resume would compact it again with its f1_0 deleted.
+    # Rerunning a run_tag compacted before this barrier existed needs --rerun-triggers mtime.
+    markers = [STATEDIR + f"/stage1_{y}_rep{FINAL_REP}.done" for y in YEARS if y != wc.year]
+    if os.path.exists(STATEDIR + f"/stage1_compact_{wc.year}.done"):
+        markers = [m for m in markers if os.path.exists(m)]
+    return ancient(markers)
+
+
 rule stage1Compact:
     input:
-        STATEDIR + f"/stage1_{{year}}_rep{FINAL_REP}.done"
+        STATEDIR + f"/stage1_{{year}}_rep{FINAL_REP}.done",
+        other_years=other_years_stage1,
     output:
         done=STATEDIR + "/stage1_compact_{year}.done",
     log:
@@ -569,6 +581,8 @@ DNN_CONFIG = config.get("dnn_config", "configs/dnn_run3_vbf.yaml")
 DNN_YEARS = config.get("dnn_years", YEARS)
 DNN_YEARS_CSV = ",".join(DNN_YEARS)
 DNN_JJ_ETA_REGION = config.get("dnn_jj_eta_region", None)
+# Stage-1 label the DNN reads/writes under; one label must hold every DNN year (v12 years symlinked).
+DNN_LABEL = config.get("dnn_label") or STAGE23_LABEL or label_for_year(DNN_YEARS[-1])
 
 
 def dnn_env_flags():
@@ -588,12 +602,14 @@ rule dnn_pre:
         env=dnn_env_flags(),
         config=DNN_CONFIG,
         years=DNN_YEARS_CSV,
+        label=DNN_LABEL,
     shell:
         r"""
         set -euo pipefail
         set -x
         mkdir -p {params.logdir} {params.statedir}
         {params.env}DNN_CONFIG={params.config} PYTHONUNBUFFERED=1 bash run_analysis_pipeline.sh \
+            -l {params.label} \
             -y "{params.years}" \
             -m dnn_pre \
             > {log} 2>&1
@@ -616,12 +632,14 @@ rule dnn_hpo:
         env=dnn_env_flags(),
         config=DNN_CONFIG,
         years=DNN_YEARS_CSV,
+        label=DNN_LABEL,
     shell:
         r"""
         set -euo pipefail
         set -x
         mkdir -p {params.logdir} {params.statedir}
         {params.env}DNN_CONFIG={params.config} PYTHONUNBUFFERED=1 bash run_analysis_pipeline.sh \
+            -l {params.label} \
             -y "{params.years}" \
             -m dnn_hpo \
             > {log} 2>&1
@@ -644,12 +662,14 @@ rule dnn_train:
         env=dnn_env_flags(),
         config=DNN_CONFIG,
         years=DNN_YEARS_CSV,
+        label=DNN_LABEL,
     shell:
         r"""
         set -euo pipefail
         set -x
         mkdir -p {params.logdir} {params.statedir}
         {params.env}DNN_CONFIG={params.config} PYTHONUNBUFFERED=1 bash run_analysis_pipeline.sh \
+            -l {params.label} \
             -y "{params.years}" \
             -m dnn_train \
             > {log} 2>&1
@@ -695,6 +715,7 @@ rule stage2:
         postfix=SAVE_POSTFIX,
         jj_env=lambda wc: jj_env(wc.jjtag),
         dy_env=DY_MATCHED_JETS_ENV,
+        gen_env=GEN_STAGE2_ENV,
     resources:
         gateway=1,
     shell:
@@ -702,7 +723,7 @@ rule stage2:
         set -euo pipefail
         set -x
         mkdir -p {params.logdir} {params.statedir}
-        {params.jj_env}{params.dy_env}{params.var_env}{params.model_env}PYTHONUNBUFFERED=1 bash run_analysis_pipeline.sh \
+        {params.jj_env}{params.dy_env}{params.gen_env}{params.var_env}{params.model_env}PYTHONUNBUFFERED=1 bash run_analysis_pipeline.sh \
             -c {params.yaml} \
             -v {params.nano} \
             -l {params.label} \
@@ -773,12 +794,13 @@ rule stage3:
         jj_env=lambda wc: jj_env(wc.jjtag),
         sigxs_env=SIGXS_ENV,
         dy_scheme_env=DY_SCHEME_ENV,
+        gen_env=GEN_STAGE3_ENV,
     shell:
         r"""
         set -euo pipefail
         set -x
         mkdir -p {params.logdir} {params.statedir}
-        {params.jj_env}{params.var_env}{params.sigxs_env}{params.dy_scheme_env}PYTHONUNBUFFERED=1 bash run_analysis_pipeline.sh \
+        {params.jj_env}{params.var_env}{params.sigxs_env}{params.dy_scheme_env}{params.gen_env}PYTHONUNBUFFERED=1 bash run_analysis_pipeline.sh \
             -c {params.yaml} \
             -v {params.nano} \
             -l {params.label} \
