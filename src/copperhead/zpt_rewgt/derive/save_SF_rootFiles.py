@@ -16,10 +16,15 @@ from modules.dask_utils import close_dask_client
 from modules.git_utils import get_git_state
 from sample_resolution import collect_process_paths, resolve_dy_processes
 
+# stage-1 column holding the applied Z-pT weight; renamed in 5d73ffa (2026-07-02), older ntuples use the first
+ZPT_WGT_COLUMNS = ("separate_wgt_zpt_wgt", "separate_wgt_zpt")
+
+
 def zipAndCompute(events, fields2load):
-    zpt_wgt_name = "separate_wgt_zpt_wgt"
-    if zpt_wgt_name in events.fields:
-        events["wgt_nominal"] = events["wgt_nominal"] / events["separate_wgt_zpt_wgt"] # turn off Zpt
+    for zpt_wgt_name in ZPT_WGT_COLUMNS:
+        if zpt_wgt_name in events.fields:
+            events["wgt_nominal"] = events["wgt_nominal"] / events[zpt_wgt_name] # turn off Zpt
+            break
 
     return_zip = ak.zip({
         field : events[field] for field in fields2load
