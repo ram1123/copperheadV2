@@ -25,6 +25,7 @@ import dask
 import argparse
 import sys
 import os
+import re
 import numpy as np
 import json
 import yaml
@@ -236,8 +237,12 @@ def arrangeHist_bySampleGroup(pickled_hist_dict, sample_group_dict):
     for hist_name, hist_instance in pickled_hist_dict.items():
         # loop over hist_name and add them to the appropriate sample group
         for sample_group, name_indicators in sample_group_dict.items():
+            sample_name = hist_name.rsplit("/", 1)[-1]
             for name_indicator in name_indicators:
-                if name_indicator in hist_name:
+                # exact sample (+ DY matched-jet suffix): a substring match adds alt samples
+                # like vbf_powheg_herwig to vbf_powheg
+                suffix = sample_name[len(name_indicator):] if sample_name.startswith(name_indicator) else None
+                if suffix is not None and (suffix == "" or re.fullmatch(r"_(reco)?[Mm]atched\w*", suffix)):
                     hist_bySampleGroup[sample_group].append(hist_instance)
                     continue
 
