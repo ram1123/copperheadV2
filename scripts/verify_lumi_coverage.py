@@ -21,10 +21,14 @@ Usage:
 import argparse
 import json
 import os
+import sys
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import uproot
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from modules.prestage_json import load_samples  # noqa: E402
 
 
 def read_run_lumis(fname):
@@ -94,8 +98,7 @@ def main():
         processed_run_ls = {int(run): set(lss) for run, lss in cached.items()}
         fails = []
     else:
-        with open(args.prestage_json) as f:
-            prestage = json.load(f)
+        prestage = load_samples(args.prestage_json)  # samples only, no "_provenance"
 
         if args.sample:
             samples = args.sample

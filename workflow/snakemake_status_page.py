@@ -738,9 +738,9 @@ def stage1_from_ledger(sdir, year, nano, tag, t0, alive, log="", skipped=()):
     if year and nano:
         try:
             prestage = json.load(open(REPO / "prestage_output" / f"processor_samples_{year}_NanoAODv{nano}{'_' + tag if tag else ''}.json"))
-            samples = list(prestage)
-            for s, v in prestage.items():  # events per sample, for the ETA of samples not processed yet
-                md = v.get("metadata") or {}
+            samples = [k for k in prestage if not k.startswith("_")]  # skip the "_provenance" block
+            for s in samples:  # events per sample, for the ETA of samples not processed yet
+                md = prestage[s].get("metadata") or {}
                 sample_events[s] = num(md.get("nGenEvts")) or num(md.get("data_entries"))
         except (OSError, ValueError, AttributeError):
             pass
