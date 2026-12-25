@@ -110,9 +110,20 @@ prestage_tag:
   "2025": "LumiSplit"
   "2026": "LumiSplit"
 
+# Sample-group YAML for stage-2/stage2_plot/stage-3 (passed as SAMPLE_CONFIG), e.g.
+# configs/samples/samples_DY105.yaml for DY = dyTo2Mu_M-105To160; use a new run_tag and save_postfix with it.
+# sample_config: "configs/samples/samples_DY105.yaml"
+# One stage-1 output label for every year (v12 and v15 years in one dir); "" = Run3_nanoAODv<12|15>_<run_tag>.
+# stage1_label: ""
+
 # dask gateway
 use_gateway: true
 cluster_index: 0
+# Gateway units a stage1Compact job takes (each compact also takes resource "compact"): with
+# --resources gateway=2 compact=1 and compact_gateway_units: 2, no stage-1 runs while a compact does.
+# The compact / combine_parallel limits only apply when passed to --resources (unlisted = unlimited), and
+# --resources gateway must be >= compact_gateway_units or compact jobs can never start.
+# compact_gateway_units: 1
 
 # Delete the raw stage-1 f1_0 output for a year once its compacted output has
 # been written AND validated by scripts/compact_sanity_check.py (row/size
