@@ -1219,9 +1219,8 @@ if __name__ == "__main__":
         "--jj_eta_region",
         dest="jj_eta_region",
         default="all",
-        # No SINGLE_JET_ETA_REGIONS: the kinematic vbf_cut needs >=2 jets. NJETS_REGIONS only make
-        # sense on ntuples with vbf_tag_override (selection raises otherwise).
-        choices=["all"] + selection.PAIR_JJ_ETA_REGIONS + selection.NJETS_REGIONS,
+        # No SINGLE_JET_ETA_REGIONS: the kinematic vbf_cut needs >=2 jets.
+        choices=["all"] + selection.PAIR_JJ_ETA_REGIONS,
         action="store",
         help=(
             "Restrict the VBF category selection to a dijet |eta| phase space "
