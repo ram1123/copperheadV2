@@ -14,7 +14,7 @@ Example:
     ./run_in_pixi.sh default python scripts/merge_prestage_samples.py \
         --source $S/processor_samples_2024_NanoAODv15_LumiSplitNewPS.json \
         --target prestage_output/processor_samples_2024_NanoAODv15_LumiSplit.json \
-        --samples dyTo2Mu_M-105To160 ttjets_fh --archive-suffix preDY105ext1TT4Q_Dec15 --dry-run
+        --samples dyTo2Mu_M-105To160_aMCatNLO ttjets_fh --archive-suffix preDY105ext1TT4Q_Dec15 --dry-run
 """
 import argparse
 import json

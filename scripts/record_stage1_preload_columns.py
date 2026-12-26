@@ -16,7 +16,7 @@ How to run (repo root; needs a valid VOMS proxy for remote files):
 Example:
   ./run_in_pixi.sh ci python scripts/record_stage1_preload_columns.py --year 2024 --nanoaodv 15 \
       --prestage-json prestage_output/processor_samples_2024_NanoAODv15_LumiSplit.json \
-      --samples data_E,dyTo2Mu_M-105To160,vbf_aMCatNLO,ggh_powhegPS,ttjets_dl \
+      --samples data_E,dyTo2Mu_M-105To160_aMCatNLO,vbf_aMCatNLO,ggh_powhegPS,ttjets_dl \
       --switches configs/switches/switches_official_systematics.yaml,configs/switches/switches_official_lepton_ip_veto_systematics.yaml \
       --scratch /tmp/preload_record --merge
 """

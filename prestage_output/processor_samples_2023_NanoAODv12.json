@@ -7798,7 +7798,7 @@
             "sumLHEPdfWgts": null
         }
     },
-    "dyTo2L_M-50_0j": {
+    "dyTo2L_M-50_0j_aMCatNLO": {
         "compressed_form": null,
         "files": {
             "root://eos.cms.rcac.purdue.edu:1094//store/mc/Run3Summer23NanoAODv12/DYto2L-2Jets_MLL-50_0J_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/NANOAODSIM/130X_mcRun3_2023_realistic_v14-v4/120000/00ee9895-1288-470b-840c-3156575129e8.root": {
@@ -15101,7 +15101,7 @@
                 "/DYto2L-2Jets_MLL-50_0J_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v14-v4/NANOAODSIM"
             ],
             "data_entries": null,
-            "dataset": "dyTo2L_M-50_0j",
+            "dataset": "dyTo2L_M-50_0j_aMCatNLO",
             "fraction": 1.0,
             "is_mc": true,
             "nGenEvts": 201186460,
@@ -15237,7 +15237,7 @@
             }
         }
     },
-    "dyTo2L_M-50_1j": {
+    "dyTo2L_M-50_1j_aMCatNLO": {
         "compressed_form": null,
         "files": {
             "root://eos.cms.rcac.purdue.edu:1094//store/mc/Run3Summer23NanoAODv12/DYto2L-2Jets_MLL-50_1J_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/NANOAODSIM/130X_mcRun3_2023_realistic_v14-v4/120000/006b15e9-b025-4f9f-aed0-c0515ef91546.root": {
@@ -21715,7 +21715,7 @@
                 "/DYto2L-2Jets_MLL-50_1J_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v14-v4/NANOAODSIM"
             ],
             "data_entries": null,
-            "dataset": "dyTo2L_M-50_1j",
+            "dataset": "dyTo2L_M-50_1j_aMCatNLO",
             "fraction": 1.0,
             "is_mc": true,
             "nGenEvts": 175272543,
@@ -21851,7 +21851,7 @@
             }
         }
     },
-    "dyTo2L_M-50_2j": {
+    "dyTo2L_M-50_2j_aMCatNLO": {
         "compressed_form": null,
         "files": {
             "root://eos.cms.rcac.purdue.edu:1094//store/mc/Run3Summer23NanoAODv12/DYto2L-2Jets_MLL-50_2J_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/NANOAODSIM/130X_mcRun3_2023_realistic_v14-v4/2520000/066c7bf6-a32f-4da6-b25f-51714554e9fd.root": {
@@ -27097,7 +27097,7 @@
                 "/DYto2L-2Jets_MLL-50_2J_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v14-v4/NANOAODSIM"
             ],
             "data_entries": null,
-            "dataset": "dyTo2L_M-50_2j",
+            "dataset": "dyTo2L_M-50_2j_aMCatNLO",
             "fraction": 1.0,
             "is_mc": true,
             "nGenEvts": 154510084,
@@ -27233,7 +27233,7 @@
             }
         }
     },
-    "dyTo2L_M-50_incl": {
+    "dyTo2L_M-50_incl_aMCatNLO": {
         "compressed_form": null,
         "files": {
             "root://eos.cms.rcac.purdue.edu:1094//store/mc/Run3Summer23NanoAODv12/DYto2L-2Jets_MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/NANOAODSIM/130X_mcRun3_2023_realistic_v14-v2/2560000/0018e6f7-3ccf-4a35-8259-5dd61c75bff6.root": {
@@ -32809,7 +32809,7 @@
                 "/DYto2L-2Jets_MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v14-v2/NANOAODSIM"
             ],
             "data_entries": null,
-            "dataset": "dyTo2L_M-50_incl",
+            "dataset": "dyTo2L_M-50_incl_aMCatNLO",
             "fraction": 1.0,
             "is_mc": true,
             "nGenEvts": 200038891,
@@ -32945,7 +32945,7 @@
             }
         }
     },
-    "dyTo2Mu_M-105To160": {
+    "dyTo2Mu_M-105To160_aMCatNLO": {
         "compressed_form": null,
         "files": {
             "root://eos.cms.rcac.purdue.edu:1094//store/mc/Run3Summer23NanoAODv12/DYto2Mu-2Jets_MLL-105To160_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/NANOAODSIM/130X_mcRun3_2023_realistic_v15-v2/2820000/00205492-a95c-4460-bf05-289e0217e83b.root": {
@@ -34462,7 +34462,7 @@
                 "/DYto2Mu-2Jets_MLL-105To160_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v15-v2/NANOAODSIM"
             ],
             "data_entries": null,
-            "dataset": "dyTo2Mu_M-105To160",
+            "dataset": "dyTo2Mu_M-105To160_aMCatNLO",
             "fraction": 1.0,
             "is_mc": true,
             "nGenEvts": 17763042,
@@ -34598,7 +34598,7 @@
             }
         }
     },
-    "dyTo2Mu_MLL_10To50": {
+    "dyTo2Mu_MLL_10To50_powheg": {
         "compressed_form": null,
         "files": {
             "root://eos.cms.rcac.purdue.edu:1094//store/mc/Run3Summer23NanoAODv12/DYto2Mu_MLL-10to50_TuneCP5_13p6TeV_powheg-pythia8/NANOAODSIM/130X_mcRun3_2023_realistic_v14-v2/2560000/01dd45dd-f510-43a4-94c0-33cd4c2db961.root": {
@@ -34982,7 +34982,7 @@
                 "/DYto2Mu_MLL-10to50_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v14-v2/NANOAODSIM"
             ],
             "data_entries": null,
-            "dataset": "dyTo2Mu_MLL_10To50",
+            "dataset": "dyTo2Mu_MLL_10To50_powheg",
             "fraction": 1.0,
             "is_mc": true,
             "nGenEvts": 3000000,
@@ -35118,7 +35118,7 @@
             }
         }
     },
-    "dyTo2Mu_MLL_120To200": {
+    "dyTo2Mu_MLL_120To200_powheg": {
         "compressed_form": null,
         "files": {
             "root://eos.cms.rcac.purdue.edu:1094//store/mc/Run3Summer23NanoAODv12/DYto2Mu_MLL-120to200_TuneCP5_13p6TeV_powheg-pythia8/NANOAODSIM/130X_mcRun3_2023_realistic_v14-v2/2560000/0427186e-32be-432b-9886-3d7dba23a598.root": {
@@ -35898,7 +35898,7 @@
                 "/DYto2Mu_MLL-120to200_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v14-v2/NANOAODSIM"
             ],
             "data_entries": null,
-            "dataset": "dyTo2Mu_MLL_120To200",
+            "dataset": "dyTo2Mu_MLL_120To200_powheg",
             "fraction": 1.0,
             "is_mc": true,
             "nGenEvts": 2994000,
@@ -36034,7 +36034,7 @@
             }
         }
     },
-    "dyTo2Mu_MLL_50To120": {
+    "dyTo2Mu_MLL_50To120_powheg": {
         "compressed_form": null,
         "files": {
             "root://eos.cms.rcac.purdue.edu:1094//store/mc/Run3Summer23NanoAODv12/DYto2Mu_MLL-50to120_TuneCP5_13p6TeV_powheg-pythia8/NANOAODSIM/130X_mcRun3_2023_realistic_v14-v2/2560000/07b5dbac-01bb-43b0-9766-8c049646b3a9.root": {
@@ -36528,7 +36528,7 @@
                 "/DYto2Mu_MLL-50to120_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v14-v2/NANOAODSIM"
             ],
             "data_entries": null,
-            "dataset": "dyTo2Mu_MLL_50To120",
+            "dataset": "dyTo2Mu_MLL_50To120_powheg",
             "fraction": 1.0,
             "is_mc": true,
             "nGenEvts": 5904000,
@@ -36664,7 +36664,7 @@
             }
         }
     },
-    "dy_VBF_filter": {
+    "dy_VBF_filter_aMCatNLO": {
         "compressed_form": null,
         "files": {
             "root://eos.cms.rcac.purdue.edu:1094//store/mc/Run3Summer23NanoAODv12/DYto2Mu-2Jets_MLL-105To160-VBFFilter_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/NANOAODSIM/130X_mcRun3_2023_realistic_v15-v5/120000/05c1c41c-cc47-4d03-8c28-4fbf01c46c04.root": {
@@ -36862,7 +36862,7 @@
                 "/DYto2Mu-2Jets_MLL-105To160-VBFFilter_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v15-v5/NANOAODSIM"
             ],
             "data_entries": null,
-            "dataset": "dy_VBF_filter",
+            "dataset": "dy_VBF_filter_aMCatNLO",
             "fraction": 1.0,
             "is_mc": true,
             "nGenEvts": 14659407,
