@@ -1029,7 +1029,7 @@ class EventProcessor(processor.ProcessorABC):
         """
         Jet veto maps, jet mode ("do_jet_veto_maps_filterJets"): remove jets in vetoed regions and
         set PuppiMET pt/sumEt to zero in events with such a jet. Also returns that per-event flag,
-        saved as jvm_has_vetoed_jet so the event veto can be applied later (modules/selection.py).
+        saved as jvm_has_vetoed_jet so scripts/apply_jvm_event_veto.py can drop these events later.
         """
         jet_veto_mask = self._jet_veto_map_mask(jets)
 

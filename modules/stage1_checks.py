@@ -3,8 +3,6 @@ import glob
 import os
 import re
 
-import pyarrow.parquet as pq
-
 # DY sample names until 2026-12-24 -> names with the MC generator (scripts/rename_dy_samples.py)
 DY_RENAMES = {
     "dyTo2Mu_M-105To160": "dyTo2Mu_M-105To160_aMCatNLO",
@@ -40,32 +38,3 @@ def check_dy_histogram_names(hist_dir):
            if any(re.match(re.escape(o) + r"_(hist|recoMatched|matched)", n) for n in names)]
     if old:
         _raise_old_names(hist_dir, old)
-
-
-def check_jvm_event_veto(stage1_dir):
-    """
-    Stop if the JVM event veto can't work on this directory. Samples without the flag column rely on
-    PuppiMET_sumEt == 0, which only jet-mode stage-1 sets: at least one such event must exist in them.
-    """
-    from modules.selection import JVM_FALLBACK_FIELD, JVM_FLAG_FIELD
-
-    no_flag = []
-    for sample in sorted(glob.glob(os.path.join(str(stage1_dir), "*", ""))):
-        path = next(iter(glob.iglob(os.path.join(sample, "*", "*.parquet"))), None)
-        if path and JVM_FLAG_FIELD not in pq.read_schema(path).names:
-            no_flag.append(path)
-    if not no_flag:
-        return
-    for path in no_flag:
-        if (pq.read_table(path, columns=[JVM_FALLBACK_FIELD])[JVM_FALLBACK_FIELD].to_numpy() == 0).any():
-            return
-    raise ValueError(
-        f"JVM event veto requested, but {stage1_dir} has {len(no_flag)} sample(s) without '{JVM_FLAG_FIELD}' and "
-        f"no event with {JVM_FALLBACK_FIELD} == 0: stage-1 was not run with do_jet_veto_maps_filterJets."
-    )
-
-
-def check_stage1_dir(stage1_dir, jvm_event_veto=False):
-    check_dy_folder_names(stage1_dir)
-    if jvm_event_veto:
-        check_jvm_event_veto(stage1_dir)

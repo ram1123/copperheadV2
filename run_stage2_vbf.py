@@ -40,7 +40,7 @@ from modules import selection
 from modules.dask_utils import enable_safe_coffea_progress, get_dask_client
 from modules.utils import get_compacted_path, logger, fillEventNans
 from modules.sample_config import get_bkg_sig_dicts
-from modules.stage1_checks import check_stage1_dir
+from modules.stage1_checks import check_dy_folder_names
 from modules.systematics import (  # noqa: F401
     discover_shape_systs,
     feature_name_for_variation,
@@ -441,7 +441,6 @@ class CoffeaStage2VBFProcessor(processor.ProcessorABC):
         use_nominal_dnn_features_for_systs=False,
         use_transformer_vbf_channel=False,
         jj_eta_region="all",
-        jvm_event_veto=False,
         dump_scores=False,
         binning=None,
     ):
@@ -461,7 +460,6 @@ class CoffeaStage2VBFProcessor(processor.ProcessorABC):
         self.divide_dy_by_year = divide_dy_by_year
         self.dy_matched_jets = dy_matched_jets
         self.jj_eta_region = jj_eta_region
-        self.jvm_event_veto = jvm_event_veto
         # also return the nominal per-event (score, weight), for DNN bin scans
         self.dump_scores = dump_scores
         # resolved on the driver (selection.resolve_dnn_binning); workers only see the default
@@ -722,8 +720,6 @@ class CoffeaStage2VBFProcessor(processor.ProcessorABC):
                 needed_cols.update(RECO_MATCH_FIELDS)
             if self.use_transformer_vbf_channel:
                 needed_cols.add(TRANSFORMER_SCORE_FIELD)
-            if self.jvm_event_veto:
-                needed_cols.update(selection.JVM_FIELDS)
 
             # DNN inputs are evaluated with feature_variation (which may be pinned to
             # "nominal" via use_nominal_dnn_features_for_systs), not the raw selection
@@ -785,7 +781,6 @@ class CoffeaStage2VBFProcessor(processor.ProcessorABC):
                 variation=variation,
                 jj_eta_region=self.jj_eta_region,
                 year=year,
-                jvm_event_veto=self.jvm_event_veto,
             )
             if self.use_transformer_vbf_channel:
                 region_events = region_events[
@@ -1127,16 +1122,7 @@ if __name__ == "__main__":
             "phase-space runs don't collide."
         ),
     )
-    parser.add_argument(
-        "--jvm_event_veto",
-        action="store_true",
-        help=(
-            "Drop events with a jet in a jet-veto-map region (modules/selection.py). Needs jet-mode stage-1; "
-            "'JVMEventVeto' must be in --save_postfix."
-        ),
-    )
     args = parser.parse_args()
-    selection.check_jvm_label(args.jvm_event_veto, args.save_postfix)
 
     logger.setLevel(args.log_level)
     t1 = time.perf_counter()
@@ -1192,7 +1178,7 @@ if __name__ == "__main__":
             logger.critical(f"Stage1 path {stage1_path} does not exist! Exiting!")
             raise FileNotFoundError(f"Stage1 path {stage1_path} does not exist! Run the compaction script first.")
 
-        check_stage1_dir(stage1_path, args.jvm_event_veto)
+        check_dy_folder_names(stage1_path)
 
         if dy_vbf_filter_is_available(stage1_path, year, args.sample_config):
             if not args.do_vbf_filter_study:
@@ -1320,7 +1306,6 @@ if __name__ == "__main__":
                 use_nominal_dnn_features_for_systs=args.use_nominal_dnn_features_for_systs,
                 use_transformer_vbf_channel=args.use_transformer_vbf_channel,
                 jj_eta_region=args.jj_eta_region,
-                jvm_event_veto=args.jvm_event_veto,
                 dump_scores=args.dump_scores,
                 binning=dnn_edges,
             ),

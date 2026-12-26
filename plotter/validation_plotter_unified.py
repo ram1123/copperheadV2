@@ -49,7 +49,7 @@ from modules.utils import logger
 from src.lib.histogram.plotting import plotDataMC_compare
 from modules.classify_year import is_run2, is_run3
 from modules.sample_config import get_bkg_sig_dicts, get_data_processes, get_sample_dict
-from modules.stage1_checks import check_stage1_dir
+from modules.stage1_checks import check_dy_folder_names
 from configs.variables.variable_lists import get_all_vars, unique_preserve_order, VAR_SETS
 from scripts.compact_parquet_data import ensure_compacted
 
@@ -211,7 +211,6 @@ class ValidationHistProcessor(processor.ProcessorABC):
         do_vbf_filter_study,
         jj_eta_region,
         group_dict_by_year,
-        jvm_event_veto=False,
     ):
         # hist_templates_by_category[category] is already pre-filtered to
         # variables configured in that category's plot_settings (built by
@@ -224,7 +223,6 @@ class ValidationHistProcessor(processor.ProcessorABC):
         self.regions = regions
         self.do_vbf_filter_study = do_vbf_filter_study
         self.jj_eta_region = jj_eta_region
-        self.jvm_event_veto = jvm_event_veto
         self.group_dict_by_year = group_dict_by_year
 
     def process(self, events):
@@ -270,7 +268,6 @@ class ValidationHistProcessor(processor.ProcessorABC):
                         jj_eta_region=self.jj_eta_region,
                         njets_selection=njets,
                         year=year,
-                        jvm_event_veto=self.jvm_event_veto,
                     )
                     # blind data in 120-130 everywhere; where data are shown, MC drops the same window so
                     # Data/MC compare one mass range (blinded regions keep the full MC)
@@ -468,7 +465,7 @@ def resolve_year_context(
     }
 
 
-def build_fileset_for_year(year, load_path, available_processes, use_compacted, force_compact=False, jvm_event_veto=False):
+def build_fileset_for_year(year, load_path, available_processes, use_compacted, force_compact=False):
     """
     Build the coffea fileset entries (one per process) for one year, bootstrapping
     the compacted parquet path via ensure_compacted() when requested. Returns a
@@ -479,7 +476,7 @@ def build_fileset_for_year(year, load_path, available_processes, use_compacted, 
     compacted_path_DNN already exists, to redo a stale/suspect compaction.
     """
     load_path = str(load_path)
-    check_stage1_dir(load_path)  # before compaction, which would only skip the missing samples
+    check_dy_folder_names(load_path)  # before compaction, which would only skip the missing samples
     if use_compacted != "":
         # path name should contain the string "f1_0" which is the default load path, otherwise throw error
         if "f1_0" not in load_path:
@@ -495,7 +492,7 @@ def build_fileset_for_year(year, load_path, available_processes, use_compacted, 
         load_path = compacted_base_path
 
     logger.info(f"Using parquet files from {load_path}")
-    check_stage1_dir(load_path, jvm_event_veto)
+    check_dy_folder_names(load_path)
     fileset = {}
     # glob.glob per process is pure I/O (stat-ing a shared/network filesystem),
     # so a thread pool overlaps those waits instead of doing them one at a time.
@@ -815,7 +812,6 @@ def _run_validation_scope(
     force_compact=False,
     combine_years=False,
     also_per_year=False,
-    jvm_event_veto=False,
 ):
     """
     Run one consolidated Dask pass (year x category x njets x zpt_option, all
@@ -905,7 +901,7 @@ def _run_validation_scope(
 
         year_fileset = build_fileset_for_year(
             year, load_path, year_ctx["available_processes"], use_compacted,
-            force_compact=force_compact, jvm_event_veto=jvm_event_veto,
+            force_compact=force_compact,
         )
         fileset_by_year[year] = {}
         for process, entry in year_fileset.items():
@@ -977,7 +973,6 @@ def _run_validation_scope(
                     do_vbf_filter_study=do_vbf_filter_study,
                     jj_eta_region=jj_eta_region,
                     group_dict_by_year=group_dict_by_year,
-                    jvm_event_veto=jvm_event_veto,
                 )
                 # Reduce eagerly across processes into one running total per
                 # (year, var), scoped to this sub-pass only -- discarded once its
@@ -1121,7 +1116,6 @@ def run_bulk_validation(
     force_compact=False,
     combine_years=False,
     also_per_year=False,
-    jvm_event_veto=False,
 ):
     """
     Run the full validation-plot sweep: every (jj_eta_region, vbf_filter_study,
@@ -1145,7 +1139,6 @@ def run_bulk_validation(
     per sub-pass; pass an explicit int to cap it, e.g. if concurrent
     run_plotter.py-driven jobs are already contending for the session's cores.
     """
-    selection.check_jvm_label(jvm_event_veto, save_root)
     scopes = list(itertools.product(jj_eta_regions, vbf_filter_study_options, region_options))
     logger.info(f"Running {len(scopes)} (jj_eta_region, vbf_filter_study, region_list) scope(s).")
 
@@ -1183,7 +1176,6 @@ def run_bulk_validation(
             force_compact=force_compact,
             combine_years=combine_years,
             also_per_year=also_per_year,
-            jvm_event_veto=jvm_event_veto,
         )
 
     if not dry_run:
@@ -1316,14 +1308,6 @@ if __name__ == "__main__":
         ),
     )
     parser.add_argument(
-        "--jvm-event-veto",
-        action="store_true",
-        help=(
-            "Drop events with a jet in a jet-veto-map region (Run 3, jet-mode stage-1; modules/selection.py). "
-            "'JVMEventVeto' must be in the save path."
-        ),
-    )
-    parser.add_argument(
         "--he-pt-cut",
         dest="he_pt_cut",
         default=None,
@@ -1389,7 +1373,6 @@ if __name__ == "__main__":
     logger.setLevel(args.log_level)
     logger.info(f"args: {args}")
     logger.info(f"region: {args.regions}")
-    selection.check_jvm_label(args.jvm_event_veto, args.save_path)
 
     if args.remove_zpt_weights and args.use_dnn_zpt_weights:
         raise ValueError(
@@ -1489,7 +1472,7 @@ if __name__ == "__main__":
 
         year_fileset = build_fileset_for_year(
             year, args.load_path, year_ctx["available_processes"], args.use_compacted,
-            force_compact=args.force_compact, jvm_event_veto=args.jvm_event_veto,
+            force_compact=args.force_compact,
         )
         for process, entry in year_fileset.items():
             fileset[f"{year}{DATASET_SEPARATOR}{process}"] = entry
@@ -1510,7 +1493,6 @@ if __name__ == "__main__":
         do_vbf_filter_study=args.do_vbf_filter_study,
         jj_eta_region=args.jj_eta_region,
         group_dict_by_year=group_dict_by_year,
-        jvm_event_veto=args.jvm_event_veto,
     )
     results = run_validation_runner(fileset, processor_instance, client)
 

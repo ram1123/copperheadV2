@@ -56,11 +56,6 @@ with_variations: false
 # stage2_plot/stage3 at a stage-2 output from an earlier day, or when resuming a run on a later day.
 save_postfix: ""
 
-# true: drop events with a jet in a jet-veto-map region after stage-1 (Run 3; JVM_EVENT_VETO=1, modules/selection.py).
-# Reuses the jet-mode stage-1 of run_tag (needs stage23_standalone: true); all outputs get a _JVMEventVeto suffix.
-# Applies to the VBF DNN, stage-2 onwards and the plots.
-jvm_event_veto: false
-
 # Dijet |eta| phase space for stage2 / stage2_plot / stage3 (JJ_ETA_REGION): "all" or one of
 # modules/selection.py's PAIR_JJ_ETA_REGIONS (jj_both_central, jj_non_central, ...). Also selects the
 # DNN model dir <years>_h-peak_vbf_<jj_eta_region>. Non-"all" regions get their own state/log names.
