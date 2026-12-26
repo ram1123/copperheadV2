@@ -803,10 +803,10 @@ def preprocess(
             for p in procs:
                 all_bkg_procs.append((group_name, p))
         # dy_VBF_filter in the training set -> stitch it with the other DY samples on gjj_mass
-        stitch_dy = any(p.lower() == "dy_vbf_filter" for _, p in all_bkg_procs)
+        stitch_dy = any(p.lower().startswith("dy_vbf_filter") for _, p in all_bkg_procs)
         # without dy_VBF_filter files the other DY would still lose gjj > threshold: fail instead
         for _, p in all_bkg_procs:
-            if stitch_dy and p.lower() == "dy_vbf_filter" and not resolve_glob(base_path, year, cfg.glob_template, p):
+            if stitch_dy and p.lower().startswith("dy_vbf_filter") and not resolve_glob(base_path, year, cfg.glob_template, p):
                 raise FileNotFoundError(f"[year {year}] no files for {p}: DY gjj_mass stitching would drop phase space")
 
         logger.info("------------------------------------------------------------")
