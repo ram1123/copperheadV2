@@ -144,11 +144,13 @@ setup_logging() {
     mkdir -p "${log_dir}"
     shopt -s nullglob
     for f in log_*.txt; do
-        mv "${f}" "${log_dir}/"
+        # parallel jobs (snakemake gateway=2) race on the same files: a vanished one is not an error
+        mv "${f}" "${log_dir}/" 2>/dev/null || true
     done
     shopt -u nullglob
 
-    log_file="log_$(date +%Y%m%d_%H%M%S).txt"
+    log_file="log_$(date +%Y%m%d_%H%M%S)_$$.txt"
+    export COLUMNS="${COLUMNS:-$(tput cols 2>/dev/null || echo 200)}"
     exec > >(tee -a "${log_file}") 2>&1
     # `exec > >(...)`'s process substitution is a detached background job --
     # bash does not wait for it automatically.
@@ -517,6 +519,9 @@ build_stage2_cmd() {
     if [[ -n "${DY_MATCHED_JETS:-}" ]]; then
         cmd+=(--dy_matched_jets "${DY_MATCHED_JETS}")
     fi
+    if [[ -n "${SAMPLE_CONFIG:-}" ]]; then
+        cmd+=(--sample-config "${SAMPLE_CONFIG}")
+    fi
     # DUMP_SCORES=1: also save per-event nominal DNN scores, the input of the DNN bin scan
     if [[ "${DUMP_SCORES:-0}" == "1" ]]; then
         cmd+=(--dump_scores)
@@ -566,6 +571,9 @@ build_stage2_plot_cmd() {
     if [[ "${do_vbf_filter_study}" == "1" ]]; then
         cmd+=(--vbf_filter_study)
     fi
+    if [[ -n "${SAMPLE_CONFIG:-}" ]]; then
+        cmd+=(--sample-config "${SAMPLE_CONFIG}")
+    fi
     printf '%s\0' "${cmd[@]}"
 }
 
@@ -588,6 +596,10 @@ build_stage3_cmd() {
     # DY_SCHEME=separate: DY + DYVBF, cards under <postfix>_DYsep; merge01: DY 0J+1J merged, cards under <postfix>_DY01
     if [[ -n "${DY_SCHEME:-}" ]]; then
         cmd+=(--dy_scheme "${DY_SCHEME}")
+    fi
+    # must match stage-2's SAMPLE_CONFIG: stage-3 groups the stage-2 histograms by it
+    if [[ -n "${SAMPLE_CONFIG:-}" ]]; then
+        cmd+=(--sample-config "${SAMPLE_CONFIG}")
     fi
     # SIGNAL_XSEC_RESCALE=1: interim signal BR fix for pre-fix stage-1; cards land under <postfix>_SigXS
     if [[ "${SIGNAL_XSEC_RESCALE:-0}" == "1" ]]; then
@@ -1109,8 +1121,9 @@ run_vbf_significance() {
     ensure_vbf_card "${year}"
     (
         cd "${card_dir}"
-        combineTool.py -d "${stem}.txt" -M Significance -m 125 --expectSignal=1 -n "_${year}_${save_postfix}_" -t -1 --rMin -2 --rMax 5 > "${stem}_prefitsignificance.log"
-        combineTool.py -d "${stem}.txt" -M Significance -m 125 --expectSignal=1 -n "_${year}_${save_postfix}_" -t -1 --rMin -2 --rMax 5 --freezeParameters allConstrainedNuisances > "${stem}_prefitsignificance_StatOnly.log"
+        # strategy 0: the default (1) can stop at a wrong minimum without a warning (docs/known_issues.md, 2026-10-30)
+        combineTool.py -d "${stem}.txt" -M Significance -m 125 --expectSignal=1 -n "_${year}_${save_postfix}_" -t -1 --rMin -2 --rMax 5 --cminDefaultMinimizerStrategy 0 > "${stem}_prefitsignificance.log"
+        combineTool.py -d "${stem}.txt" -M Significance -m 125 --expectSignal=1 -n "_${year}_${save_postfix}_" -t -1 --rMin -2 --rMax 5 --cminDefaultMinimizerStrategy 0 --freezeParameters allConstrainedNuisances > "${stem}_prefitsignificance_StatOnly.log"
     )
 }
 
@@ -1198,7 +1211,14 @@ run_vbf_lhscan() {
         #   freeze_systs_mcstat -> statonly: DYNorm (unconstrained DY rateParams)
         #   statonly: data statistics only (allConstrainedNuisances + DY rateParams frozen)
         local named_systs dy_rateparams
-        named_systs="$(awk '$2=="lnN" || $2=="shape" || $2=="param" {print $1}' "${stem}.txt" | sort -u | paste -sd, -)"
+        # From the workspace, not the card text: "nuisance edit rename" lines (e.g. the
+        # HIG-19-006 cards) change the names, and combine silently ignores unknown freezes.
+        named_systs="$(python3 -c "
+import ROOT
+w = ROOT.TFile.Open('${stem}.root').Get('w')
+print(','.join(sorted(v.GetName() for v in w.set('nuisances') if not v.GetName().startswith('prop_bin'))))
+" 2>/dev/null | tail -n 1)"
+        [[ -n "${named_systs}" ]] || die "run_vbf_lhscan: no constrained nuisances read from ${stem}.root"
         dy_rateparams="$(awk '$2=="rateParam" {print $1}' "${stem}.txt" | sort -u | paste -sd, -)"
         local scan="lhscan${year}_${save_postfix}.with_syst"
         # Same strategy-0-then-2 fallback as run_vbf_impacts: a scan whose initial fit fails
