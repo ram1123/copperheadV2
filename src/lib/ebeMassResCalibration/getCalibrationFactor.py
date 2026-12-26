@@ -460,7 +460,7 @@ def main():
             # Sample naming differs by NanoAOD campaign/label: nanoAODv12 (Run2/2022-2023)
             # labels use "dyTo2L_M-50_incl"; nanoAODv15 2024-conditions (2024/2025/2026)
             # labels use "dyTo2Mu_M-50_aMCatNLO". Pick whichever exists for this label/year.
-            dy_candidates = ["dyTo2L_M-50_incl", "dyTo2Mu_M-50_aMCatNLO"]
+            dy_candidates = ["dyTo2L_M-50_incl_aMCatNLO", "dyTo2L_M-50_incl", "dyTo2Mu_M-50_aMCatNLO"]
             dy_sample = next(
                 (c for c in dy_candidates if os.path.isdir(f"{LOAD_PATH.format(year=year)}/{c}")),
                 dy_candidates[0],

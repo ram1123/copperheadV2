@@ -23,7 +23,7 @@ background:
     groups:
         DY:
             processes:
-                - dyTo2L_M-50_incl
+                - dyTo2L_M-50_incl_aMCatNLO
             processes_per_year:
                 2026:
                     - dyTo2Mu_M-50_aMCatNLO
@@ -49,7 +49,7 @@ background:
                     - dyTo2Mu_M-100to200_MiNNLO
         DYVBF:
             processes:
-                - dy_VBF_filter
+                - dy_VBF_filter_aMCatNLO
             processes_per_year: {}
 
         TT:

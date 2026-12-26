@@ -21,14 +21,14 @@ years = [
 
 dy_samples = [
     "dy_M-50_aMCatNLO",
-    "dyTo2L_M-50_0j",
-    "dyTo2L_M-50_1j",
-    "dyTo2L_M-50_2j",
-    "dyTo2L_M-50_incl",
-    "dyTo2Mu_M-105To160",
-    "dyTo2Mu_MLL_10To50",
-    "dyTo2Mu_MLL_50To120",
-    "dyTo2Mu_MLL_120To200",
+    "dyTo2L_M-50_0j_aMCatNLO",
+    "dyTo2L_M-50_1j_aMCatNLO",
+    "dyTo2L_M-50_2j_aMCatNLO",
+    "dyTo2L_M-50_incl_aMCatNLO",
+    "dyTo2Mu_M-105To160_aMCatNLO",
+    "dyTo2Mu_MLL_10To50_powheg",
+    "dyTo2Mu_MLL_50To120_powheg",
+    "dyTo2Mu_MLL_120To200_powheg",
 ]
 
 for year in years:

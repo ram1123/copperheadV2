@@ -12,7 +12,7 @@ def main():
     ap.add_argument(
         "--minnlo", nargs="+", default=["dy_M-100To200_MiNNLO/", "dy_M-50_MiNNLO/"]
     )
-    ap.add_argument("--vbff", nargs="+", default=["dy_VBF_filter/"])
+    ap.add_argument("--vbff", nargs="+", default=["dy_VBF_filter_aMCatNLO/"])
     ap.add_argument(
         "--outdir-ge2",
         required=True,
