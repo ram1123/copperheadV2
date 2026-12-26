@@ -18131,7 +18131,7 @@
       ]
     }
   },
-  "dy_VBF_filter": {
+  "dy_VBF_filter_aMCatNLO": {
     "compressed_form": null,
     "files": {
       "root://eos.cms.rcac.purdue.edu:1094//store/user/rasharma/customNanoAODv15/hadded/UL2018/DYJets_NanoAOD/DY_VBF_filter_part1.root": {
@@ -18482,7 +18482,7 @@
         "/eos/purdue/store/user/rasharma/customNanoAODv15/hadded/UL2018/DYJets_NanoAOD/"
       ],
       "data_entries": null,
-      "dataset": "dy_VBF_filter",
+      "dataset": "dy_VBF_filter_aMCatNLO",
       "fraction": 1.0,
       "is_mc": true,
       "nGenEvts": 24492935,
