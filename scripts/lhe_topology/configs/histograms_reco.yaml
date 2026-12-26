@@ -1,0 +1,222 @@
+# Histogram, region and likelihood-ratio definitions for the RECO-level study
+# (scripts/lhe_topology/lhe_topology.py with `level: reco`; columns defined in reco_columns()):
+#   mum/mup (FSR-recovered selected muons), mu1/mu2 (pT-ordered), mumu, mumu_nofsr, cs, jets (pT-sorted analysis jets),
+#   n_jets, jLead/jFwd (Study B), pLead/pMjj/pT (Study C pairs), jet_qvg (PNet q-vs-g), jet_gidx (Jet_genJetIdx),
+#   GEN truth on the same events: H (GEN Higgs), g_mumu (dressed), g_jets / g_n_jets / g_ht (cleaned GenJets); lhe_* (LHE record).
+# Variable names match histograms_gen.yaml wherever the quantity is the same (GEN gen_ht <-> RECO ht), so GEN and RECO
+# AUCs can be compared. Phase space (presel | selected) is a filter applied before any of this.
+# Regions binned in p_T^H / |y_H| use the GEN Higgs (truth), so they are the same regions as at GEN level.
+
+regions:
+  inclusive:      {cut: "true",                                   label: "Inclusive"}
+  ptH_lt30:       {cut: "H.Pt() < 30",                            label: "p_{T}^{H} < 30 GeV (GEN H)"}
+  ptH_30_100:     {cut: "H.Pt() >= 30 && H.Pt() < 100",           label: "30 < p_{T}^{H} < 100 GeV (GEN H)"}
+  ptH_100_200:    {cut: "H.Pt() >= 100 && H.Pt() < 200",          label: "100 < p_{T}^{H} < 200 GeV (GEN H)"}
+  ptH_gt200:      {cut: "H.Pt() >= 200",                          label: "p_{T}^{H} > 200 GeV (GEN H)"}
+  absyH_lt1:      {cut: "std::abs(H.Rapidity()) < 1",             label: "|y_{H}| < 1 (GEN H)"}
+  absyH_1_2:      {cut: "std::abs(H.Rapidity()) >= 1 && std::abs(H.Rapidity()) < 2", label: "1 < |y_{H}| < 2 (GEN H)"}
+  absyH_gt2:      {cut: "std::abs(H.Rapidity()) >= 2",            label: "|y_{H}| > 2 (GEN H)"}
+  njet_0:         {cut: "n_jets == 0",                            label: "N_{jets} = 0"}
+  njet_1:         {cut: "n_jets == 1",                            label: "N_{jets} = 1"}
+  njet_2:         {cut: "n_jets == 2",                            label: "N_{jets} = 2"}
+  njet_ge3:       {cut: "n_jets >= 3",                            label: "N_{jets} #geq 3"}
+  njpt30_0:       {cut: "n_jets_pt30 == 0",                       label: "N_{jets}^{p_{T}>30} = 0"}
+  njpt30_1:       {cut: "n_jets_pt30 == 1",                       label: "N_{jets}^{p_{T}>30} = 1"}
+  njpt30_ge2:     {cut: "n_jets_pt30 >= 2",                       label: "N_{jets}^{p_{T}>30} #geq 2"}
+  fwd_jet:        {cut: "n_fwd_jets >= 1",                        label: "#geq1 jet |#eta|>2.5"}
+  vbf_like:       {cut: "vbf_like",                               label: "VBF-like (m_{jj}>400, |#Delta#eta_{jj}|>2.5, p_{T}^{j1}>35)"}
+  ggh_cat:        {cut: "!vbf_like",                              label: "not VBF-like (ggH category)"}
+  jets_matched:   {cut: "n_nogen_jets == 0",                      label: "all jets GenJet-matched (truth)"}
+  vbf_matched:    {cut: "vbf_like && n_nogen_jets == 0",          label: "VBF-like, all jets GenJet-matched (truth)"}
+
+# ------------------------------------------------------------------ Study A: lepton-only
+A:
+  title: "Lepton-only (RECO H#rightarrow#mu#mu candidate muons)"
+  require: "true"
+  vars:
+    mu1_pt:      {expr: "mu1.Pt()", bins: 60, lo: 0, hi: 300, xlabel: "p_{T}^{#mu_{1}} [GeV]", logy: true}
+    mu2_pt:      {expr: "mu2.Pt()", bins: 50, lo: 0, hi: 200, xlabel: "p_{T}^{#mu_{2}} [GeV]", logy: true}
+    mu1_eta:     {expr: "mu1.Eta()", bins: 50, lo: -6, hi: 6, xlabel: "#eta^{#mu_{1}}"}
+    mu2_eta:     {expr: "mu2.Eta()", bins: 50, lo: -6, hi: 6, xlabel: "#eta^{#mu_{2}}"}
+    mu1_y:       {expr: "mu1.Rapidity()", bins: 50, lo: -6, hi: 6, xlabel: "y^{#mu_{1}}"}
+    mu2_y:       {expr: "mu2.Rapidity()", bins: 50, lo: -6, hi: 6, xlabel: "y^{#mu_{2}}"}
+    mu1_abseta:  {expr: "std::abs(mu1.Eta())", bins: 30, lo: 0, hi: 6, xlabel: "|#eta^{#mu_{1}}|"}
+    mu2_abseta:  {expr: "std::abs(mu2.Eta())", bins: 30, lo: 0, hi: 6, xlabel: "|#eta^{#mu_{2}}|"}
+    mu_abseta:   {expr: "ROOT::RVecD{std::abs(mu1.Eta()), std::abs(mu2.Eta())}", bins: 30, lo: 0, hi: 6, xlabel: "|#eta^{#mu}| (both muons)"}
+    mu1_E:       {expr: "mu1.E()", bins: 60, lo: 0, hi: 1500, xlabel: "E^{#mu_{1}} [GeV]", logy: true}
+    mu2_E:       {expr: "mu2.E()", bins: 60, lo: 0, hi: 1000, xlabel: "E^{#mu_{2}} [GeV]", logy: true}
+    mu_pt_ratio: {expr: "mu2.Pt() / mu1.Pt()", bins: 40, lo: 0, hi: 1, xlabel: "p_{T}^{#mu_{2}} / p_{T}^{#mu_{1}}"}
+    mu_pt_asym:  {expr: "(mu1.Pt() - mu2.Pt()) / (mu1.Pt() + mu2.Pt())", bins: 40, lo: 0, hi: 1, xlabel: "(p_{T}^{#mu_{1}} - p_{T}^{#mu_{2}}) / (p_{T}^{#mu_{1}} + p_{T}^{#mu_{2}})"}
+    mumu_pt:     {expr: "mumu.Pt()", bins: 80, lo: 0, hi: 400, xlabel: "p_{T}^{#mu#mu} [GeV]", logy: true}
+    mumu_eta:    {expr: "lhe::etaOpt(mumu)", bins: 60, lo: -9, hi: 9, xlabel: "#eta_{#mu#mu}"}
+    mumu_y:      {expr: "mumu.Rapidity()", bins: 50, lo: -5, hi: 5, xlabel: "y_{#mu#mu}"}
+    mumu_absy:   {expr: "std::abs(mumu.Rapidity())", bins: 25, lo: 0, hi: 5, xlabel: "|y_{#mu#mu}|"}
+    mumu_E:      {expr: "mumu.E()", bins: 60, lo: 100, hi: 2500, xlabel: "E_{#mu#mu} [GeV]", logy: true}
+    mumu_deta:   {expr: "mu1.Eta() - mu2.Eta()", bins: 60, lo: -6, hi: 6, xlabel: "#Delta#eta_{#mu#mu} = #eta^{#mu_{1}} - #eta^{#mu_{2}}"}
+    mumu_absdeta: {expr: "std::abs(mu1.Eta() - mu2.Eta())", bins: 40, lo: 0, hi: 6, xlabel: "|#Delta#eta_{#mu#mu}|"}
+    mumu_dy:     {expr: "mu1.Rapidity() - mu2.Rapidity()", bins: 60, lo: -6, hi: 6, xlabel: "#Delta y_{#mu#mu} = y^{#mu_{1}} - y^{#mu_{2}}"}
+    mumu_dphi:   {expr: "lhe::absDphi(mu1, mu2)", bins: 40, lo: 0, hi: 3.1416, xlabel: "|#Delta#phi_{#mu#mu}|"}
+    mumu_dR:     {expr: "std::hypot(mu1.Eta() - mu2.Eta(), lhe::dphi(mu1, mu2))", bins: 50, lo: 0, hi: 7, xlabel: "#DeltaR_{#mu#mu}"}
+    mu_scalar_ptsum: {expr: "mu1.Pt() + mu2.Pt()", bins: 60, lo: 0, hi: 600, xlabel: "p_{T}^{#mu_{1}} + p_{T}^{#mu_{2}} [GeV]", logy: true}
+    mu_vector_ptsum: {expr: "(mu1 + mu2).Pt()", bins: 80, lo: 0, hi: 400, xlabel: "|#vec{p}_{T}^{#mu_{1}} + #vec{p}_{T}^{#mu_{2}}| [GeV]", logy: true}
+    mumu_pt_over_m: {expr: "mumu.Pt() / mumu.M()", bins: 60, lo: 0, hi: 3, xlabel: "p_{T}^{#mu#mu} / m_{#mu#mu}", logy: true}
+    mumu_pt_over_sum: {expr: "mumu.Pt() / (mu1.Pt() + mu2.Pt())", bins: 40, lo: 0, hi: 1, xlabel: "p_{T}^{#mu#mu} / (p_{T}^{#mu_{1}} + p_{T}^{#mu_{2}})"}
+    cos_cs:      {expr: "cs[0]", bins: 20, lo: -1, hi: 1, xlabel: "cos#theta_{CS}", ymin0: true}
+    abs_cos_cs:  {expr: "std::abs(cs[0])", bins: 20, lo: 0, hi: 1, xlabel: "|cos#theta_{CS}|", ymin0: true}
+    phi_cs:      {expr: "lhe::opt(!std::isnan(cs[1]), cs[1])", bins: 20, lo: -3.1416, hi: 3.1416, xlabel: "#phi_{CS}", ymin0: true}
+    cos_hel:     {expr: "lhe::cosHelicityOpt(mum, mup)", bins: 20, lo: -1, hi: 1, xlabel: "cos#theta^{*}_{hel} (#mu^{-} in H rest frame)", ymin0: true}
+    open_lab:    {expr: "lhe::openingAngle(mu1, mu2)", bins: 40, lo: 0, hi: 3.1416, xlabel: "#alpha_{#mu#mu}^{lab} [rad]"}
+    mumu_m:      {expr: "mumu.M()", bins: 60, lo: 100, hi: 150, xlabel: "m_{#mu#mu} (FSR-recovered) [GeV]", logy: true}
+    # FSR recovery and resolution diagnostics; *_gen = GEN dressed truth of the same events
+    mumu_m_nofsr: {expr: "mumu_nofsr.M()", bins: 60, lo: 100, hi: 150, xlabel: "m_{#mu#mu} (no FSR recovery) [GeV]", logy: true}
+    mumu_pt_nofsr: {expr: "mumu_nofsr.Pt()", bins: 80, lo: 0, hi: 400, xlabel: "p_{T}^{#mu#mu} (no FSR recovery) [GeV]", logy: true}
+    mumu_pt_gen: {expr: "lhe::opt(g_has_mumu, g_mumu.Pt())", bins: 80, lo: 0, hi: 400, xlabel: "p_{T}^{#mu#mu} (GEN dressed, same events) [GeV]", logy: true}
+    mumu_pt_res: {expr: "lhe::opt(g_has_mumu, mumu.Pt() / g_mumu.Pt() - 1.)", bins: 60, lo: -0.3, hi: 0.3, xlabel: "p_{T}^{#mu#mu}(RECO) / p_{T}^{#mu#mu}(GEN) - 1", logy: true, noroc: true}
+    mumu_m_res:  {expr: "lhe::opt(g_has_mumu, mumu.M() / g_mumu.M() - 1.)", bins: 60, lo: -0.1, hi: 0.1, xlabel: "m_{#mu#mu}(RECO) / m_{#mu#mu}(GEN) - 1", logy: true, noroc: true}
+    n_fsr:       {expr: "n_fsr", bins: 3, lo: -0.5, hi: 2.5, xlabel: "N muons with an FSR photon added", noroc: true}
+  hists2d:
+    mumu_pt_vs_absy:     {x: mumu_absy, y: mumu_pt}
+    mu1_pt_vs_mu2_pt:    {x: mu2_pt, y: mu1_pt}
+    mumu_dR_vs_pt:       {x: mumu_pt, y: mumu_dR}
+    mumu_absdeta_vs_pt:  {x: mumu_pt, y: mumu_absdeta}
+    cos_cs_vs_pt:        {x: mumu_pt, y: cos_cs}
+    pt_asym_vs_y:        {x: mumu_y, y: mu_pt_asym}
+  region_scan:
+    regions: [inclusive, ptH_lt30, ptH_30_100, ptH_100_200, ptH_gt200, absyH_lt1, absyH_1_2, absyH_gt2,
+              njet_0, njet_1, njet_2, njet_ge3, njpt30_0, njpt30_1, njpt30_ge2, fwd_jet, vbf_like,
+              ggh_cat, jets_matched, vbf_matched]
+    vars: [mumu_pt, mumu_absy, mu1_pt, mu2_pt, mu1_abseta, mumu_absdeta, mumu_dR, abs_cos_cs, cos_cs]
+  lr_sets:
+    # The H->mumu decay of a scalar is isotropic and independent of production, so (pT, |y|) of the
+    # dimuon is expected to carry all lepton-only information; the 3D/4D sets test that.
+    LR_ptY:     [{expr: "mumu.Pt()", bins: 25, lo: 0, hi: 400}, {expr: "std::abs(mumu.Rapidity())", bins: 12, lo: 0, hi: 4.8}]
+    LR_ptYcos:  [{expr: "mumu.Pt()", bins: 20, lo: 0, hi: 400}, {expr: "std::abs(mumu.Rapidity())", bins: 10, lo: 0, hi: 5}, {expr: "std::abs(cs[0])", bins: 5, lo: 0, hi: 1}]
+    LR_muons4D: [{expr: "mu1.Pt()", bins: 10, lo: 0, hi: 250}, {expr: "mu2.Pt()", bins: 8, lo: 0, hi: 160},
+                 {expr: "std::abs(mu1.Eta())", bins: 6, lo: 0, hi: 4.8}, {expr: "std::abs(mu2.Eta())", bins: 6, lo: 0, hi: 4.8}]
+
+# ------------------------------------------------------------------ Study B: leptons + one jet
+B:
+  title: "Leptons + one jet"
+  require: "n_jets >= 1"
+  selections:
+    leading: {j: jLead, jpdg: jLead_pdg, jqvg: jLead_qvg, jnogen: jLead_nogen, label: "highest-p_{T} jet"}
+    forward: {j: jFwd,  jpdg: jFwd_pdg,  jqvg: jFwd_qvg,  jnogen: jFwd_nogen,  label: "most forward jet"}
+  vars:
+    j_pt:        {expr: "{j}.Pt()", bins: 60, lo: 0, hi: 300, xlabel: "p_{T}^{j} [GeV]", logy: true}
+    j_eta:       {expr: "{j}.Eta()", bins: 56, lo: -7, hi: 7, xlabel: "#eta^{j}"}
+    j_abseta:    {expr: "std::abs({j}.Eta())", bins: 35, lo: 0, hi: 7, xlabel: "|#eta^{j}|"}
+    j_y:         {expr: "{j}.Rapidity()", bins: 56, lo: -7, hi: 7, xlabel: "y^{j}"}
+    j_E:         {expr: "{j}.E()", bins: 60, lo: 0, hi: 3000, xlabel: "E^{j} [GeV]", logy: true}
+    j_flavour:   {expr: "lhe::flavourCat({jpdg})", bins: 7, lo: -0.5, hi: 6.5, xlabel: "jet parton flavour (MC truth)",
+                  bin_labels: ["none", "d", "u", "s", "c", "b", "g"]}
+    j_qvg:       {expr: "{jqvg}", bins: 20, lo: 0, hi: 1, xlabel: "PNet q-vs-g score of j"}
+    j_nogen:     {expr: "{jnogen}", bins: 2, lo: -0.5, hi: 1.5, xlabel: "j has no GenJet match (truth)", bin_labels: ["matched", "no GenJet"], noroc: true}
+    deta_Hj:     {expr: "lhe::detaOpt(mumu, {j})", bins: 60, lo: -10, hi: 10, xlabel: "#Delta#eta(#mu#mu, j)"}
+    absdeta_Hj:  {expr: "lhe::absDetaOpt(mumu, {j})", bins: 50, lo: 0, hi: 10, xlabel: "|#Delta#eta(#mu#mu, j)|"}
+    dy_Hj:       {expr: "mumu.Rapidity() - {j}.Rapidity()", bins: 60, lo: -9, hi: 9, xlabel: "#Delta y(#mu#mu, j)"}
+    absdy_Hj:    {expr: "std::abs(mumu.Rapidity() - {j}.Rapidity())", bins: 45, lo: 0, hi: 9, xlabel: "|#Delta y(#mu#mu, j)|"}
+    dphi_Hj:     {expr: "lhe::absDphi(mumu, {j})", bins: 40, lo: 0, hi: 3.1416, xlabel: "|#Delta#phi(#mu#mu, j)|", logy: true}
+    dR_Hj:       {expr: "lhe::dROpt(mumu, {j})", bins: 50, lo: 0, hi: 10, xlabel: "#DeltaR(#mu#mu, j)"}
+    dphi_mu1j:   {expr: "lhe::absDphi(mu1, {j})", bins: 40, lo: 0, hi: 3.1416, xlabel: "|#Delta#phi(#mu_{1}, j)|"}
+    dphi_mu2j:   {expr: "lhe::absDphi(mu2, {j})", bins: 40, lo: 0, hi: 3.1416, xlabel: "|#Delta#phi(#mu_{2}, j)|"}
+    dR_mu1j:     {expr: "lhe::dROpt(mu1, {j})", bins: 50, lo: 0, hi: 10, xlabel: "#DeltaR(#mu_{1}, j)"}
+    dR_mu2j:     {expr: "lhe::dROpt(mu2, {j})", bins: 50, lo: 0, hi: 10, xlabel: "#DeltaR(#mu_{2}, j)"}
+    m_mmj:       {expr: "(mumu + {j}).M()", bins: 60, lo: 100, hi: 2500, xlabel: "m_{#mu#mu j} [GeV]", logy: true}
+    pt_mmj:      {expr: "(mumu + {j}).Pt()", bins: 60, lo: 0, hi: 300, xlabel: "p_{T}^{#mu#mu j} [GeV]", logy: true}
+    y_mmj:       {expr: "(mumu + {j}).Rapidity()", bins: 50, lo: -5, hi: 5, xlabel: "y_{#mu#mu j}"}
+    ratio_mm_j:  {expr: "lhe::ratioOpt(mumu.Pt(), {j}.Pt())", bins: 50, lo: 0, hi: 5, xlabel: "p_{T}^{#mu#mu} / p_{T}^{j}", logy: true}
+    ratio_j_mm:  {expr: "lhe::ratioOpt({j}.Pt(), mumu.Pt())", bins: 50, lo: 0, hi: 5, xlabel: "p_{T}^{j} / p_{T}^{#mu#mu}", logy: true}
+    pt_asym_Hj:  {expr: "lhe::safeDiv(mumu.Pt() - {j}.Pt(), mumu.Pt() + {j}.Pt(), 0.)", bins: 50, lo: -1, hi: 1, xlabel: "(p_{T}^{#mu#mu} - p_{T}^{j}) / (p_{T}^{#mu#mu} + p_{T}^{j})", logy: true}
+    vec_imbal_Hj: {expr: "lhe::safeDiv((mumu + {j}).Pt(), mumu.Pt() + {j}.Pt(), 0.)", bins: 50, lo: 0, hi: 1, xlabel: "|#vec{p}_{T}^{#mu#mu} + #vec{p}_{T}^{j}| / (p_{T}^{#mu#mu} + p_{T}^{j})", logy: true}
+    scalar_pt_Hj: {expr: "mumu.Pt() + {j}.Pt()", bins: 60, lo: 0, hi: 600, xlabel: "p_{T}^{#mu#mu} + p_{T}^{j} [GeV]", logy: true}
+    recoil_cos_Hj: {expr: "lhe::absCosStar(mumu, {j})", bins: 20, lo: 0, hi: 1, xlabel: "|cos#theta^{*}| of #mu#mu in (#mu#mu j) rest frame"}
+  hists2d:
+    j_eta_vs_mumu_y:      {x: mumu_y, y: j_eta}
+    j_pt_vs_mumu_pt:      {x: "@A.mumu_pt", y: j_pt}
+    absdeta_vs_m_mmj:     {x: m_mmj, y: absdeta_Hj}
+    dphi_Hj_vs_mumu_pt:   {x: "@A.mumu_pt", y: dphi_Hj}
+    j_abseta_vs_j_pt:     {x: j_pt, y: j_abseta}
+    pt_asym_vs_absdy:     {x: absdy_Hj, y: pt_asym_Hj}
+  extra_vars:   # Study-A quantities re-histogrammed on the Study-B event set (for 2D axes)
+    mumu_y:      {expr: "mumu.Rapidity()", bins: 50, lo: -5, hi: 5, xlabel: "y_{#mu#mu}"}
+  region_scan:
+    regions: [inclusive, ptH_lt30, ptH_30_100, ptH_100_200, ptH_gt200, njet_1, njet_2, njet_ge3,
+              njpt30_1, njpt30_ge2, vbf_like, ggh_cat, vbf_matched]
+    vars: [j_abseta, j_pt, absdy_Hj, dphi_Hj, ratio_j_mm, m_mmj, vec_imbal_Hj]
+  lr_sets:
+    # LR_ptY repeats the Study-A optimum on the Study-B event set, so the parton gain is measured
+    # on the same events.
+    LR_ptY:        [{expr: "mumu.Pt()", bins: 25, lo: 0, hi: 400}, {expr: "std::abs(mumu.Rapidity())", bins: 12, lo: 0, hi: 4.8}]
+    LR_ptY_jPtEta: [{expr: "mumu.Pt()", bins: 10, lo: 0, hi: 300}, {expr: "std::abs(mumu.Rapidity())", bins: 6, lo: 0, hi: 4.8},
+                    {expr: "{j}.Pt()", bins: 10, lo: 0, hi: 250}, {expr: "std::abs({j}.Eta())", bins: 8, lo: 0, hi: 6.4}]
+    # no pT(j): avoids the LHE momentum-balance artefact (single-parton ggH has pT(j) = pT(H) exactly)
+    LR_ptY_jEta_dy: [{expr: "mumu.Pt()", bins: 10, lo: 0, hi: 300}, {expr: "std::abs(mumu.Rapidity())", bins: 6, lo: 0, hi: 4.8},
+                     {expr: "std::abs({j}.Eta())", bins: 10, lo: 0, hi: 6.5}, {expr: "std::abs(mumu.Rapidity() - {j}.Rapidity())", bins: 8, lo: 0, hi: 8}]
+    LR_jEta_dy_balance: [{expr: "std::abs({j}.Eta())", bins: 10, lo: 0, hi: 6.5}, {expr: "std::abs(mumu.Rapidity() - {j}.Rapidity())", bins: 10, lo: 0, hi: 8},
+                         {expr: "lhe::safeDiv((mumu + {j}).Pt(), mumu.Pt() + {j}.Pt(), 0.)", bins: 10, lo: 0, hi: 1}]
+
+# ------------------------------------------------------------------ Study C: full RECO topology
+C:
+  title: "Full RECO topology"
+  require: "true"
+  vars:
+    n_jets:      {expr: "n_jets", bins: 8, lo: -0.5, hi: 7.5, xlabel: "N jets"}
+    n_jets_pt30: {expr: "n_jets_pt30", bins: 8, lo: -0.5, hi: 7.5, xlabel: "N jets (p_{T} > 30 GeV)"}
+    n_fwd_jets:  {expr: "n_fwd_jets", bins: 5, lo: -0.5, hi: 4.5, xlabel: "N jets with |#eta| > 2.5"}
+    jet_flavour: {expr: "jet_flav", bins: 7, lo: -0.5, hi: 6.5, xlabel: "jet parton flavour (all jets, MC truth)",
+                  bin_labels: ["none", "d", "u", "s", "c", "b", "g"]}
+    ht:          {expr: "ht", bins: 60, lo: 0, hi: 1200, xlabel: "H_{T} (jets) [GeV]", logy: true}
+    jet_qvg:     {expr: "jet_qvg", bins: 20, lo: 0, hi: 1, xlabel: "PNet q-vs-g score (all jets)"}
+    n_nogen_jets: {expr: "n_nogen_jets", bins: 5, lo: -0.5, hi: 4.5, xlabel: "N jets without GenJet match (truth)", noroc: true}
+    # GEN truth of the same events: separates resolution/pileup from selection effects
+    n_jets_gen:  {expr: "g_n_jets", bins: 8, lo: -0.5, hi: 7.5, xlabel: "N GenJets (same events)"}
+    ht_gen:      {expr: "g_ht", bins: 60, lo: 0, hi: 1200, xlabel: "H_{T} (GenJets, same events) [GeV]", logy: true}
+    all_jet_pt:  {expr: "jet_pt", bins: 60, lo: 0, hi: 300, xlabel: "p_{T} (all jets) [GeV]", logy: true}
+    all_jet_eta: {expr: "jet_eta", bins: 50, lo: -5, hi: 5, xlabel: "#eta (all jets)"}
+    all_jet_y:   {expr: "jet_y", bins: 50, lo: -5, hi: 5, xlabel: "y (all jets)"}
+    all_jet_phi_rel: {expr: "jet_dphiH", bins: 40, lo: 0, hi: 3.1416, xlabel: "|#Delta#phi(#mu#mu, jet)| (all jets)"}
+    max_abseta:  {expr: "lhe::opt(n_jets >= 1, max_abseta)", bins: 25, lo: 0, hi: 5, xlabel: "max |#eta| of jets"}
+    min_pt:      {expr: "lhe::opt(n_jets >= 1, min_pt)", bins: 60, lo: 0, hi: 150, xlabel: "min p_{T} of jets [GeV]", logy: true}
+    n_jets_cleaned: {expr: "n_jets_cleaned", bins: 3, lo: -0.5, hi: 2.5, xlabel: "N jets removed by #mu cleaning", noroc: true}
+    lhe_n_partons: {expr: "lhe_n_partons", bins: 6, lo: -0.5, hi: 5.5, xlabel: "N outgoing LHE partons", noroc: true}
+    # truth diagnostics (jets matched to the two LHE outgoing quarks); not discriminants
+    mjj_is_truth: {expr: "gen::samePair(mjj_pos, truth_pos)", bins: 2, lo: -0.5, hi: 1.5, xlabel: "max-m_{jj} pair = LHE-quark-matched pair", bin_labels: ["no", "yes"], noroc: true}
+    lead_is_truth: {expr: "gen::samePair(lead_pos, truth_pos)", bins: 2, lo: -0.5, hi: 1.5, xlabel: "leading pair = LHE-quark-matched pair", bin_labels: ["no", "yes"], noroc: true}
+  extra_vars:   # 2D axes only: GEN -> RECO migrations
+    g_mumu_pt:   {expr: "lhe::opt(g_has_mumu, g_mumu.Pt())", bins: 40, lo: 0, hi: 400, xlabel: "p_{T}^{#mu#mu} (GEN dressed) [GeV]"}
+    mumu_pt_c:   {expr: "mumu.Pt()", bins: 40, lo: 0, hi: 400, xlabel: "p_{T}^{#mu#mu} (RECO) [GeV]"}
+    g_lead_eta:  {expr: "lhe::etaOpt(g_jLead)", bins: 40, lo: -5, hi: 5, xlabel: "#eta of leading GenJet"}
+    lead_jet_eta: {expr: "lhe::etaOpt(jLead)", bins: 40, lo: -5, hi: 5, xlabel: "#eta of leading jet"}
+    g_fwd_abseta: {expr: "lhe::absEtaOpt(g_jFwd)", bins: 25, lo: 0, hi: 5, xlabel: "|#eta| of most forward GenJet"}
+    fwd_abseta:  {expr: "lhe::absEtaOpt(jFwd)", bins: 25, lo: 0, hi: 5, xlabel: "|#eta| of most forward jet"}
+  # pair observables; z*, centrality, H_between and R_pT use the reco dimuon (mumu) as the Higgs candidate
+  pairs:
+    lead:  {a: pLead1, b: pLead2, require: "n_jets >= 2",   label: "two highest-p_{T} jets"}
+    mjj:   {a: pMjj1,  b: pMjj2,  require: "n_jets >= 2",   label: "max-m_{jj} jet pair"}
+    truth: {a: pT1,    b: pT2,    require: "has_truthpair", label: "jets matched to the 2 LHE quarks (diagnostic)"}
+  pair_vars:
+    a_pt:        {expr: "{a}.Pt()", bins: 60, lo: 0, hi: 300, xlabel: "p_{T}^{j_{1}} [GeV]", logy: true}
+    b_pt:        {expr: "{b}.Pt()", bins: 50, lo: 0, hi: 200, xlabel: "p_{T}^{j_{2}} [GeV]", logy: true}
+    a_eta:       {expr: "{a}.Eta()", bins: 50, lo: -5, hi: 5, xlabel: "#eta^{j_{1}}"}
+    b_eta:       {expr: "{b}.Eta()", bins: 50, lo: -5, hi: 5, xlabel: "#eta^{j_{2}}"}
+    mjj:         {expr: "({a} + {b}).M()", bins: 60, lo: 0, hi: 3000, xlabel: "m_{jj} [GeV]", logy: true}
+    absdeta:     {expr: "std::abs({a}.Eta() - {b}.Eta())", bins: 45, lo: 0, hi: 9, xlabel: "|#Delta#eta_{jj}|"}
+    absdy:       {expr: "std::abs({a}.Rapidity() - {b}.Rapidity())", bins: 45, lo: 0, hi: 9, xlabel: "|#Delta y_{jj}|"}
+    dphi:        {expr: "lhe::absDphi({a}, {b})", bins: 40, lo: 0, hi: 3.1416, xlabel: "|#Delta#phi_{jj}|"}
+    dR:          {expr: "std::hypot({a}.Eta() - {b}.Eta(), lhe::dphi({a}, {b}))", bins: 50, lo: 0, hi: 10, xlabel: "#DeltaR_{jj}"}
+    pt_jj:       {expr: "({a} + {b}).Pt()", bins: 60, lo: 0, hi: 400, xlabel: "p_{T}^{jj} [GeV]", logy: true}
+    zeppenfeld:  {expr: "lhe::zeppenfeld(mumu, {a}, {b})", bins: 60, lo: -3, hi: 3, xlabel: "z^{*} = (y_{#mu#mu} - #bar{y}_{jj}) / |#Delta y_{jj}|"}
+    centrality:  {expr: "lhe::centrality(mumu, {a}, {b})", bins: 40, lo: 0, hi: 1, xlabel: "C_{#mu#mu} = exp[-4(y_{#mu#mu} - #bar{y}_{jj})^{2} / #Delta y_{jj}^{2}]", logy: true}
+    H_between:   {expr: "lhe::between(mumu, {a}, {b})", bins: 2, lo: -0.5, hi: 1.5, xlabel: "#mu#mu between jets in y", bin_labels: ["no", "yes"]}
+    opp_hemi:    {expr: "int({a}.Eta() * {b}.Eta() < 0)", bins: 2, lo: -0.5, hi: 1.5, xlabel: "#eta^{j_{1}} #eta^{j_{2}} < 0", bin_labels: ["no", "yes"]}
+    pt_balance:  {expr: "lhe::ptBalance(mumu, {a}, {b})", bins: 50, lo: 0, hi: 1, xlabel: "R_{p_{T}} = |#Sigma#vec{p}_{T}| / #Sigma p_{T} (#mu#mu + jj)", logy: true}
+  hists2d:
+    lead_absdeta_vs_mjj:  {x: lead.mjj, y: lead.absdeta}
+    lead_eta1_vs_eta2:    {x: lead.a_eta, y: lead.b_eta}
+    lead_zepp_vs_absdeta: {x: lead.absdeta, y: lead.zeppenfeld}
+    # GEN -> RECO migrations
+    gen_vs_reco_mumu_pt:  {x: g_mumu_pt, y: mumu_pt_c}
+    ngen_vs_nreco_jets:   {x: n_jets_gen, y: n_jets}
+    nlhe_vs_njets:        {x: lhe_n_partons, y: n_jets}
+    gen_vs_reco_lead_eta: {x: g_lead_eta, y: lead_jet_eta}
+    gen_vs_reco_fwd_abseta: {x: g_fwd_abseta, y: fwd_abseta}

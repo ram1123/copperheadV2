@@ -493,17 +493,17 @@ switches:
     # Samples whose LHEPdfWeight branch title claims a supported LHA-ID range
     # (above) but whose actual per-event content is empty/corrupt
     pdf_excluded_samples:
-        '2016preVFP': [dyTo2Mu_MLL_10To50, ttjets_fh, ttjets_sl, wz_1l1nu2q, st_t_top, st_t_antitop]
-        '2016postVFP': [dyTo2Mu_MLL_10To50, ttjets_fh, ttjets_sl, wz_1l1nu2q, st_t_top, st_t_antitop]
-        '2017': [dyTo2Mu_MLL_10To50, ttjets_fh, ttjets_sl, wz_1l1nu2q, st_t_top, st_t_antitop]
-        '2018': [dyTo2Mu_MLL_10To50, ttjets_fh, ttjets_sl, wz_1l1nu2q, st_t_top, st_t_antitop]
-        '2022preEE': [dyTo2Mu_MLL_10To50, ttjets_fh, ttjets_sl, wz_1l1nu2q, st_t_top, st_t_antitop]
-        '2022postEE': [dyTo2Mu_MLL_10To50, ttjets_fh, ttjets_sl, wz_1l1nu2q, st_t_top, st_t_antitop]
-        "2023": [dyTo2Mu_MLL_10To50, ttjets_fh, ttjets_sl, wz_1l1nu2q, st_t_top, st_t_antitop]
-        "2023BPix": [dyTo2Mu_MLL_10To50, ttjets_fh, ttjets_sl, wz_1l1nu2q, st_t_top, st_t_antitop]
-        "2024": [dyTo2Mu_MLL_10To50, ttjets_fh, ttjets_sl, wz_1l1nu2q, st_t_top, st_t_antitop]
-        "2025": [dyTo2Mu_MLL_10To50, ttjets_fh, ttjets_sl, wz_1l1nu2q, st_t_top, st_t_antitop]
-        "2026": [dyTo2Mu_MLL_10To50, ttjets_fh, ttjets_sl, wz_1l1nu2q, st_t_top, st_t_antitop]
+        '2016preVFP': [dyTo2Mu_MLL_10To50_powheg, ttjets_fh, ttjets_sl, wz_1l1nu2q, st_t_top, st_t_antitop]
+        '2016postVFP': [dyTo2Mu_MLL_10To50_powheg, ttjets_fh, ttjets_sl, wz_1l1nu2q, st_t_top, st_t_antitop]
+        '2017': [dyTo2Mu_MLL_10To50_powheg, ttjets_fh, ttjets_sl, wz_1l1nu2q, st_t_top, st_t_antitop]
+        '2018': [dyTo2Mu_MLL_10To50_powheg, ttjets_fh, ttjets_sl, wz_1l1nu2q, st_t_top, st_t_antitop]
+        '2022preEE': [dyTo2Mu_MLL_10To50_powheg, ttjets_fh, ttjets_sl, wz_1l1nu2q, st_t_top, st_t_antitop]
+        '2022postEE': [dyTo2Mu_MLL_10To50_powheg, ttjets_fh, ttjets_sl, wz_1l1nu2q, st_t_top, st_t_antitop]
+        "2023": [dyTo2Mu_MLL_10To50_powheg, ttjets_fh, ttjets_sl, wz_1l1nu2q, st_t_top, st_t_antitop]
+        "2023BPix": [dyTo2Mu_MLL_10To50_powheg, ttjets_fh, ttjets_sl, wz_1l1nu2q, st_t_top, st_t_antitop]
+        "2024": [dyTo2Mu_MLL_10To50_powheg, ttjets_fh, ttjets_sl, wz_1l1nu2q, st_t_top, st_t_antitop]
+        "2025": [dyTo2Mu_MLL_10To50_powheg, ttjets_fh, ttjets_sl, wz_1l1nu2q, st_t_top, st_t_antitop]
+        "2026": [dyTo2Mu_MLL_10To50_powheg, ttjets_fh, ttjets_sl, wz_1l1nu2q, st_t_top, st_t_antitop]
     do_THU:
         '2016preVFP': true
         '2016postVFP': true

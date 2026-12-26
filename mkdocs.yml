@@ -132,6 +132,7 @@ nav:
                 - DNN: DNN_VBF.md
                 - Systematic-aware DNN: vbf_dnn_systematic_aware.md
                 - Transformer Training: TransformerBinaryTraining.md
+                - Gen Matching of VBF Jets: vbf_genmatch.md
                 - Statistics Pipeline: Statistics.md
           - ggH:
                 - Steps After Stage-1: ggH_steps_after_stage1_v2.md
@@ -141,6 +142,9 @@ nav:
     - Validation:
           - Cut Flow Cross Check Before PR: cut-flow_beforePR.md
           - 2024 Sync Ntuples: sync_2024_ntuples.md
+          - LHE Topology ggH vs VBF: lhe_topology.md
+          - GEN Topology ggH vs VBF: gen_topology.md
+          - RECO Topology ggH vs VBF: reco_topology.md
           - Reproducing Sep22 / Oct23 Stage-1: reproduce_old_stage1.md
     - Tools:
           - Failed Jobs Check: FailedJobsCheck.md

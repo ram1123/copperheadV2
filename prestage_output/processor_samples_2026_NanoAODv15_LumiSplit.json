@@ -36014,7 +36014,7 @@
             "sumLHEPdfWgts": null
         }
     },
-    "dyTo2Mu_M-105To160": {
+    "dyTo2Mu_M-105To160_aMCatNLO": {
         "files": {
             "root://eos.cms.rcac.purdue.edu:1094//store/mc/RunIII2024Summer24NanoAODv15/DYto2Mu-2Jets_Bin-MLL-105to160_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/NANOAODSIM/150X_mcRun3_2024_realistic_v2_ext1-v2/2820000/1bea367a-ab2e-4ae9-96f1-fd8d06ecc02b.root": {
                 "num_entries": 30006,
@@ -37553,7 +37553,7 @@
                 "/DYto2Mu-2Jets_Bin-MLL-105to160_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2_ext1-v2/NANOAODSIM"
             ],
             "data_entries": null,
-            "dataset": "dyTo2Mu_M-105To160",
+            "dataset": "dyTo2Mu_M-105To160_aMCatNLO",
             "fraction": 0.10529833416699406,
             "is_mc": true,
             "nGenEvts": 20581529,
@@ -41277,7 +41277,7 @@
             ]
         }
     },
-    "dyTo2Mu_MLL_10To50": {
+    "dyTo2Mu_MLL_10To50_powheg": {
         "files": {
             "root://eos.cms.rcac.purdue.edu:1094//store/mc/RunIII2024Summer24NanoAODv15/DYto2Mu_Bin-MLL-10to50_TuneCP5_13p6TeV_powheg-pythia8/NANOAODSIM/150X_mcRun3_2024_realistic_v2-v2/2810000/62597547-9d7a-4581-9d91-99c7dd698520.root": {
                 "num_entries": 550420,
@@ -41922,7 +41922,7 @@
                 "/DYto2Mu_Bin-MLL-10to50_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"
             ],
             "data_entries": null,
-            "dataset": "dyTo2Mu_MLL_10To50",
+            "dataset": "dyTo2Mu_MLL_10To50_powheg",
             "fraction": 0.10514558518795028,
             "is_mc": true,
             "nGenEvts": 35921314,
@@ -42047,7 +42047,7 @@
             ]
         }
     },
-    "dyTo2Mu_MLL_120To200": {
+    "dyTo2Mu_MLL_120To200_powheg": {
         "files": {
             "root://eos.cms.rcac.purdue.edu:1094//store/mc/RunIII2024Summer24NanoAODv15/DYto2Mu_Bin-MLL-120to200_TuneCP5_13p6TeV_powheg-pythia8/NANOAODSIM/150X_mcRun3_2024_realistic_v2-v2/2810000/d6cf49b4-1437-497b-82ee-b56c457bf48a.root": {
                 "num_entries": 372215,
@@ -42214,7 +42214,7 @@
                 "/DYto2Mu_Bin-MLL-120to200_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"
             ],
             "data_entries": null,
-            "dataset": "dyTo2Mu_MLL_120To200",
+            "dataset": "dyTo2Mu_MLL_120To200_powheg",
             "fraction": 0.1048956013073256,
             "is_mc": true,
             "nGenEvts": 5038870,
@@ -42339,7 +42339,7 @@
             ]
         }
     },
-    "dyTo2Mu_MLL_50To120": {
+    "dyTo2Mu_MLL_50To120_powheg": {
         "files": {
             "root://eos.cms.rcac.purdue.edu:1094//store/mc/RunIII2024Summer24NanoAODv15/DYto2Mu_Bin-MLL-50to120_TuneCP5_13p6TeV_powheg-pythia8/NANOAODSIM/150X_mcRun3_2024_realistic_v2-v2/90000/0d5ab3de-3fbe-4c9a-bb51-50369d5101be.root": {
                 "num_entries": 1158042,
@@ -43133,7 +43133,7 @@
                 "/DYto2Mu_Bin-MLL-50to120_TuneCP5_13p6TeV_powheg-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"
             ],
             "data_entries": null,
-            "dataset": "dyTo2Mu_MLL_50To120",
+            "dataset": "dyTo2Mu_MLL_50To120_powheg",
             "fraction": 0.10633621125391032,
             "is_mc": true,
             "nGenEvts": 52346202,
@@ -43258,7 +43258,7 @@
             ]
         }
     },
-    "dy_VBF_filter": {
+    "dy_VBF_filter_aMCatNLO": {
         "files": {
             "root://eos.cms.rcac.purdue.edu:1094//store/mc/RunIII2024Summer24NanoAODv15/DYto2Mu-2Jets_Bin-MLL-105to160_Fil-VBF_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/NANOAODSIM/150X_mcRun3_2024_realistic_v2-v2/2820000/7e7d58eb-d4d7-4c50-8b59-7618c7413d8e.root": {
                 "num_entries": 98541,
@@ -44213,7 +44213,7 @@
                 "/DYto2Mu-2Jets_Bin-MLL-105to160_Fil-VBF_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM"
             ],
             "data_entries": null,
-            "dataset": "dy_VBF_filter",
+            "dataset": "dy_VBF_filter_aMCatNLO",
             "fraction": 0.10574223580621155,
             "is_mc": true,
             "nGenEvts": 9979440,
@@ -65334,10 +65334,10 @@
             "dirty": true,
             "samples": [
                 "dyTo2Mu_M-50_aMCatNLO",
-                "dyTo2Mu_MLL_10To50",
-                "dyTo2Mu_MLL_120To200",
-                "dyTo2Mu_MLL_50To120",
-                "dy_VBF_filter",
+                "dyTo2Mu_MLL_10To50_powheg",
+                "dyTo2Mu_MLL_120To200_powheg",
+                "dyTo2Mu_MLL_50To120_powheg",
+                "dy_VBF_filter_aMCatNLO",
                 "ewk_mmjj_mll_105_160",
                 "ewk_mmjj_mll_105_160_mjj120",
                 "ggh_amcatnlo",
@@ -65391,7 +65391,7 @@
             "diff_file": "_provenance/2024_NanoAODv15_20261215_141101/git_diff.patch",
             "dirty": true,
             "samples": [
-                "dyTo2Mu_M-105To160",
+                "dyTo2Mu_M-105To160_aMCatNLO",
                 "ttjets_fh"
             ],
             "timestamp": "20261215_141101"
@@ -65412,7 +65412,7 @@
             "2026": 25950.0
         },
         "sample_overrides": {
-            "dyTo2Mu_M-105To160": {
+            "dyTo2Mu_M-105To160_aMCatNLO": {
                 "commit": "e5e5df4bdf6e288c1b2fd3019638207aa12b866e",
                 "dirty": true,
                 "source_file": "prestage_output/_staging_Dec15_DY105ext1_TTto4Q/processor_samples_2024_NanoAODv15.json",
@@ -65426,12 +65426,12 @@
             }
         },
         "samples": [
-            "dyTo2Mu_M-105To160",
+            "dyTo2Mu_M-105To160_aMCatNLO",
             "dyTo2Mu_M-50_aMCatNLO",
-            "dyTo2Mu_MLL_10To50",
-            "dyTo2Mu_MLL_120To200",
-            "dyTo2Mu_MLL_50To120",
-            "dy_VBF_filter",
+            "dyTo2Mu_MLL_10To50_powheg",
+            "dyTo2Mu_MLL_120To200_powheg",
+            "dyTo2Mu_MLL_50To120_powheg",
+            "dy_VBF_filter_aMCatNLO",
             "ewk_mmjj_mll_105_160",
             "ewk_mmjj_mll_105_160_mjj120",
             "ggh_amcatnlo",

@@ -49,6 +49,7 @@ from modules.utils import logger
 from src.lib.histogram.plotting import plotDataMC_compare
 from modules.classify_year import is_run2, is_run3
 from modules.sample_config import get_bkg_sig_dicts, get_data_processes, get_sample_dict
+from modules.stage1_checks import check_dy_folder_names
 from configs.variables.variable_lists import get_all_vars, unique_preserve_order, VAR_SETS
 from scripts.compact_parquet_data import ensure_compacted
 
@@ -475,6 +476,7 @@ def build_fileset_for_year(year, load_path, available_processes, use_compacted, 
     compacted_path_DNN already exists, to redo a stale/suspect compaction.
     """
     load_path = str(load_path)
+    check_dy_folder_names(load_path)  # before compaction, which would only skip the missing samples
     if use_compacted != "":
         # path name should contain the string "f1_0" which is the default load path, otherwise throw error
         if "f1_0" not in load_path:
@@ -490,6 +492,7 @@ def build_fileset_for_year(year, load_path, available_processes, use_compacted, 
         load_path = compacted_base_path
 
     logger.info(f"Using parquet files from {load_path}")
+    check_dy_folder_names(load_path)
     fileset = {}
     # glob.glob per process is pure I/O (stat-ing a shared/network filesystem),
     # so a thread pool overlaps those waits instead of doing them one at a time.

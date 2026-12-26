@@ -18,6 +18,7 @@ import os
 import hist as hist_lib
 
 from modules.classify_year import MERGED_YEARS, component_years
+from modules.stage1_checks import check_dy_histogram_names
 from modules.utils import logger
 from stage3.edit_datacard4DY_matchedJets import (
     ALL_MATCHED_DY_PROCESSES,
@@ -239,6 +240,7 @@ def load_stage2_output_hists(argset, parameters, dataset):
         path = stage2_histogram_directory(
             global_path, var_name, global_path_postfix, no_variations, comp_year
         )
+        check_dy_histogram_names(path)
         # exact name: a prefix glob would add e.g. vbf_powheg_herwig_hist.pkl to vbf_powheg
         paths = sorted(
             p for p in glob.glob(f"{path}/{dataset}*.pkl")

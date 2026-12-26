@@ -15,6 +15,7 @@ import sys
 import json
 # from modules.utils import removeForwardJets, fromPdDftoAkZip
 from modules.selection import applyRegionCatCuts
+from modules.stage1_checks import check_dy_folder_names
 import time
 from modules.utils import logger
 
@@ -522,6 +523,7 @@ if __name__ == "__main__":
     # if os.path.isdir(load_path): 
     #     load_path = compacted_load_path
     logger.info(f"load_path: {load_path}")
+    check_dy_folder_names(load_path)
     category = args.category.lower()
 
     logger.info(f"args.samples: {args.samples}")
@@ -554,7 +556,7 @@ if __name__ == "__main__":
             if args.year == "2024":
                 full_load_path = load_path+f"/dyTo2Mu_M-50_aMCatNLO/*/*.parquet"
             else:
-                full_load_path = load_path+f"/dy*incl/*/*.parquet"
+                full_load_path = load_path+f"/dy*incl*/*/*.parquet"
             logger.info(f"[Sample] DY full_load_path: {full_load_path}")
         elif sample.lower() == "ewk":
             # full_load_path = load_path+f"/ewk_lljj_mll50_mjj120/*/*.parquet"
