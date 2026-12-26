@@ -37,10 +37,14 @@ Example:
 import argparse
 import glob
 import os
+import sys
 
 import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))))
+from modules.stage1_checks import DY_RENAMES  # noqa: E402
 
 METHODS = ["leadpt", "maxmjj", "maxdeta", "maxmjj_deta25", "maxmjj_opphemi", "leadpt_maxmjj", "maxmjj_bothpt30",
            "maxmjj_bothpt35", "maxqvg", "maxqvg_deta25"]
@@ -49,7 +53,7 @@ ETA_CUT_DECIMALS = 4  # = modules/selection.py: dEta rounded before the 2.5 cut
 DY_GJJ_STITCH = 300.0  # Run-3 VBF-filter stitching on gjj_mass, as modules/selection.py (do_vbf_filter_study)
 
 GROUPS = {
-    "DY": ["dyTo2Mu_M-50_aMCatNLO", "dyTo2Mu_M-105To160", "dy_VBF_filter"],
+    "DY": ["dyTo2Mu_M-50_aMCatNLO", "dyTo2Mu_M-105To160_aMCatNLO", "dy_VBF_filter_aMCatNLO"],
     "TT": ["ttjets_dl", "ttjets_sl"],
     "ST": ["st_tw_top", "st_tw_antitop", "st_t_top", "st_t_antitop"],
     "EWK": ["ewk_mmjj_mll_105_160"],
@@ -70,10 +74,12 @@ TRUTH_SOURCES = ["lhe", "genq"]  # LHE partons; GenPart fromHardProcess & isLast
 
 # ----------------------------------------------------------------------------- input
 def sample_files(inp, s):
-    for pat in (f"{inp}/compacted/{s}/*/*.parquet", f"{inp}/f1_0/{s}/*/*.parquet", f"{inp}/{s}/*/*.parquet"):
-        f = sorted(glob.glob(pat))
-        if f:
-            return f
+    # the November 2026 pair-study ntuples have the old DY folder names
+    for name in (s, *(old for old, new in DY_RENAMES.items() if new == s)):
+        for pat in (f"{inp}/compacted/{name}/*/*.parquet", f"{inp}/f1_0/{name}/*/*.parquet", f"{inp}/{name}/*/*.parquet"):
+            f = sorted(glob.glob(pat))
+            if f:
+                return f
     return []
 
 
@@ -127,8 +133,8 @@ def regions(df, sample=""):
     if sample in GROUPS["DY"]:
         gjj = df.gjj_mass.fillna(-1).to_numpy() if "gjj_mass" in df else np.full(len(df), -1.0)
         use = {"dyTo2Mu_M-50_aMCatNLO": {"z-peak": True, "h-sidebands": False, "h-peak": False},
-               "dyTo2Mu_M-105To160": {"z-peak": False, "h-sidebands": gjj <= DY_GJJ_STITCH, "h-peak": gjj <= DY_GJJ_STITCH},
-               "dy_VBF_filter": {"z-peak": False, "h-sidebands": gjj > DY_GJJ_STITCH, "h-peak": gjj > DY_GJJ_STITCH}}[sample]
+               "dyTo2Mu_M-105To160_aMCatNLO": {"z-peak": False, "h-sidebands": gjj <= DY_GJJ_STITCH, "h-peak": gjj <= DY_GJJ_STITCH},
+               "dy_VBF_filter_aMCatNLO": {"z-peak": False, "h-sidebands": gjj > DY_GJJ_STITCH, "h-peak": gjj > DY_GJJ_STITCH}}[sample]
         R = {k: v & use[k] for k, v in R.items()}
     return R
 
