@@ -79,6 +79,7 @@ from modules import selection
 from modules.classify_year import is_run3
 from modules.utils import get_compacted_path, logger
 from modules.sample_config import get_bkg_sig_dicts
+from modules.stage1_checks import check_dy_folder_names
 from cli.common_argparser import build_common_parser
 
 # ----------------------------------------------------------------------
@@ -644,6 +645,7 @@ def main() -> None:
         print(f"Resolved input layout: {input_layout}")
         for year in years:
             print(f"Resolved load path for {year}: {load_paths_by_year[year]}")
+            check_dy_folder_names(load_paths_by_year[year])
         # For legacy stage1_output inputs, keep the historical tag naming.
         dataset_tag = (
             stage1_dir.parent.name if input_layout == "stage1" else stage1_dir.name

@@ -71,7 +71,7 @@ years:
         references:
           - null
 
-      dy_VBF_filter:
+      dy_VBF_filter_aMCatNLO:
         skip_sample: False
         datasets:
           - /eos/purdue/store/user/rasharma/Run2_CustomNanoAODv12/haddedv2/UL2018/DYJetsToLL_M-105To160_VBFFilter_TuneCP5_PSweights_13TeV-amcatnloFXFX-pythia8
@@ -430,7 +430,7 @@ years:
         references:
           - null
 
-      dy_VBF_filter:
+      dy_VBF_filter_aMCatNLO:
         skip_sample: False
         datasets:
           - /eos/purdue/store/user/rasharma/Run2_CustomNanoAODv12/haddedv2/UL2017/DYJetsToLL_M-105To160_VBFFilter_TuneCP5_PSweights_13TeV-amcatnloFXFX-pythia8
@@ -757,7 +757,7 @@ years:
         references:
           - null
 
-      dy_VBF_filter:
+      dy_VBF_filter_aMCatNLO:
         skip_sample: False
         datasets:
           - /eos/purdue/store/user/rasharma/Run2_CustomNanoAODv12/haddedv2/UL2016postVFP/DYJetsToLL_M-105To160_VBFFilter_TuneCP5_PSweights_13TeV-amcatnloFXFX-pythia8
@@ -1130,7 +1130,7 @@ years:
         references:
           - null
 
-      dy_VBF_filter:
+      dy_VBF_filter_aMCatNLO:
         skip_sample: False
         datasets:
           - /eos/purdue/store/user/rasharma/Run2_CustomNanoAODv12/haddedv2/UL2016preVFP/DYJetsToLL_M-105To160_VBFFilter_TuneCP5_PSweights_13TeV-amcatnloFXFX-pythia8

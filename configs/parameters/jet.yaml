@@ -350,3 +350,21 @@ jet_veto_maps_tag:
     "2024": Summer24Prompt24_RunBCDEFGHI_V1
     "2025": Summer24Prompt25_RunCDEFG_V1
     "2026": Summer24Prompt26_RunBCD_V1
+# VBF gen-matching study (switch save_vbf_genmatch, src/vbf_genmatch.py, docs/vbf_genmatch.md).
+# Analysis choices, not POG recommendations: dr_max = AK4 radius; dpt_rel_max cuts |pT(jet) - pT(parton)| / pT(parton);
+# three_quark_rule (maxmqq | leadpt | maxdeta) picks the stored pair in 3-quark events (vbfq_category 3, ambiguous).
+vbf_genmatch:
+    2016preVFP: &vbf_genmatch {dr_max: 0.4, dpt_rel_max: 0.5, three_quark_rule: maxmqq}
+    2016postVFP: *vbf_genmatch
+    "2017": *vbf_genmatch
+    "2018": *vbf_genmatch
+    2016_RERECO: *vbf_genmatch
+    "2017_RERECO": *vbf_genmatch
+    "2018_RERECO": *vbf_genmatch
+    "2022preEE": *vbf_genmatch
+    "2022postEE": *vbf_genmatch
+    "2023": *vbf_genmatch
+    "2023BPix": *vbf_genmatch
+    "2024": *vbf_genmatch
+    "2025": *vbf_genmatch
+    "2026": *vbf_genmatch

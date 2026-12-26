@@ -105,7 +105,7 @@ if __name__ == "__main__":
         base_path = f"/depot/cms/hmm/shar1172/hmm_ntuples/copperheadV1clean/{label}/stage1_output/{year}/f1_0"
     
         samples = {
-            "DY":  f"{base_path}/dyTo2L_M-50_incl",
+            "DY":  f"{base_path}/dyTo2L_M-50_incl_aMCatNLO",
             # "TT":  f"{base_path}/ttjets_*",
             "ggH": f"{base_path}/ggh_powhegPS",
             "VBF": f"{base_path}/vbf_powheg*",
@@ -130,14 +130,14 @@ if __name__ == "__main__":
             }
         # elif "2023" in year:
         #     samples = {
-        #         "DY":  f"{base_path}/dyTo2L_M-50_incl",
+        #         "DY":  f"{base_path}/dyTo2L_M-50_incl_aMCatNLO",
         #         # "TT":  f"{base_path}/ttjets_*",
         #         "ggH": f"{base_path}/ggh_powhegPS",
         #         "VBF": f"{base_path}/vbf_powheg*",
         #     }
         else:
             samples = {
-                "DY":  f"{base_path}/dyTo2L_M-50_incl",
+                "DY":  f"{base_path}/dyTo2L_M-50_incl_aMCatNLO",
                 # "TT":  f"{base_path}/ttjets_*",
                 "ggH": f"{base_path}/ggh_powhegPS",
                 "VBF": f"{base_path}/vbf_powheg*",
@@ -175,7 +175,7 @@ if __name__ == "__main__":
         base_path = f"/depot/cms/hmm/shar1172/hmm_ntuples/copperheadV1clean/{label}/stage1_output/{year}/f1_0"
     
         samples = {
-            "DY":  f"{base_path}/dyTo2L_M-50_incl",
+            "DY":  f"{base_path}/dyTo2L_M-50_incl_aMCatNLO",
             "Data":  f"{base_path}/data*",
             # "TT":  f"{base_path}/ttjets_*",
             "ggH": f"{base_path}/ggh_powhegPS",
@@ -202,14 +202,14 @@ if __name__ == "__main__":
             }
         # elif "2023" in year:
         #     samples = {
-        #         "DY":  f"{base_path}/dyTo2L_M-50_incl",
+        #         "DY":  f"{base_path}/dyTo2L_M-50_incl_aMCatNLO",
         #         # "TT":  f"{base_path}/ttjets_*",
         #         "ggH": f"{base_path}/ggh_powhegPS",
         #         "VBF": f"{base_path}/vbf_powheg*",
         #     }
         else:
             samples = {
-                "DY":  f"{base_path}/dyTo2L_M-50_incl",
+                "DY":  f"{base_path}/dyTo2L_M-50_incl_aMCatNLO",
                 "Data":  f"{base_path}/data*",
                 # "TT":  f"{base_path}/ttjets_*",
                 "ggH": f"{base_path}/ggh_powhegPS",

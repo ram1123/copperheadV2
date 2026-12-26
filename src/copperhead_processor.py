@@ -63,6 +63,7 @@ from src.corrections.muon_sf import add_muon_sfs_correctionlib, muon_sfs_stat_sy
 from src.corrections.pu_dnn import add_dphi_met_jet_features, eval_pu_dnn, load_pu_dnn_configs
 from src.corrections.rochester import apply_KitMuScaleRe_Run3, apply_KitMuScaleRe_Run3_bs_split, apply_roccor
 from src.corrections.met_xy_correction import apply_puppi_met_xy_correction
+from src.vbf_genmatch import build_vbf_genmatch_vars, genjet_acceptance
 
 coffea_nanoevent = TypeVar('coffea_nanoevent')
 ak_array = TypeVar('ak_array')
@@ -3049,6 +3050,24 @@ class EventProcessor(processor.ProcessorABC):
                             jet_loop_out_dict[f"vbf_{src}{i + 1}_{f}"] = padded_q[:, i][f]
                         for chain in ("reco", "gen"):
                             jet_loop_out_dict[f"vbf_{src}{i + 1}_jetidx_{chain}"] = ak.fill_none(padded_m[chain][:, i], -1)
+
+        # VBF gen-matching study (docs/vbf_genmatch.md): LHE VBF partons matched to the selected jets
+        if is_mc and variation == "nominal" and self.config["switches"].get("save_vbf_genmatch", False):
+            reco_only = [k for k in ("do_jet_veto_maps_filterJets", "do_use_pu_dnn_score", "do_use_pySR_score")
+                         if self.config["switches"].get(k, False)]
+            if reco_only:
+                logger.warning(f"save_vbf_genmatch: {reco_only} remove reco jets only, genacc does not mirror them")
+            if hasattr(events, "LHEPart") and hasattr(events, "GenJet"):
+                # GenJets with the same pT/eta cuts and muon cleaning as `jets` above; no HE/HF pT cut (analysis choice)
+                genacc_mask = genjet_acceptance(
+                    events.GenJet, [(mu[mu_eta_f], mu[mu_phi_f]) for mu in (mu1, mu2)],
+                    self.config["jet_pt_cut"], self.config["jet_eta_cut"],
+                )
+                jet_loop_out_dict.update(build_vbf_genmatch_vars(
+                    events, jets, self.config["vbf_genmatch"], genacc_mask, variation,
+                ))
+            else:
+                logger.info(f"save_vbf_genmatch: {dataset} has no LHEPart/GenJet, no gen-matching columns")
 
         dijet = jet1+jet2
 
