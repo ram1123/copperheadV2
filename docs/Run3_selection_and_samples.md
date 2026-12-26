@@ -84,6 +84,16 @@ Forward (HE/HF) jet treatment and jet-veto-map (JVM) mode — variants:
 | **2b) PU DNN, JVM jet veto**     | JVM: **reject only the jets** in the veto region and keep the event (PuppiMET $p_T$ and $\Sigma E_T$ set to 0 in such events); no JER smearing |
 | -                                | Config: `configs/switches/switches_JetPt25GeV_PUDNN.yaml`                                                   |
 
+**JVM event veto without rerunning stage-1.** Jet-mode stage-1 saves `jvm_has_vetoed_jet` (true if any jet of the event
+is in a vetoed region). `scripts/apply_jvm_event_veto.py` copies the compacted ntuples to the label
+`<label>_JVMEventVeto` without these events; run all later steps with that label. For older jet-mode ntuples without the
+flag it uses `PuppiMET_sumEt == 0`. The copy is almost as large as the input (about 2 TB for 2024 with systematics).
+The ggH BDT training reads `f1_0`: link `f1_0` to `compacted` in the new label. Event mode cannot be turned back into jet mode.
+
+```bash
+./run_in_pixi.sh default python scripts/apply_jvm_event_veto.py -l <label> -y 2024 --use_gateway   # --dry-run: counts only
+```
+
 *Both PU-DNN switches files also turn off the NNLOPS and THU signal weights, which do not change the selection.*
 
 

@@ -1028,7 +1028,8 @@ class EventProcessor(processor.ProcessorABC):
     def compute_jet_veto_jetfilter(self, events, jets, PuppiMET):
         """
         Jet veto maps, jet mode ("do_jet_veto_maps_filterJets"): remove jets in vetoed regions and
-        set PuppiMET pt/sumEt to zero in events with such a jet.
+        set PuppiMET pt/sumEt to zero in events with such a jet. Also returns that per-event flag,
+        saved as jvm_has_vetoed_jet so scripts/apply_jvm_event_veto.py can drop these events later.
         """
         jet_veto_mask = self._jet_veto_map_mask(jets)
 
@@ -1051,7 +1052,7 @@ class EventProcessor(processor.ProcessorABC):
         PuppiMET["pt"] = puppi_met_pt_new
         PuppiMET["sumEt"] = puppi_met_sumEt_new
 
-        return jets, PuppiMET
+        return jets, PuppiMET, jet_veto_eventFilter
 
     def process(self, events: coffea_nanoevent, dataset_yaml_file: str):
         t0 = time.perf_counter()
@@ -1657,9 +1658,12 @@ class EventProcessor(processor.ProcessorABC):
             )
             PuppiMET["pt_xyCorr"] = xy_met_pt
             PuppiMET["phi_xyCorr"] = xy_met_phi
+        jvm_has_vetoed_jet = None  # stays None (column not saved) when the jet veto maps are off
+        if self.config["switches"].get("do_jet_veto_maps_filterEvents", False):
+            jvm_has_vetoed_jet = ak.zeros_like(events.event, dtype="bool")  # flagged events are already removed
         if self.config["switches"].get("do_jet_veto_maps_filterJets", False):
             logger.debug("Applying jet veto maps!")
-            jets, PuppiMET = self.compute_jet_veto_jetfilter(events, jets, PuppiMET)
+            jets, PuppiMET, jvm_has_vetoed_jet = self.compute_jet_veto_jetfilter(events, jets, PuppiMET)
             jets = ensure_event_axis(jets, len(events), "jet-post-veto")
         t12 = time.perf_counter()
         logger.debug(f"[timing] prepare jets time: {t12 - t11:.2f} seconds")
@@ -2063,6 +2067,8 @@ class EventProcessor(processor.ProcessorABC):
             "PuppiMET_phi": PuppiMET.phi,
             "PuppiMET_sumEt": PuppiMET.sumEt,
         })
+        if jvm_has_vetoed_jet is not None:
+            _add_block(out_dict, {"jvm_has_vetoed_jet": jvm_has_vetoed_jet})
         if self.config["switches"].get("do_met_xy_correction", False):
           _add_block(out_dict, {
                 "PuppiMET_pt_xyCorr": PuppiMET.pt_xyCorr,
