@@ -14,7 +14,7 @@ is silently ignored. Revert both lists to empty before a full production run.
 # Empty -> no allow-list.
 samples_to_run = [
     # "vbf_powheg_dipole",
-    # "dyTo2L_M-50_incl",
+    # "dyTo2L_M-50_incl_aMCatNLO",
     # "dyTo2Mu_M-50_aMCatNLO",
     # "dyTo2L_M-50_aMCatNLO",
     # "ttjets_dl",
@@ -42,15 +42,16 @@ samples_to_skip = [
     # "dy_M-50_MiNNLO",
     # "dy_M-100To200_MiNNLO",
     # "dy_M-100To200_aMCatNLO",
-    # "dy_VBF_filter",
+    # "dy_VBF_filter_aMCatNLO",
     "dy_M-50_aMCatNLO",
-    "dyTo2L_M-50_0j",
-    "dyTo2L_M-50_1j",
-    "dyTo2L_M-50_2j",
-    "dyTo2Mu_MLL_10To50",
-    "dyTo2Mu_MLL_50To120",
-    "dyTo2Mu_MLL_120To200",
-    # "dyTo2Mu_M-105To160",  # run for the group comparison (2026-12-15)
+    "dy_M-50_MLM",
+    "dyTo2L_M-50_0j_aMCatNLO",
+    "dyTo2L_M-50_1j_aMCatNLO",
+    "dyTo2L_M-50_2j_aMCatNLO",
+    "dyTo2Mu_MLL_10To50_powheg",
+    "dyTo2Mu_MLL_50To120_powheg",
+    "dyTo2Mu_MLL_120To200_powheg",
+    # "dyTo2Mu_M-105To160_aMCatNLO",  # run for the group comparison (2026-12-15)
     # --- EWK Z ---
     # "ewk_mmjj_mll_105_160",
     "ewk_lljj",

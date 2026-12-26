@@ -37,7 +37,7 @@
       "sumLHEPdfWgts": null
     }
   },
-  "dyTo2L_M-50_incl": {
+  "dyTo2L_M-50_incl_aMCatNLO": {
     "compressed_form": null,
     "files": {
       "test/data/eos/purdue/store/mc/Run3Summer22NanoAODv12/DYto2L-2Jets_MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/NANOAODSIM/130X_mcRun3_2022_realistic_v5-v2/50000/a181e806-b4fa-4d45-b308-bada1b9754f3.root": {
@@ -58,7 +58,7 @@
         "test/data/eos/purdue/store/mc/Run3Summer22NanoAODv12/DYto2L-2Jets_MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/NANOAODSIM/130X_mcRun3_2022_realistic_v5-v2/50000"
       ],
       "data_entries": null,
-      "dataset": "dyTo2L_M-50_incl",
+      "dataset": "dyTo2L_M-50_incl_aMCatNLO",
       "fraction": 1.0,
       "is_mc": true,
       "nGenEvts": 699,

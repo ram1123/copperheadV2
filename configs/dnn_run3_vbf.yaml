@@ -57,12 +57,12 @@ samples:
     label: 0
     groups:
       DY:
-        processes: ["dyTo2Mu_MLL_10To50", "dyTo2Mu_MLL_50To120", "dyTo2Mu_MLL_120To200"]
+        processes: ["dyTo2Mu_MLL_10To50_powheg", "dyTo2Mu_MLL_50To120_powheg", "dyTo2Mu_MLL_120To200_powheg"]
         processes_per_year:
-          2022preEE: ["dyTo2L_M-50_incl"]
-          2022postEE: ["dyTo2L_M-50_incl"]
-          '2023': ["dyTo2L_M-50_incl"]
-          2023BPix: ["dyTo2L_M-50_incl"]
+          2022preEE: ["dyTo2L_M-50_incl_aMCatNLO"]
+          2022postEE: ["dyTo2L_M-50_incl_aMCatNLO"]
+          '2023': ["dyTo2L_M-50_incl_aMCatNLO"]
+          2023BPix: ["dyTo2L_M-50_incl_aMCatNLO"]
           '2026': ["dyTo2Mu_M-50_aMCatNLO"]
           '2025': ["dyTo2Mu_M-50_aMCatNLO"]
           '2024': ["dyTo2Mu_M-50_aMCatNLO"]

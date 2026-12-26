@@ -36,7 +36,7 @@ def _to_numpy_clean(x: dak.Array) -> np.ndarray:
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("-y", "--year", default="2022postEE")
-    parser.add_argument("-p", "--process", default="dyTo2L_M-50_incl")
+    parser.add_argument("-p", "--process", default="dyTo2L_M-50_incl_aMCatNLO")
     parser.add_argument("--variation", default="nominal")
     parser.add_argument("--do-vbf-filter-study", action="store_true", default=False)
     parser.add_argument("--do-VH-veto", action="store_true", default=False)

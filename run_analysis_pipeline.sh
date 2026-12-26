@@ -78,7 +78,7 @@ Env vars:
                 suffixed -o to run_stats_pipeline_VBF.sh.
   SAMPLE_CONFIG Sample-group YAML for stage2 / stage2_plot / stage3 (--sample-config), default
                 configs/samples/samples.yaml; e.g. configs/samples/samples_DY105.yaml for
-                DY = dyTo2Mu_M-105To160. Use a new -o postfix.
+                DY = dyTo2Mu_M-105To160_aMCatNLO. Use a new -o postfix.
 
   dnn* modes, systematic-aware VBF DNN (docs/vbf_dnn_systematic_aware.md):
   DNN_SYST_AWARE    1 = preprocess with --include-systematic-variations and train/HPO with the
