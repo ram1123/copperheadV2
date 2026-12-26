@@ -1,4 +1,4 @@
-# samples.yaml with the Run-3 DY group = dyTo2Mu_M-105To160 instead of inclusive M-50 DY
+# samples.yaml with the Run-3 DY group = dyTo2Mu_M-105To160_aMCatNLO instead of inclusive M-50 DY
 # (~7.6x more MC events in the 110-150 GeV window; Run-2 entries unchanged). Select with
 # SAMPLE_CONFIG=configs/samples/samples_DY105.yaml (pipeline) or sample_config: (Snakemake).
 # Z-peak plots have no DY with it (generator mll 105-160).
@@ -27,7 +27,7 @@ background:
     groups:
         DY:
             processes:
-                - dyTo2Mu_M-105To160
+                - dyTo2Mu_M-105To160_aMCatNLO
             processes_per_year:
                 2018:
                     # - dyTo2L_M-50_aMCatNLO
@@ -47,7 +47,7 @@ background:
                     - dyTo2Mu_M-100to200_MiNNLO
         DYVBF:
             processes:
-                - dy_VBF_filter
+                - dy_VBF_filter_aMCatNLO
             processes_per_year: {}
 
         TT:

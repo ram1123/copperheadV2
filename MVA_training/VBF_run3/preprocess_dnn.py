@@ -56,6 +56,7 @@ from distributed.comm.core import CommClosedError
 from modules.dask_utils import close_dask_client, get_dask_client
 from modules.git_utils import get_git_commit, get_git_state
 from modules.selection import applyRegionCatCuts
+from modules.stage1_checks import check_dy_folder_names
 from modules.systematics import (
     VARIATION_COL_SEP,
     VARIATION_SETS,
@@ -789,6 +790,8 @@ def preprocess(
         year_load = list(dict.fromkeys(
             stored_features + nominal_input_columns(extra_features, [year]) + ["event", cfg.weight_col]
         ))
+        for sub in ("compacted", "f1_0"):  # resolve_glob reads either
+            check_dy_folder_names(Path(base_path) / year / sub)
         # resolve processes per year
         sig_label = int(cfg.signal_spec["label"])
         sig_procs = procs_for_year(cfg.signal_spec, year)

@@ -52,14 +52,14 @@ def get_sample_info(yaml_file, sample_name, year_key="2022preEE"):
     """
     Retrieve info (cross section or lumi) for a given sample and year.
 
-    Works for both MC (e.g. 'dyTo2L_M-50_0j', 'tt_inclusive') and Data ('data_C', 'data_D').
+    Works for both MC (e.g. 'dyTo2L_M-50_0j_aMCatNLO', 'tt_inclusive') and Data ('data_C', 'data_D').
 
     Parameters
     ----------
     yaml_file : str
         Path to the YAML configuration file.
     sample_name : str
-        Sample key (e.g. 'dyTo2L_M-50_0j', 'tt_inclusive', 'data_C').
+        Sample key (e.g. 'dyTo2L_M-50_0j_aMCatNLO', 'tt_inclusive', 'data_C').
     year_key : str, optional
         Year or era key (default '2022preEE').
 
@@ -168,7 +168,7 @@ def list_all_datasets(yaml_file):
 
 
 # # Example usage:
-# result = get_sample_info("./configs/datasets/dataset_nanoAODv12_run3.yaml", "dyTo2L_M-50_0j", "2022preEE")
+# result = get_sample_info("./configs/datasets/dataset_nanoAODv12_run3.yaml", "dyTo2L_M-50_0j_aMCatNLO", "2022preEE")
 # if result:
 #     print(f"Year: {result['year']}")
 #     print(f"Process: {result['process_group']}")

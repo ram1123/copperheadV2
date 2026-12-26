@@ -59,7 +59,7 @@ SAMPLES = (
     # "dyTo2L_M-50_aMCatNLO",
     "dyTo2Mu_M-50_MiNNLO",
     "dyTo2Mu_M-100to200_MiNNLO",
-    "dy_VBF_filter",
+    "dy_VBF_filter_aMCatNLO",
     "ttjets_dl",
     "ttjets_sl",
     "ewk_zlljj",
