@@ -22,6 +22,9 @@ import os
 import shutil
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from modules.prestage_json import PROVENANCE_KEY, merged_provenance, samples_only
+
 LAYOUTS = ({"indent": 4}, {"indent": 2, "sort_keys": True}, {"indent": 2}, {"indent": 4, "sort_keys": True})
 
 
@@ -52,7 +55,7 @@ def main():
     target = json.loads(raw)
     layout, trailing_nl = detect_layout(raw, target)
 
-    target_mc = [v for v in target.values() if v["metadata"].get("is_mc")]
+    target_mc = [v for v in samples_only(target).values() if v["metadata"].get("is_mc")]
     needs_ps = bool(target_mc) and all("psSumwRatio" in v["metadata"] for v in target_mc)
     for name in args.samples:
         if name not in source:
@@ -66,12 +69,23 @@ def main():
         print(f"{name}: [{describe(entry)}] {old}")
         target[name] = entry
 
+    # source runs of the merged samples go to the top-level block, not into each sample
+    if PROVENANCE_KEY in target:
+        kept = [s for s in samples_only(target) if s not in args.samples]
+        runs = merged_provenance([{PROVENANCE_KEY: target[PROVENANCE_KEY]}], kept)
+        for key, run in merged_provenance([source], args.samples).items():
+            entry = runs.setdefault(key, {**run, "samples": []})
+            entry["samples"] = sorted(set(entry["samples"]) | set(run["samples"]))
+        target[PROVENANCE_KEY] = dict(sorted(runs.items()))
+        for name in args.samples:
+            target[name]["metadata"].pop("provenance", None)
+
     archive = os.path.join(os.path.dirname(args.target) or ".", "_archive",
                            os.path.basename(args.target).replace(".json", f"_{args.archive_suffix}.json"))
     if os.path.exists(archive):
         raise SystemExit(f"archive {archive} exists; pick another --archive-suffix")
     if args.dry_run:
-        print(f"dry run: would archive {args.target} -> {archive} and rewrite it ({len(target)} samples, layout {layout})")
+        print(f"dry run: would archive {args.target} -> {archive} and rewrite it ({len(samples_only(target))} samples, layout {layout})")
         return 0
     os.makedirs(os.path.dirname(archive), exist_ok=True)
     shutil.copy2(args.target, archive)
@@ -80,7 +94,7 @@ def main():
     with open(tmp, "w") as fh:
         fh.write(text)
     os.replace(tmp, args.target)
-    print(f"archived {args.target} -> {archive}; wrote {len(target)} samples")
+    print(f"archived {args.target} -> {archive}; wrote {len(samples_only(target))} samples")
     return 0
 
 

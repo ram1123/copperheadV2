@@ -2363,12 +2363,7 @@
             "n_files_used": 213,
             "negGenWgtFrac": null,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "9682ed6e8654b32ec858a1d902ae6ebb42266ffe",
-                "diff_file": "_provenance/2026_NanoAODv15_20261113_060515/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_060515"
-            },
+            "psSumwRatio": null,
             "sumGenWgts": null,
             "sumLHEPdfWgts": null
         }
@@ -21996,12 +21991,7 @@
             "n_files_used": 1782,
             "negGenWgtFrac": null,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "9682ed6e8654b32ec858a1d902ae6ebb42266ffe",
-                "diff_file": "_provenance/2026_NanoAODv15_20261113_060515/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_060515"
-            },
+            "psSumwRatio": null,
             "sumGenWgts": null,
             "sumLHEPdfWgts": null
         }
@@ -36019,12 +36009,7 @@
             "n_files_used": 1272,
             "negGenWgtFrac": null,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "9682ed6e8654b32ec858a1d902ae6ebb42266ffe",
-                "diff_file": "_provenance/2026_NanoAODv15_20261113_060515/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_060515"
-            },
+            "psSumwRatio": null,
             "sumGenWgts": null,
             "sumLHEPdfWgts": null
         }
@@ -37576,28 +37561,8 @@
             "n_files_used": 139,
             "negGenWgtFrac": 0.1801805520464403,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "cb8fe8986b7f62a0fe30951dbd4824421923b4f6",
-                "diff_file": "_provenance/2024_NanoAODv15_20261215_141101/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261215_141101"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "e5e5df4bdf6e288c1b2fd3019638207aa12b866e",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/_staging_Dec15_DY105ext1_TTto4Q/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261215_152220"
+                "bucket": "2026"
             },
             "sumGenWgts": 2790998368.3214183,
             "sumLHEPdfWgts": [
@@ -37710,15 +37675,7 @@
                 1.000791944979732,
                 0.9938795132253196,
                 0.9988793915623391
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/_staging_Dec15_DY105ext1_TTto4Q/processor_samples_2026_NanoAODv15_LumiSplitNew.json",
-                "timestamp": "20261215_153320",
-                "commit": "e5e5df4bdf6e288c1b2fd3019638207aa12b866e",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "dyTo2Mu_M-50_aMCatNLO": {
@@ -41203,28 +41160,8 @@
             "n_files_used": 315,
             "negGenWgtFrac": 0.1665340101407249,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 920532329726.2958,
             "sumLHEPdfWgts": [
@@ -41337,15 +41274,7 @@
                 1.000716923770711,
                 0.9963049545323082,
                 0.9989592753917553
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "dyTo2Mu_MLL_10To50_powheg": {
@@ -42001,28 +41930,8 @@
             "n_files_used": 56,
             "negGenWgtFrac": 0.041266232851227234,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 242299287470.1601,
             "sumLHEPdfWgts": [
@@ -42135,15 +42044,7 @@
                 0.9999687441964408,
                 1.0000061407727816,
                 1.0000981481281674
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "dyTo2Mu_MLL_120To200_powheg": {
@@ -42321,28 +42222,8 @@
             "n_files_used": 14,
             "negGenWgtFrac": 0.005164768824031476,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 109105443.29820003,
             "sumLHEPdfWgts": [
@@ -42455,15 +42336,7 @@
                 0.9999885416790587,
                 1.000007406675249,
                 1.0001665033154887
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "dyTo2Mu_MLL_50To120_powheg": {
@@ -43268,28 +43141,8 @@
             "n_files_used": 59,
             "negGenWgtFrac": 0.010099207446647425,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 116181689701.11998,
             "sumLHEPdfWgts": [
@@ -43402,15 +43255,7 @@
                 0.9999635164940487,
                 1.000014139710475,
                 1.000048851212261
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "dy_VBF_filter_aMCatNLO": {
@@ -44376,28 +44221,8 @@
             "n_files_used": 86,
             "negGenWgtFrac": 0.23201073172265801,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 1133191539.6765199,
             "sumLHEPdfWgts": [
@@ -44510,15 +44335,7 @@
                 1.0125258028859478,
                 0.9992697630655192,
                 0.9806666186836794
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "ewk_mmjj_mll_105_160": {
@@ -44582,28 +44399,8 @@
             "n_files_used": 4,
             "negGenWgtFrac": 0.0,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 497260.0,
             "sumLHEPdfWgts": [
@@ -44711,15 +44508,7 @@
                 490555.87846526474,
                 502506.55582339235
             ],
-            "psSumwRatio": null,
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            "psSumwRatio": null
         }
     },
     "ewk_mmjj_mll_105_160_mjj120": {
@@ -45158,28 +44947,8 @@
             "n_files_used": 38,
             "negGenWgtFrac": 0.0,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 85273.104972,
             "sumLHEPdfWgts": [
@@ -45292,15 +45061,7 @@
                 0.9999693320353649,
                 1.0000807882232334,
                 1.0002279338097049
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "ggh_amcatnlo": {
@@ -45530,28 +45291,8 @@
             "n_files_used": 19,
             "negGenWgtFrac": 0.21867152636638337,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 65479510.56672001,
             "sumLHEPdfWgts": [
@@ -45664,15 +45405,7 @@
                 1.0020878241042317,
                 0.9827478419448745,
                 0.998363118464445
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "ggh_amcatnlo_TuneCP5Down": {
@@ -45847,28 +45580,8 @@
             "n_files_used": 14,
             "negGenWgtFrac": 0.21864922768870756,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 76029218.02432,
             "sumLHEPdfWgts": [
@@ -45981,15 +45694,7 @@
                 1.001412974093896,
                 0.9824976065798066,
                 0.9980700959783757
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "ggh_amcatnlo_TuneCP5Up": {
@@ -46098,28 +45803,8 @@
             "n_files_used": 8,
             "negGenWgtFrac": 0.219109915803322,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 79116512.6088,
             "sumLHEPdfWgts": [
@@ -46232,15 +45917,7 @@
                 1.0029475225694968,
                 0.9827071228265211,
                 0.9961121550135051
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "ggh_powhegPS": {
@@ -46326,28 +46003,8 @@
             "n_files_used": 6,
             "negGenWgtFrac": 4.178571428571428e-05,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 11466707.112000002,
             "sumLHEPdfWgts": [
@@ -46460,15 +46117,7 @@
                 1.0004606033582941,
                 0.9999341395260389,
                 0.998525774907757
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "st_s_antitop": {
@@ -46576,28 +46225,8 @@
             "n_files_used": 8,
             "negGenWgtFrac": 0.1920180669111724,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 1171231.5196885997,
             "sumLHEPdfWgts": [
@@ -46708,15 +46337,7 @@
                 0.9995595219568985,
                 1.000129140868003,
                 1.0015279502004528
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "st_s_top": {
@@ -46868,28 +46489,8 @@
             "n_files_used": 12,
             "negGenWgtFrac": 0.19225101930917762,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 3218682.976757001,
             "sumLHEPdfWgts": [
@@ -47000,15 +46601,7 @@
                 0.9999948719991754,
                 1.000103166556604,
                 0.999969710606632
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "st_t_antitop": {
@@ -47347,28 +46940,8 @@
             "n_files_used": 29,
             "negGenWgtFrac": 0.02969040130014442,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 53554055.71080608,
             "sumLHEPdfWgts": [
@@ -47479,15 +47052,7 @@
                 1.0003100603213888,
                 0.9998998819330018,
                 0.9993487490642039
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "st_t_top": {
@@ -47958,28 +47523,8 @@
             "n_files_used": 41,
             "negGenWgtFrac": 0.031948817253290414,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 179558376.11696786,
             "sumLHEPdfWgts": [
@@ -48090,15 +47635,7 @@
                 0.9998645776705537,
                 0.9999270432488758,
                 0.9999565415148246
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "st_tw_antitop": {
@@ -48184,28 +47721,8 @@
             "n_files_used": 6,
             "negGenWgtFrac": 1.7266666666666665e-05,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 5864771.040599974,
             "sumLHEPdfWgts": [
@@ -48318,15 +47835,7 @@
                 0.9999118208452327,
                 0.9999509744505829,
                 1.0000418328688976
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "st_tw_top": {
@@ -48544,28 +48053,8 @@
             "n_files_used": 18,
             "negGenWgtFrac": 1.7802373649819977e-05,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 5979077.306579994,
             "sumLHEPdfWgts": [
@@ -48678,15 +48167,7 @@
                 1.00009406842844,
                 0.99967697691334,
                 0.9999373002586933
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "tth_powheg": {
@@ -48960,28 +48441,8 @@
             "n_files_used": 23,
             "negGenWgtFrac": 0.011010748421472203,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 342230.9396520001,
             "sumLHEPdfWgts": [
@@ -49094,15 +48555,7 @@
                 0.9999188165270991,
                 1.000055868534134,
                 1.000140105986084
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "ttjets_dl": {
@@ -50277,28 +49730,8 @@
             "n_files_used": 105,
             "negGenWgtFrac": 0.0040483531656249905,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 3988718756.092301,
             "sumLHEPdfWgts": [
@@ -50411,15 +49844,7 @@
                 0.9999893101741844,
                 0.9999696453578126,
                 1.000035503969516
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "ttjets_sl": {
@@ -51539,28 +50964,8 @@
             "n_files_used": 100,
             "negGenWgtFrac": 0.00405225196144618,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 17065529531.123999,
             "sumLHEPdfWgts": [
@@ -51673,15 +51078,7 @@
                 0.9999767295535426,
                 0.9999574699226119,
                 1.0000723374017975
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "vbf_aMCatNLO": {
@@ -51812,28 +51209,8 @@
             "n_files_used": 10,
             "negGenWgtFrac": 0.34507763780934514,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 5179460.461776,
             "sumLHEPdfWgts": [
@@ -51946,15 +51323,7 @@
                 1.0007735522096979,
                 0.9998916434882072,
                 0.9976913453807411
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "vbf_aMCatNLO_TuneCP5Down": {
@@ -52096,28 +51465,8 @@
             "n_files_used": 11,
             "negGenWgtFrac": 0.34527861230329043,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 5400417.642084001,
             "sumLHEPdfWgts": [
@@ -52230,15 +51579,7 @@
                 1.0010139242140677,
                 0.9990231850241325,
                 0.9980060852846068
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "vbf_aMCatNLO_TuneCP5Up": {
@@ -52435,28 +51776,8 @@
             "n_files_used": 16,
             "negGenWgtFrac": 0.34514164508350453,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 5077798.082928,
             "sumLHEPdfWgts": [
@@ -52569,15 +51890,7 @@
                 0.9989067017562308,
                 1.0001266507413218,
                 1.0013447374811673
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "vbf_powheg": {
@@ -52884,28 +52197,8 @@
             "n_files_used": 26,
             "negGenWgtFrac": 0.0006298480786416443,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 4914329.684800001,
             "sumLHEPdfWgts": [
@@ -53018,15 +52311,7 @@
                 1.0000455059971811,
                 0.9999887927667657,
                 1.0001110882135613
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "vbf_powheg_herwig": {
@@ -53146,28 +52431,8 @@
             "n_files_used": 9,
             "negGenWgtFrac": 0.0006137048737780868,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 744343.0,
             "sumLHEPdfWgts": [
@@ -53275,15 +52540,7 @@
                 735237.8920447761,
                 748190.3846431939
             ],
-            "psSumwRatio": null,
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            "psSumwRatio": null
         }
     },
     "wmh_powheg": {
@@ -53447,28 +52704,8 @@
             "n_files_used": 13,
             "negGenWgtFrac": 0.02636160714285714,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 203016.94617600003,
             "sumLHEPdfWgts": [
@@ -53581,15 +52818,7 @@
                 1.00008392960448,
                 0.9998859832806664,
                 0.9994824310341933
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "wph_powheg": {
@@ -53720,28 +52949,8 @@
             "n_files_used": 10,
             "negGenWgtFrac": 0.028113988095238095,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 328406.409604,
             "sumLHEPdfWgts": [
@@ -53854,15 +53063,7 @@
                 0.9995432549501065,
                 1.0001727009585042,
                 1.0010781632926378
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "ww_2l2nu": {
@@ -54249,28 +53450,8 @@
             "n_files_used": 25,
             "negGenWgtFrac": 9.997337460809483e-05,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 293432609.484,
             "sumLHEPdfWgts": [
@@ -54383,15 +53564,7 @@
                 1.0000262144102763,
                 0.9999956442226281,
                 0.9999844332487171
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "www": {
@@ -54466,28 +53639,8 @@
             "n_files_used": 5,
             "negGenWgtFrac": 0.04597742321744737,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 122421.27361698002,
             "sumLHEPdfWgts": [
@@ -54598,15 +53751,7 @@
                 1.0004816634342875,
                 1.0001030444696164,
                 0.99858427968226
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "wwz": {
@@ -54813,28 +53958,8 @@
             "n_files_used": 17,
             "negGenWgtFrac": 0.04507729335799662,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 319212.32523414,
             "sumLHEPdfWgts": [
@@ -54945,15 +54070,7 @@
                 1.0003056573418885,
                 1.000026777689676,
                 0.9989516023052393
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "wz_1l1nu2q": {
@@ -55204,28 +54321,8 @@
             "n_files_used": 17,
             "negGenWgtFrac": 0.00021220549779954695,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 240501033.151,
             "sumLHEPdfWgts": [
@@ -55338,15 +54435,7 @@
                 1.0000515094011595,
                 0.9999831226599422,
                 0.9998301956646676
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "wz_2l2q": {
@@ -55762,28 +54851,8 @@
             "n_files_used": 28,
             "negGenWgtFrac": 0.0005203062721201549,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 188531497.88920003,
             "sumLHEPdfWgts": [
@@ -55896,15 +54965,7 @@
                 0.999988741344582,
                 0.9999917720480843,
                 0.9999085423004319
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "wz_3lnu": {
@@ -56372,28 +55433,8 @@
             "n_files_used": 36,
             "negGenWgtFrac": 0.0009673419326832131,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 130189374.74921998,
             "sumLHEPdfWgts": [
@@ -56506,15 +55547,7 @@
                 0.9999783839562908,
                 0.9999750521212739,
                 1.0000109487069584
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "wzz": {
@@ -56677,28 +55710,8 @@
             "n_files_used": 13,
             "negGenWgtFrac": 0.04537860495826791,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 103757.76828821603,
             "sumLHEPdfWgts": [
@@ -56811,15 +55824,7 @@
                 1.0003258721570631,
                 0.9999697613791246,
                 0.9997205637473934
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "zh_powheg": {
@@ -57192,28 +56197,8 @@
             "n_files_used": 32,
             "negGenWgtFrac": 0.030057512046587045,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 517817.53988999996,
             "sumLHEPdfWgts": [
@@ -57326,15 +56311,7 @@
                 1.0000282463588828,
                 1.0000216937316109,
                 1.0001061310473587
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "zz_2l2nu": {
@@ -57642,28 +56619,8 @@
             "n_files_used": 20,
             "negGenWgtFrac": 0.0011052521270770016,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 20542914.06898001,
             "sumLHEPdfWgts": [
@@ -57776,15 +56733,7 @@
                 1.0000037347411568,
                 1.0000137898392436,
                 0.9999771742302064
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "zz_2l2q": {
@@ -58081,28 +57030,8 @@
             "n_files_used": 19,
             "negGenWgtFrac": 0.0030812523963582436,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 124924566.32500002,
             "sumLHEPdfWgts": [
@@ -58215,15 +57144,7 @@
                 1.0000072913665183,
                 0.99997225632302,
                 0.9999283441606109
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "zz_4l": {
@@ -58605,28 +57526,8 @@
             "n_files_used": 26,
             "negGenWgtFrac": 0.005190631523407086,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 34190486.16038,
             "sumLHEPdfWgts": [
@@ -58739,15 +57640,7 @@
                 0.99998230781055,
                 1.0000104908627312,
                 0.9999573295855283
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "zzz": {
@@ -59020,28 +57913,8 @@
             "n_files_used": 23,
             "negGenWgtFrac": 0.05541872263440219,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "0f432157f61a1513875cf641598eefadec397e6d",
-                "diff_file": "_provenance/2024_NanoAODv15_20261113_011741/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261113_011741"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "20d8f3a6d90f20c3622c894c132fe0f271692961",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261114_054414"
+                "bucket": "2026"
             },
             "sumGenWgts": 28335.334680732005,
             "sumLHEPdfWgts": [
@@ -59154,15 +58027,7 @@
                 0.999952115967829,
                 0.9999190205570431,
                 1.000309012871912
-            ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/processor_samples_2026_NanoAODv15_LumiSplitNov14.json",
-                "timestamp": "20261120_025659",
-                "commit": "776a971ca3febce1a05aed92ab3d643e92e286d7",
-                "dirty": true,
-                "diff_file": "git_diff.patch"
-            }
+            ]
         }
     },
     "ttjets_fh": {
@@ -66345,28 +65210,8 @@
             "n_files_used": 651,
             "negGenWgtFrac": 0.004048850676099193,
             "original_fraction": 1.0,
-            "provenance": {
-                "commit": "cb8fe8986b7f62a0fe30951dbd4824421923b4f6",
-                "diff_file": "_provenance/2024_NanoAODv15_20261215_141101/git_diff.patch",
-                "dirty": true,
-                "timestamp": "20261215_141101"
-            },
             "split_provenance": {
-                "bucket": "2026",
-                "commit": "e5e5df4bdf6e288c1b2fd3019638207aa12b866e",
-                "dirty": true,
-                "fractions": {
-                    "2024": 0.44531851911925713,
-                    "2025": 0.44945460443615426,
-                    "2026": 0.10522687644458863
-                },
-                "lumis": {
-                    "2024": 109820.0,
-                    "2025": 110840.0,
-                    "2026": 25950.0
-                },
-                "source_file": "prestage_output/_staging_Dec15_DY105ext1_TTto4Q/processor_samples_2024_NanoAODv15.json",
-                "timestamp": "20261215_152220"
+                "bucket": "2026"
             },
             "sumGenWgts": 31826043659.35999,
             "sumLHEPdfWgts": [
@@ -66479,15 +65324,151 @@
                 1.0000382578725835,
                 0.9999789671639757,
                 0.9999175408369745
+            ]
+        }
+    },
+    "_provenance": {
+        "20261201_091739": {
+            "commit": "32cf400619330ccf6363c265adf965e503b30557",
+            "diff_file": "_provenance/2024_NanoAODv15_20261201_091739/git_diff.patch",
+            "dirty": true,
+            "samples": [
+                "dyTo2Mu_M-50_aMCatNLO",
+                "dyTo2Mu_MLL_10To50_powheg",
+                "dyTo2Mu_MLL_120To200_powheg",
+                "dyTo2Mu_MLL_50To120_powheg",
+                "dy_VBF_filter_aMCatNLO",
+                "ewk_mmjj_mll_105_160",
+                "ewk_mmjj_mll_105_160_mjj120",
+                "ggh_amcatnlo",
+                "ggh_amcatnlo_TuneCP5Down",
+                "ggh_amcatnlo_TuneCP5Up",
+                "ggh_powhegPS",
+                "st_s_antitop",
+                "st_s_top",
+                "st_t_antitop",
+                "st_t_top",
+                "st_tw_antitop",
+                "st_tw_top",
+                "tth_powheg",
+                "ttjets_dl",
+                "ttjets_sl",
+                "vbf_aMCatNLO",
+                "vbf_aMCatNLO_TuneCP5Down",
+                "vbf_aMCatNLO_TuneCP5Up",
+                "vbf_powheg",
+                "vbf_powheg_herwig",
+                "wmh_powheg",
+                "wph_powheg",
+                "ww_2l2nu",
+                "www",
+                "wwz",
+                "wz_1l1nu2q",
+                "wz_2l2q",
+                "wz_3lnu",
+                "wzz",
+                "zh_powheg",
+                "zz_2l2nu",
+                "zz_2l2q",
+                "zz_4l",
+                "zzz"
             ],
-            "psSumw_provenance": {
-                "script": "scripts/add_ps_sumw_to_prestage.py",
-                "source_file": "prestage_output/_staging_Dec15_DY105ext1_TTto4Q/processor_samples_2026_NanoAODv15_LumiSplitNew.json",
-                "timestamp": "20261215_153320",
+            "timestamp": "20261201_091739"
+        },
+        "20261201_091749": {
+            "commit": "32cf400619330ccf6363c265adf965e503b30557",
+            "diff_file": "_provenance/2026_NanoAODv15_20261201_091749/git_diff.patch",
+            "dirty": true,
+            "samples": [
+                "data_A",
+                "data_B",
+                "data_D"
+            ],
+            "timestamp": "20261201_091749"
+        },
+        "20261215_141101": {
+            "commit": "cb8fe8986b7f62a0fe30951dbd4824421923b4f6",
+            "diff_file": "_provenance/2024_NanoAODv15_20261215_141101/git_diff.patch",
+            "dirty": true,
+            "samples": [
+                "dyTo2Mu_M-105To160_aMCatNLO",
+                "ttjets_fh"
+            ],
+            "timestamp": "20261215_141101"
+        }
+    },
+    "_split_provenance": {
+        "bucket": "2026",
+        "commit": "32cf400619330ccf6363c265adf965e503b30557",
+        "dirty": true,
+        "fractions": {
+            "2024": 0.44531851911925713,
+            "2025": 0.44945460443615426,
+            "2026": 0.10522687644458863
+        },
+        "lumis": {
+            "2024": 109820.0,
+            "2025": 110840.0,
+            "2026": 25950.0
+        },
+        "sample_overrides": {
+            "dyTo2Mu_M-105To160_aMCatNLO": {
                 "commit": "e5e5df4bdf6e288c1b2fd3019638207aa12b866e",
                 "dirty": true,
-                "diff_file": "git_diff.patch"
+                "source_file": "prestage_output/_staging_Dec15_DY105ext1_TTto4Q/processor_samples_2024_NanoAODv15.json",
+                "timestamp": "20261215_152220"
+            },
+            "ttjets_fh": {
+                "commit": "e5e5df4bdf6e288c1b2fd3019638207aa12b866e",
+                "dirty": true,
+                "source_file": "prestage_output/_staging_Dec15_DY105ext1_TTto4Q/processor_samples_2024_NanoAODv15.json",
+                "timestamp": "20261215_152220"
             }
-        }
+        },
+        "samples": [
+            "dyTo2Mu_M-105To160_aMCatNLO",
+            "dyTo2Mu_M-50_aMCatNLO",
+            "dyTo2Mu_MLL_10To50_powheg",
+            "dyTo2Mu_MLL_120To200_powheg",
+            "dyTo2Mu_MLL_50To120_powheg",
+            "dy_VBF_filter_aMCatNLO",
+            "ewk_mmjj_mll_105_160",
+            "ewk_mmjj_mll_105_160_mjj120",
+            "ggh_amcatnlo",
+            "ggh_amcatnlo_TuneCP5Down",
+            "ggh_amcatnlo_TuneCP5Up",
+            "ggh_powhegPS",
+            "st_s_antitop",
+            "st_s_top",
+            "st_t_antitop",
+            "st_t_top",
+            "st_tw_antitop",
+            "st_tw_top",
+            "tth_powheg",
+            "ttjets_dl",
+            "ttjets_fh",
+            "ttjets_sl",
+            "vbf_aMCatNLO",
+            "vbf_aMCatNLO_TuneCP5Down",
+            "vbf_aMCatNLO_TuneCP5Up",
+            "vbf_powheg",
+            "vbf_powheg_herwig",
+            "wmh_powheg",
+            "wph_powheg",
+            "ww_2l2nu",
+            "www",
+            "wwz",
+            "wz_1l1nu2q",
+            "wz_2l2q",
+            "wz_3lnu",
+            "wzz",
+            "zh_powheg",
+            "zz_2l2nu",
+            "zz_2l2q",
+            "zz_4l",
+            "zzz"
+        ],
+        "source_file": "prestage_output/processor_samples_2024_NanoAODv15.json",
+        "timestamp": "20261201_102002"
     }
 }
