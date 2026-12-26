@@ -58,8 +58,8 @@ samples:
     groups:
       DY:
         # results DY (configs/samples/samples_DY105.yaml): M-105To160 + VBF filter, stitched on gjj_mass
-        # (gjj > 300 from dy_VBF_filter, else M-105To160) by preprocess_dnn.py, as in stage 2
-        processes: ["dyTo2Mu_M-105To160", "dy_VBF_filter"]
+        # (gjj > 300 from dy_VBF_filter_aMCatNLO, else M-105To160) by preprocess_dnn.py, as in stage 2
+        processes: ["dyTo2Mu_M-105To160_aMCatNLO", "dy_VBF_filter_aMCatNLO"]
         processes_per_year:
           '2017': ["dy_M-50_MiNNLO", "dy_M-100To200_MiNNLO"]
       TOP:

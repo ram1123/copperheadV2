@@ -111,7 +111,7 @@ prestage_tag:
   "2026": "LumiSplit"
 
 # Sample-group YAML for stage-2/stage2_plot/stage-3 (passed as SAMPLE_CONFIG), e.g.
-# configs/samples/samples_DY105.yaml for DY = dyTo2Mu_M-105To160; use a new run_tag and save_postfix with it.
+# configs/samples/samples_DY105.yaml for DY = dyTo2Mu_M-105To160_aMCatNLO; use a new run_tag and save_postfix with it.
 # sample_config: "configs/samples/samples_DY105.yaml"
 # One stage-1 output label for every year (v12 and v15 years in one dir); "" = Run3_nanoAODv<12|15>_<run_tag>.
 # stage1_label: ""
