@@ -39,7 +39,7 @@ for year in "${years[@]}"; do
             ;;
         2022preEE)
             data_sample="data_D"
-            dy_sample="dyTo2L_M-50_incl"
+            dy_sample="dyTo2L_M-50_incl_aMCatNLO"
             ;;
         *)
             echo "Unsupported sync reference year for cutflow copy: ${year}" >&2

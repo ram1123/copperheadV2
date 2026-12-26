@@ -24,7 +24,7 @@ years:
                     ppd_summary_table: "Run 3 Data-taking twiki (2022D)"
                     golden_json_official: test
         DY:
-            dy_VBF_filter:
+            dy_VBF_filter_aMCatNLO:
                 skip_sample: False
                 datasets:
                     - /DYto2Mu-2Jets_MLL-105To160-VBFFilter_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer22NanoAODv12-130X_mcRun3_2022_realistic_v5-v2/NANOAODSIM
@@ -36,7 +36,7 @@ years:
                 filter_efficiency: 1.0
                 references:
                     - "MG5_aMC@NLO FxFx"        
-            dyTo2L_M-50_0j:
+            dyTo2L_M-50_0j_aMCatNLO:
                 skip_sample: False
                 datasets:
                     - /DYto2L-2Jets_MLL-50_0J_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer22NanoAODv12-130X_mcRun3_2022_realistic_v5-v3/NANOAODSIM
@@ -49,7 +49,7 @@ years:
                 references:
                     - "MG5_aMC@NLO FxFx"
 
-            dyTo2L_M-50_1j:
+            dyTo2L_M-50_1j_aMCatNLO:
                 skip_sample: False
                 datasets:
                     - /DYto2L-2Jets_MLL-50_1J_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer22NanoAODv12-130X_mcRun3_2022_realistic_v5-v3/NANOAODSIM
@@ -62,7 +62,7 @@ years:
                 references:
                     - "MG5_aMC@NLO FxFx"
 
-            dyTo2L_M-50_2j:
+            dyTo2L_M-50_2j_aMCatNLO:
                 skip_sample: False
                 datasets:
                     - /DYto2L-2Jets_MLL-50_2J_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer22NanoAODv12-130X_mcRun3_2022_realistic_v5-v3/NANOAODSIM
@@ -75,7 +75,7 @@ years:
                 references:
                     - "MG5_aMC@NLO FxFx"
 
-            dyTo2Mu_M-105To160:
+            dyTo2Mu_M-105To160_aMCatNLO:
                 skip_sample: False
                 datasets:
                     - /DYto2Mu-2Jets_MLL-105To160_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer22NanoAODv12-130X_mcRun3_2022_realistic_v5-v2/NANOAODSIM
@@ -88,7 +88,7 @@ years:
                 references:
                     - "MG5_aMC@NLO FxFx"
 
-            dy_M-50_aMCatNLO:
+            dy_M-50_MLM:
                 skip_sample: False
                 datasets:
                     - /DYJetsToLL_M-50_TuneCP5_13p6TeV-madgraphMLM-pythia8/Run3Summer22NanoAODv12-130X_mcRun3_2022_realistic_v5-v2/NANOAODSIM
@@ -104,7 +104,7 @@ years:
                 references:
                     - "MadGraph5_aMC"
 
-            dyTo2L_M-50_incl:
+            dyTo2L_M-50_incl_aMCatNLO:
                 skip_sample: False
                 datasets:
                     - /DYto2L-2Jets_MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer22NanoAODv12-130X_mcRun3_2022_realistic_v5-v5/NANOAODSIM
@@ -122,7 +122,7 @@ years:
                 references:
                     - "MadGraph5_aMC"
 
-            dyTo2Mu_MLL_10To50:
+            dyTo2Mu_MLL_10To50_powheg:
                 skip_sample: False
                 datasets:
                     - /DYto2Mu_MLL-10to50_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer22NanoAODv12-130X_mcRun3_2022_realistic_v5-v2/NANOAODSIM
@@ -136,7 +136,7 @@ years:
                 references:
                     - "Powheg"
 
-            dyTo2Mu_MLL_50To120:
+            dyTo2Mu_MLL_50To120_powheg:
                 skip_sample: False
                 datasets:
                     - /DYto2Mu_MLL-50to120_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer22NanoAODv12-130X_mcRun3_2022_realistic_v5-v2/NANOAODSIM
@@ -150,7 +150,7 @@ years:
                 references:
                     - "Powheg"
 
-            dyTo2Mu_MLL_120To200:
+            dyTo2Mu_MLL_120To200_powheg:
                 skip_sample: False
                 datasets:
                     - /DYto2Mu_MLL-120to200_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer22NanoAODv12-130X_mcRun3_2022_realistic_v5-v2/NANOAODSIM
@@ -893,7 +893,7 @@ years:
                     ppd_summary_table: https://docs.google.com/presentation/d/1F4ndU7DBcyvrEEyLfYqb29NGkBPs20EAnBxe_l7AEII/edit?slide=id.g289f499aa6b_2_52#slide=id.g289f499aa6b_2_52
                     golden_json_official: /cvmfs/cms-griddata.cern.ch/cat/metadata/DC/Collisions22/2026-05-28/Cert_Collisions2022_355100_362760_Golden.json
         DY:
-            dy_VBF_filter:
+            dy_VBF_filter_aMCatNLO:
                 skip_sample: False
                 datasets:
                     - /DYto2Mu-2Jets_MLL-105To160-VBFFilter_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer22EENanoAODv12-130X_mcRun3_2022_realistic_postEE_v6-v2/NANOAODSIM
@@ -906,7 +906,7 @@ years:
                 references:
                     - "MG5_aMC@NLO FxFx"
 
-            dyTo2L_M-50_0j:
+            dyTo2L_M-50_0j_aMCatNLO:
                 skip_sample: False
                 datasets:
                     - /DYto2L-2Jets_MLL-50_0J_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer22EENanoAODv12-130X_mcRun3_2022_realistic_postEE_v6-v3/NANOAODSIM
@@ -919,7 +919,7 @@ years:
                 references:
                     - "MG5_aMC@NLO FxFx"
 
-            dyTo2L_M-50_1j:
+            dyTo2L_M-50_1j_aMCatNLO:
                 skip_sample: False
                 datasets:
                     - /DYto2L-2Jets_MLL-50_1J_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer22EENanoAODv12-130X_mcRun3_2022_realistic_postEE_v6-v3/NANOAODSIM
@@ -932,7 +932,7 @@ years:
                 references:
                     - "MG5_aMC@NLO FxFx"
 
-            dyTo2L_M-50_2j:
+            dyTo2L_M-50_2j_aMCatNLO:
                 skip_sample: False
                 datasets:
                     - /DYto2L-2Jets_MLL-50_2J_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer22EENanoAODv12-130X_mcRun3_2022_realistic_postEE_v6-v3/NANOAODSIM
@@ -945,7 +945,7 @@ years:
                 references:
                     - "MG5_aMC@NLO FxFx"
 
-            dyTo2Mu_M-105To160:
+            dyTo2Mu_M-105To160_aMCatNLO:
                 skip_sample: False
                 datasets:
                     - /DYto2Mu-2Jets_MLL-105To160_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer22EENanoAODv12-130X_mcRun3_2022_realistic_postEE_v6-v2/NANOAODSIM
@@ -958,7 +958,7 @@ years:
                 references:
                     - "MG5_aMC@NLO FxFx"
 
-            dy_M-50_aMCatNLO:
+            dy_M-50_MLM:
                 skip_sample: False
                 datasets:
                     - /DYJetsToLL_M-50_TuneCP5_13p6TeV-madgraphMLM-pythia8/Run3Summer22EENanoAODv12-130X_mcRun3_2022_realistic_postEE_v5-v2/NANOAODSIM
@@ -973,7 +973,7 @@ years:
                 references:
                     - "MadGraph5_aMC"
 
-            dyTo2L_M-50_incl:
+            dyTo2L_M-50_incl_aMCatNLO:
                 skip_sample: False
                 datasets:
                     - /DYto2L-2Jets_MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer22EENanoAODv12-130X_mcRun3_2022_realistic_postEE_v6-v5/NANOAODSIM
@@ -990,7 +990,7 @@ years:
                     - "MadGraph5_aMC"
 
 
-            dyTo2Mu_MLL_10To50:
+            dyTo2Mu_MLL_10To50_powheg:
                 skip_sample: False
                 datasets:
                     - /DYto2Mu_MLL-10to50_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer22EENanoAODv12-130X_mcRun3_2022_realistic_postEE_v6-v2/NANOAODSIM
@@ -1004,7 +1004,7 @@ years:
                 references:
                     - "Powheg"
 
-            dyTo2Mu_MLL_50To120:
+            dyTo2Mu_MLL_50To120_powheg:
                 skip_sample: False
                 datasets:
                     - /DYto2Mu_MLL-50to120_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer22EENanoAODv12-130X_mcRun3_2022_realistic_postEE_v6-v2/NANOAODSIM
@@ -1018,7 +1018,7 @@ years:
                 references:
                     - "Powheg"
 
-            dyTo2Mu_MLL_120To200:
+            dyTo2Mu_MLL_120To200_powheg:
                 skip_sample: False
                 datasets:
                     - /DYto2Mu_MLL-120to200_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer22EENanoAODv12-130X_mcRun3_2022_realistic_postEE_v6-v2/NANOAODSIM
@@ -1748,7 +1748,7 @@ years:
                     golden_json_official: test
 
         DY:
-            dy_VBF_filter:
+            dy_VBF_filter_aMCatNLO:
                 skip_sample: False
                 datasets:
                     - /DYto2Mu-2Jets_MLL-105To160-VBFFilter_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v15-v5/NANOAODSIM
@@ -1761,7 +1761,7 @@ years:
                 references:
                     - "MG5_aMC@NLO FxFx"
         
-            dyTo2L_M-50_0j:
+            dyTo2L_M-50_0j_aMCatNLO:
                 skip_sample: False
                 datasets:
                     - /DYto2L-2Jets_MLL-50_0J_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v14-v4/NANOAODSIM
@@ -1774,7 +1774,7 @@ years:
                 references:
                     - "MG5_aMC@NLO FxFx"
 
-            dyTo2L_M-50_1j:
+            dyTo2L_M-50_1j_aMCatNLO:
                 skip_sample: False
                 datasets:
                     - /DYto2L-2Jets_MLL-50_1J_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v14-v4/NANOAODSIM
@@ -1787,7 +1787,7 @@ years:
                 references:
                     - "MG5_aMC@NLO FxFx"
 
-            dyTo2L_M-50_2j:
+            dyTo2L_M-50_2j_aMCatNLO:
                 skip_sample: False
                 datasets:
                     - /DYto2L-2Jets_MLL-50_2J_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v14-v4/NANOAODSIM
@@ -1800,7 +1800,7 @@ years:
                 references:
                     - "MG5_aMC@NLO FxFx"
 
-            dyTo2Mu_M-105To160:
+            dyTo2Mu_M-105To160_aMCatNLO:
                 skip_sample: False
                 datasets:
                     - /DYto2Mu-2Jets_MLL-105To160_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v15-v2/NANOAODSIM
@@ -1827,7 +1827,7 @@ years:
                 references:
                     - "MadGraph5_aMC"
 
-            dyTo2L_M-50_incl:
+            dyTo2L_M-50_incl_aMCatNLO:
                 skip_sample: False
                 datasets:
                     - /DYto2L-2Jets_MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v14-v2/NANOAODSIM
@@ -1845,7 +1845,7 @@ years:
                 references:
                     - "MadGraph5_aMC"
 
-            dyTo2Mu_MLL_10To50:
+            dyTo2Mu_MLL_10To50_powheg:
                 skip_sample: False
                 datasets:
                     - /DYto2Mu_MLL-10to50_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v14-v2/NANOAODSIM
@@ -1859,7 +1859,7 @@ years:
                 references:
                     - "Powheg"
 
-            dyTo2Mu_MLL_50To120:
+            dyTo2Mu_MLL_50To120_powheg:
                 skip_sample: False
                 datasets:
                     - /DYto2Mu_MLL-50to120_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v14-v2/NANOAODSIM
@@ -1873,7 +1873,7 @@ years:
                 references:
                     - "Powheg"
 
-            dyTo2Mu_MLL_120To200:
+            dyTo2Mu_MLL_120To200_powheg:
                 skip_sample: False
                 datasets:
                     - /DYto2Mu_MLL-120to200_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer23NanoAODv12-130X_mcRun3_2023_realistic_v14-v2/NANOAODSIM
@@ -2601,7 +2601,7 @@ years:
                     golden_json_official: /cvmfs/cms-griddata.cern.ch/cat/metadata/DC/Collisions22/2026-05-28/Cert_Collisions2022_355100_362760_Golden.json
 
         DY:
-            dy_VBF_filter:
+            dy_VBF_filter_aMCatNLO:
                 skip_sample: False
                 datasets:
                     - /DYto2Mu-2Jets_MLL-105To160-VBFFilter_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer23BPixNanoAODv12-130X_mcRun3_2023_realistic_postBPix_v6-v4/NANOAODSIM
@@ -2614,7 +2614,7 @@ years:
                 references:
                     - "MG5_aMC@NLO FxFx"
         
-            dyTo2L_M-50_0j:
+            dyTo2L_M-50_0j_aMCatNLO:
                 skip_sample: False
                 datasets:
                     - /DYto2L-2Jets_MLL-50_0J_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer23BPixNanoAODv12-130X_mcRun3_2023_realistic_postBPix_v2-v4/NANOAODSIM
@@ -2627,7 +2627,7 @@ years:
                 references:
                     - "MG5_aMC@NLO FxFx"
 
-            dyTo2L_M-50_1j:
+            dyTo2L_M-50_1j_aMCatNLO:
                 skip_sample: False
                 datasets:
                     - /DYto2L-2Jets_MLL-50_1J_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer23BPixNanoAODv12-130X_mcRun3_2023_realistic_postBPix_v2-v4/NANOAODSIM
@@ -2640,7 +2640,7 @@ years:
                 references:
                     - "MG5_aMC@NLO FxFx"
 
-            dyTo2L_M-50_2j:
+            dyTo2L_M-50_2j_aMCatNLO:
                 skip_sample: False
                 datasets:
                     - /DYto2L-2Jets_MLL-50_2J_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer23BPixNanoAODv12-130X_mcRun3_2023_realistic_postBPix_v2-v5/NANOAODSIM
@@ -2653,7 +2653,7 @@ years:
                 references:
                     - "MG5_aMC@NLO FxFx"
 
-            dyTo2Mu_M-105To160:
+            dyTo2Mu_M-105To160_aMCatNLO:
                 skip_sample: False
                 datasets:
                     - /DYto2Mu-2Jets_MLL-105To160_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer23BPixNanoAODv12-130X_mcRun3_2023_realistic_postBPix_v6-v2/NANOAODSIM
@@ -2681,7 +2681,7 @@ years:
                 references:
                     - "MadGraph5_aMC"
 
-            dyTo2L_M-50_incl:
+            dyTo2L_M-50_incl_aMCatNLO:
                 skip_sample: False
                 datasets:
                     - /DYto2L-2Jets_MLL-50_TuneCP5_13p6TeV_amcatnloFXFX-pythia8/Run3Summer23BPixNanoAODv12-130X_mcRun3_2023_realistic_postBPix_v2-v4/NANOAODSIM
@@ -2700,7 +2700,7 @@ years:
                     - "MadGraph5_aMC"
 
 
-            dyTo2Mu_MLL_10To50:
+            dyTo2Mu_MLL_10To50_powheg:
                 skip_sample: False
                 datasets:
                     - /DYto2Mu_MLL-10to50_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer23BPixNanoAODv12-130X_mcRun3_2023_realistic_postBPix_v2-v3/NANOAODSIM
@@ -2714,7 +2714,7 @@ years:
                 references:
                     - "Powheg"
 
-            dyTo2Mu_MLL_50To120:
+            dyTo2Mu_MLL_50To120_powheg:
                 skip_sample: False
                 datasets:
                     - /DYto2Mu_MLL-50to120_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer23BPixNanoAODv12-130X_mcRun3_2023_realistic_postBPix_v2-v3/NANOAODSIM
@@ -2728,7 +2728,7 @@ years:
                 references:
                     - "Powheg"
 
-            dyTo2Mu_MLL_120To200:
+            dyTo2Mu_MLL_120To200_powheg:
                 skip_sample: False
                 datasets:
                     - /DYto2Mu_MLL-120to200_TuneCP5_13p6TeV_powheg-pythia8/Run3Summer23BPixNanoAODv12-130X_mcRun3_2023_realistic_postBPix_v2-v3/NANOAODSIM
