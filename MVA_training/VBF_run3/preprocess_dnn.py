@@ -40,8 +40,8 @@ import pyarrow.parquet as pq
 import yaml
 from modules.dask_utils import close_dask_client, get_dask_client
 from modules.git_utils import get_git_commit, get_git_state
-from modules.selection import applyRegionCatCuts
-from modules.stage1_checks import check_dy_folder_names
+from modules.selection import JVM_FIELDS, applyRegionCatCuts, check_jvm_label
+from modules.stage1_checks import check_stage1_dir
 from modules.systematics import (
     VARIATION_COL_SEP,
     VARIATION_SETS,
@@ -107,6 +107,8 @@ class PreprocessConfig:
 
     training_features: List[str]
     do_not_scale_features: List[str]
+
+    jvm_event_veto: bool = False  # drop events with a jet in a jet-veto-map region (--jvm-event-veto)
 
 # --------------------------------------------------------------------------------------
 # YAML + sample resolution helpers
@@ -446,6 +448,14 @@ def find_degenerate_variation_columns(
     return flagged
 
 
+def jvm_cols(path: str, cfg: PreprocessConfig) -> List[str]:
+    """Columns the JVM event veto reads (those the file has); only used in the selection."""
+    if not cfg.jvm_event_veto:
+        return []
+    names = pq.read_schema(path).names
+    return [c for c in JVM_FIELDS if c in names]
+
+
 def events_to_dataframe(
     events: dak.Array,
     keep_cols: List[str],
@@ -469,6 +479,7 @@ def events_to_dataframe(
         do_VH_veto=False,
         jj_eta_region=cfg.jj_eta_region,
         year=year,
+        jvm_event_veto=cfg.jvm_event_veto,
     )
 
     arr = events.compute()
@@ -670,7 +681,7 @@ def preprocess(
 
     for year in years_list:
         for sub in ("compacted", "f1_0"):  # resolve_glob reads either
-            check_dy_folder_names(Path(base_path) / year / sub)
+            check_stage1_dir(Path(base_path) / year / sub, cfg.jvm_event_veto and (Path(base_path) / year / sub).is_dir())
         # resolve processes per year
         sig_label = int(cfg.signal_spec["label"])
         sig_procs = procs_for_year(cfg.signal_spec, year)
@@ -713,7 +724,7 @@ def preprocess(
                     len(extra_cols),
                 )
             events = dak.from_parquet(
-                files, columns=features2load + cfg.required_columns + extra_cols
+                files, columns=features2load + cfg.required_columns + extra_cols + jvm_cols(files[0], cfg)
             )
 
             # required columns check (best effort)
@@ -779,7 +790,7 @@ def preprocess(
                     len(files_chunk),
                 )
                 events = dak.from_parquet(
-                    files_chunk, columns=features2load + cfg.required_columns + extra_cols
+                    files_chunk, columns=features2load + cfg.required_columns + extra_cols + jvm_cols(files_chunk[0], cfg)
                 )
 
                 if cfg.required_columns:
@@ -1125,6 +1136,7 @@ def preprocess(
         "category": cfg.category,
         "region": cfg.region,
         "jj_eta_region": cfg.jj_eta_region,
+        "jvm_event_veto": cfg.jvm_event_veto,
         "years": years_list,
         "n_folds": cfg.n_folds,
         "cv": {
@@ -1279,6 +1291,14 @@ def build_argparser() -> argparse.ArgumentParser:
         ),
     )
     p.add_argument(
+        "--jvm-event-veto",
+        action="store_true",
+        help=(
+            "Drop events with a jet in a jet-veto-map region (Run 3, jet-mode stage-1; "
+            "modules/selection.py). 'JVMEventVeto' must be in --tag."
+        ),
+    )
+    p.add_argument(
         "--force",
         action="store_true",
         help=(
@@ -1306,6 +1326,9 @@ def main() -> None:
         object.__setattr__(
             cfg, "jj_eta_region", str(args.jj_eta_region)
         )  # pylint: disable=protected-access
+
+    check_jvm_label(args.jvm_event_veto, args.tag)
+    object.__setattr__(cfg, "jvm_event_veto", args.jvm_event_veto)
 
     out_dir = make_output_dir(
         out_root=args.out_root,

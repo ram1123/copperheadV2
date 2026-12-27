@@ -90,6 +90,16 @@ VALID_JJ_ETA_REGIONS = ["all", *PAIR_JJ_ETA_REGIONS, *SINGLE_JET_ETA_REGIONS]
 # cut it can also tag 0/1-jet events.
 VBF_TAG_FIELD = "vbf_tag_override"
 
+# Jet veto maps (JVM), event mode applied after stage-1 (jvm_event_veto=True): stage-1 in jet mode
+# drops the flagged jet, keeps the event and saves JVM_FLAG_FIELD; dropping the flagged events here
+# gives the same sample as a stage-1 run in event mode, so one production serves both.
+JVM_FLAG_FIELD = "jvm_has_vetoed_jet"
+# fallback for jet-mode ntuples made before the flag: stage-1 set PuppiMET to 0 in flagged events
+JVM_FALLBACK_FIELD = "PuppiMET_sumEt"
+JVM_FIELDS = (JVM_FLAG_FIELD, JVM_FALLBACK_FIELD)
+# must be in the output label of every run with the veto, and only of those (check_jvm_label)
+JVM_LABEL_TAG = "JVMEventVeto"
+
 # applyRegionCatCutsByScore: VBF if vbf_score / (vbf_score + ggh_score) is above this
 TRANSFORMER_VBF_FRACTION_CUT = 0.92522
 
@@ -209,6 +219,36 @@ def _make_varcol(events, variation):
         )
 
     return varcol
+
+
+def check_jvm_label(jvm_event_veto, label):
+    """Stop if the output label does not say whether the JVM event veto is on: existing outputs are
+    skipped or globbed, so the two selections must never share a directory."""
+    if bool(jvm_event_veto) != (JVM_LABEL_TAG in str(label)):
+        raise ValueError(
+            f"JVM event veto is {'on' if jvm_event_veto else 'off'} but the output label is '{label}': "
+            f"'{JVM_LABEL_TAG}' must be in the label if and only if the veto is on."
+        )
+
+
+@lru_cache(maxsize=1)  # once per process, not per chunk
+def _warn_jvm_fallback():
+    logger.warning(
+        f"No '{JVM_FLAG_FIELD}' column: using {JVM_FALLBACK_FIELD} == 0 instead. Only valid for "
+        "stage-1 run with do_jet_veto_maps_filterJets; without it this cut does nothing."
+    )
+
+
+def _jvm_event_veto_mask(events, year):
+    """Pass mask of the JVM event veto: False for events with a jet in a vetoed region."""
+    if not is_run3(year):
+        raise ValueError(f"jvm_event_veto is a Run-3 selection (year={year}).")
+    if JVM_FLAG_FIELD in events.fields:
+        return ak.fill_none(events[JVM_FLAG_FIELD] == False, value=False)  # noqa: E712 (awkward)
+    if JVM_FALLBACK_FIELD in events.fields:
+        _warn_jvm_fallback()
+        return ak.fill_none(events[JVM_FALLBACK_FIELD] != 0, value=False)
+    raise KeyError(f"jvm_event_veto needs '{JVM_FLAG_FIELD}' (or '{JVM_FALLBACK_FIELD}'); neither is loaded")
 
 
 def _other_production_veto(events, varcol, njets, do_VH_veto, year=None):
@@ -365,6 +405,7 @@ def _select(
     jj_eta_region,
     njets_selection,
     year,
+    jvm_event_veto=False,
 ):
     """
     The selection shared by applyRegionCatCuts and applyRegionCatCutsByScore.
@@ -376,6 +417,8 @@ def _select(
     njets = varcol("njets")
 
     prod_cat_cut = ak.ones_like(region, dtype="bool")
+    if jvm_event_veto:  # every category, nocat included, as if stage-1 had removed the events
+        prod_cat_cut = prod_cat_cut & _jvm_event_veto_mask(events, year)
 
     # do category cut (see CATEGORIES)
     if category != "nocat":
@@ -430,6 +473,7 @@ def applyRegionCatCuts(
     # So, with this cut we should evaluate only the VBF events.
     vbf_he_ptcut: float | None = None,
     vbf_hf_ptcut: float | None = None,
+    jvm_event_veto: bool = False,  # drop events with a jet in a jet-veto-map region (Run 3)
 ):
     """
     Select the events of one (mass region, production category, jet region).
@@ -455,6 +499,7 @@ def applyRegionCatCuts(
     return _select(
         events, varcol, category, region_name, process, is_vbf,
         do_vbf_filter_study, do_VH_veto, jj_eta_region, njets_selection, year,
+        jvm_event_veto,
     )
 
 
@@ -469,6 +514,7 @@ def applyRegionCatCutsByScore(
     do_VH_veto: bool = False,
     jj_eta_region: str = "all",
     njets_selection: str = "inclusive",
+    jvm_event_veto: bool = False,
 ):
     """
     Apply the same region-level selection as `applyRegionCatCuts`, but assign
@@ -496,6 +542,7 @@ def applyRegionCatCutsByScore(
     return _select(
         events, varcol, category, region_name, process, is_vbf,
         do_vbf_filter_study, do_VH_veto, jj_eta_region, njets_selection, year,
+        jvm_event_veto,
     )
 
 

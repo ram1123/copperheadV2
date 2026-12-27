@@ -84,15 +84,20 @@ Forward (HE/HF) jet treatment and jet-veto-map (JVM) mode — variants:
 | **2b) PU DNN, JVM jet veto**     | JVM: **reject only the jets** in the veto region and keep the event (PuppiMET $p_T$ and $\Sigma E_T$ set to 0 in such events); no JER smearing |
 | -                                | Config: `configs/switches/switches_JetPt25GeV_PUDNN.yaml`                                                   |
 
-**JVM event veto without rerunning stage-1.** Jet-mode stage-1 saves `jvm_has_vetoed_jet` (true if any jet of the event
-is in a vetoed region). `scripts/apply_jvm_event_veto.py` copies the compacted ntuples to the label
-`<label>_JVMEventVeto` without these events; run all later steps with that label. For older jet-mode ntuples without the
-flag it uses `PuppiMET_sumEt == 0`. The copy is almost as large as the input (about 2 TB for 2024 with systematics).
-The ggH BDT training reads `f1_0`: link `f1_0` to `compacted` in the new label. Event mode cannot be turned back into jet mode.
+**JVM event veto (event mode from a jet-mode stage-1).** Jet-mode stage-1 saves `jvm_has_vetoed_jet` (true if any jet of
+the event is in a vetoed region). `modules/selection.py` (`jvm_event_veto=True`, off by default) then rejects these events
+in every category, which gives the event-mode selection from the same ntuples; no copy is made. For ntuples without the
+flag, `PuppiMET_sumEt == 0` is used. Event-mode ntuples cannot be turned back into jet mode.
 
-```bash
-./run_in_pixi.sh default python scripts/apply_jvm_event_veto.py -l <label> -y 2024 --use_gateway   # --dry-run: counts only
-```
+| Step | How to turn it on |
+| ---- | ----------------- |
+| VBF DNN, stage-2, stage-3 (pipeline) | `JVM_EVENT_VETO=1` with `-o <postfix>` containing `JVMEventVeto`; the DNN is trained under `<label>_JVMEventVeto` |
+| Stage-2 directly | `run_stage2_vbf.py --jvm_event_veto --save_postfix <postfix containing JVMEventVeto>` |
+| DNN preprocessing directly | `preprocess_dnn.py --jvm-event-veto --tag <label>_JVMEventVeto` |
+| Data/MC plots, yields | `--jvm-event-veto` with `JVMEventVeto` in the save path / output name |
+| Not supported | ggH stage-2 and BDT, Snakemake, Z-pT weights, calibration |
+
+The scripts stop if the flag and the `JVMEventVeto` tag in the output name do not match.
 
 *Both PU-DNN switches files also turn off the NNLOPS and THU signal weights, which do not change the selection.*
 
