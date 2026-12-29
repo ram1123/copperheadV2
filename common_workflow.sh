@@ -34,7 +34,7 @@ common_defaults() {
 }
 
 parse_common_args() {
-    while getopts ":hc:m:v:y:l:n:b:d:o:r:t:p:i:M:S:w:ksfzZFDV" opt; do
+    while getopts ":hc:m:v:y:l:n:b:d:o:r:t:p:i:M:S:w:ksfzZFDVJ" opt; do
         case "${opt}" in
             h) usage ;;
             c) dataset_yaml="${OPTARG}" ;;
@@ -61,6 +61,7 @@ parse_common_args() {
             F) force_compact="1" ;;
             D) compact_add_dnn_score="1" ;;
             V) do_vbf_filter_study="1" ;;
+            J) JVM_EVENT_VETO="1" ;;
             *) usage ;;
         esac
     done
@@ -70,19 +71,23 @@ parse_common_args() {
         usage
     fi
     save_path="${save_root}/${label}"
-    # JVM_EVENT_VETO=1: event-mode jet-veto selection from the jet-mode stage-1 (modules/selection.py). The
-    # output postfix and the DNN label must carry JVMEventVeto, so the two selections never share a directory.
+    # JVM_EVENT_VETO=1 (or -J): event-mode jet-veto selection from the jet-mode stage-1 (modules/selection.py).
+    # The output postfix, or the label for DNN / Z-pT / calibration outputs (added here), must carry JVMEventVeto,
+    # so the two selections never share a directory.
     jvm_event_veto="${JVM_EVENT_VETO:-0}"
     [[ "${jvm_event_veto}" == [01] ]] || die "JVM_EVENT_VETO must be 0 or 1, got '${jvm_event_veto}'"
     dnn_label="${label}"
     if [[ "${jvm_event_veto}" == "1" ]]; then
+        local jvm_needs_postfix="1"
         case "${mode}" in
-            2|stage2|2p|stage2_plot|3|stage3|23|stage23|dnn|dnn_pre|dnn_train|dnn_hpo|dnn_var_rank) ;;
+            dnn|dnn_pre|dnn_train|dnn_hpo|dnn_var_rank|zpt_fit|zpt_fit0|zpt_fit1|zpt_fit2|zpt_fit12|calib|calib_closure)
+                jvm_needs_postfix="0" ;;  # -o does not name their output directory
+            2|stage2|2p|stage2_plot|3|stage3|23|stage23) ;;
             # stats modes (run_stats_pipeline_VBF.sh): nothing to apply, the cards of this -o already have the veto
             4|5|6|7|8|9|10|11|12|13|14|combine_vbf*|vbf_limit) ;;
-            *) die "JVM_EVENT_VETO=1 is only implemented for the stage-2/3, DNN and stats modes (mode ${mode})" ;;
+            *) die "JVM_EVENT_VETO=1 is only implemented for the stage-2/3, DNN, Z-pT, calibration and stats modes (mode ${mode})" ;;
         esac
-        [[ "${save_postfix}" == *JVMEventVeto* ]] || die "JVM_EVENT_VETO=1 needs -o with JVMEventVeto in it (got '${save_postfix}')"
+        [[ "${jvm_needs_postfix}" == "0" || "${save_postfix}" == *JVMEventVeto* ]] || die "JVM_EVENT_VETO=1 needs -o with JVMEventVeto in it (got '${save_postfix}')"
         dnn_label="${label}_JVMEventVeto"
     fi
     dnn_years_csv="$(join_by "," "${years[@]}")"
@@ -631,6 +636,9 @@ build_calib_cmd() {
     if [[ "${is_mc}" == "1" ]]; then
         cmd+=(--isMC)
     fi
+    if [[ "${jvm_event_veto}" == "1" ]]; then
+        cmd+=(--jvm_event_veto)
+    fi
     while IFS= read -r arg; do
         [[ -n "${arg}" ]] && cmd+=("${arg}")
     done < <(append_gateway_args)
@@ -657,10 +665,15 @@ run_zpt_fit() {
     local year="$1"
     local dy_sample="IncDY_aMCatNLO_PySR07MayV2"
     # local dy_sample="IncDY_aMCatNLO_PySR07MayV2_ShapeNormOnly"
-    local -a cmd0=(python src/copperhead/zpt_rewgt/derive/save_SF_rootFiles.py -l "${label}" -y "${year}" --input_path "${save_path}" -dy_sample "${dy_sample}")
-    local -a cmd1=(python src/copperhead/zpt_rewgt/derive/do_f_test.py -l "${label}" -y "${year}" --dy_sample "${dy_sample}" --nbins "${nbin}" --njet "${njet}" --save_postfix "${save_postfix}" --debug)
-    local -a cmd2=(python src/copperhead/zpt_rewgt/derive/get_polyFit.py -l "${label}" -y "${year}" --dy_sample "${dy_sample}" --njet "${njet}" --save_postfix "${save_postfix}" --input_path "${save_path}")
+    local zpt_label="${label}"  # names the output directory all three steps share
+    [[ "${jvm_event_veto}" == "1" ]] && zpt_label="${label}_JVMEventVeto"
+    local -a cmd0=(python src/copperhead/zpt_rewgt/derive/save_SF_rootFiles.py -l "${zpt_label}" -y "${year}" --input_path "${save_path}" -dy_sample "${dy_sample}")
+    local -a cmd1=(python src/copperhead/zpt_rewgt/derive/do_f_test.py -l "${zpt_label}" -y "${year}" --dy_sample "${dy_sample}" --nbins "${nbin}" --njet "${njet}" --save_postfix "${save_postfix}" --debug)
+    local -a cmd2=(python src/copperhead/zpt_rewgt/derive/get_polyFit.py -l "${zpt_label}" -y "${year}" --dy_sample "${dy_sample}" --njet "${njet}" --save_postfix "${save_postfix}" --input_path "${save_path}")
 
+    if [[ "${jvm_event_veto}" == "1" ]]; then
+        cmd0+=(--jvm_event_veto)
+    fi
     if [[ "${dask_gateway}" == "1" ]]; then
         cmd0+=(--use_gateway)
     fi

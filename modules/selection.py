@@ -239,10 +239,18 @@ def _warn_jvm_fallback():
     )
 
 
-def _jvm_event_veto_mask(events, year):
-    """Pass mask of the JVM event veto: False for events with a jet in a vetoed region."""
+def jvm_event_veto_mask(events, year):
+    """Pass mask of the JVM event veto: False for events with a jet in a vetoed region.
+    events: awkward / dask-awkward array, or pandas / dask DataFrame."""
     if not is_run3(year):
         raise ValueError(f"jvm_event_veto is a Run-3 selection (year={year}).")
+    if hasattr(events, "map_partitions") and hasattr(events, "columns") or isinstance(events, pd.DataFrame):
+        if JVM_FLAG_FIELD in events.columns:
+            return events[JVM_FLAG_FIELD] == False  # noqa: E712 (missing value: event dropped)
+        if JVM_FALLBACK_FIELD in events.columns:
+            _warn_jvm_fallback()
+            return events[JVM_FALLBACK_FIELD].fillna(0) != 0
+        raise KeyError(f"jvm_event_veto needs '{JVM_FLAG_FIELD}' (or '{JVM_FALLBACK_FIELD}'); neither is loaded")
     if JVM_FLAG_FIELD in events.fields:
         return ak.fill_none(events[JVM_FLAG_FIELD] == False, value=False)  # noqa: E712 (awkward)
     if JVM_FALLBACK_FIELD in events.fields:
@@ -418,7 +426,7 @@ def _select(
 
     prod_cat_cut = ak.ones_like(region, dtype="bool")
     if jvm_event_veto:  # every category, nocat included, as if stage-1 had removed the events
-        prod_cat_cut = prod_cat_cut & _jvm_event_veto_mask(events, year)
+        prod_cat_cut = prod_cat_cut & jvm_event_veto_mask(events, year)
 
     # do category cut (see CATEGORIES)
     if category != "nocat":
