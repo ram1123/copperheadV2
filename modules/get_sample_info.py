@@ -8,11 +8,15 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 DATASET_YAML_GLOB = "configs/datasets/dataset_nanoAODv*_run[23].yaml"
 
 
-def _year_block(yaml_file, year):
+def _all_years(yaml_file):
     # not cached: long-lived Dask workers must see edits of the YAML
     with open(yaml_file, "r") as f:
         data = yaml.safe_load(f)
-    return (data.get("years") or {}).get(year) or {}
+    return data.get("years") or {}
+
+
+def _year_block(yaml_file, year):
+    return _all_years(yaml_file).get(year) or {}
 
 
 def _data_block(yaml_file, year):
@@ -128,3 +132,68 @@ def get_sample_info(yaml_file, sample_name, year_key="2022preEE"):
 
     print(f"[Warning] Sample '{sample_name}' not found in year '{year_key}'.")
     return None
+
+
+def list_all_datasets(yaml_file):
+    """
+    Print the DAS name of every dataset (data and MC, all years) in a dataset YAML,
+    one per line after a two-line header. Used to get the sample list for RUCIO requests.
+
+    Entries without a dataset ("None") are skipped.
+
+    Parameters
+    ----------
+    yaml_file : str
+        Path to the dataset YAML, e.g. configs/datasets/dataset_nanoAODv15_run3.yaml.
+
+    Example (from the repository root; tail drops the header)
+    -------
+    python -c "from modules.get_sample_info import list_all_datasets as l; l('configs/datasets/dataset_nanoAODv15_run3.yaml')" | tail -n +3 | sort -u
+    """
+    years = _all_years(yaml_file)
+
+    header = (
+        f"{'Year':10} {'Group':10} {'Sample':29} {'Dataset':150} {'XS_pb/Lumi_pb':>9}"
+    )
+    print(header)
+    print("-" * len(header))
+
+    count = 0
+    for year_key, year_block in years.items():
+        if not isinstance(year_block, dict):
+            continue
+        # if "2017" not in year_key:
+        # continue
+        for process_group, samples in year_block.items():
+            if not isinstance(samples, dict):
+                continue
+
+            for sample_name, info in samples.items():
+                if not isinstance(info, dict):
+                    continue
+
+                datasets = info.get("datasets", [])
+                if isinstance(datasets, str):
+                    datasets = [datasets]
+
+                # Decide what to print in the last column
+                if process_group.lower() == "data":
+                    value = info.get("lumi_pb", "")
+                else:
+                    value = info.get("cross_section_pb", "")
+                for ds in datasets:
+                    if "None" in ds:
+                        continue
+                    count += 1
+                    # logger.debug(f"{year_key:10} {process_group:10} {sample_name:29} {ds:150} {str(value):>9}")
+
+                    # For the RUCIO requests
+                    print(f'{ds}')
+                    # print(f'dy{count}=( $(dasgoclient --query="dataset = {ds}"))')
+                    # print('dy1+=(${dy' + str(count) + '[@]})')
+
+# print("\n-----------------------\n")
+# List all datasets
+# list_all_datasets("./configs/datasets/dataset_nanoAODv15_run2.yaml")
+# list_all_datasets("./configs/datasets/dataset_nanoAODv12_run3.yaml")
+# list_all_datasets("./configs/datasets/dataset_nanoAODv15_run3.yaml")
