@@ -97,8 +97,13 @@ If a stage-1 label was started before the flag existed and resumed after, compac
 | VBF DNN, stage-2, stage-3 (pipeline) | `JVM_EVENT_VETO=1` with `-o <postfix>` containing `JVMEventVeto`; the DNN is trained under `<label>_JVMEventVeto` |
 | Stage-2 directly | `run_stage2_vbf.py --jvm_event_veto --save_postfix <postfix containing JVMEventVeto>` |
 | DNN preprocessing directly | `preprocess_dnn.py --jvm-event-veto --tag <label>_JVMEventVeto` |
+| ggH BDT training, stage-2, stage-3, datacards | `JVM_EVENT_VETO=1 bash stage2_sh.sh <step> <year>`: adds `_JVMEventVeto` to the model name, so to every output and score-edge path |
+| ggH stage-2 directly | `run_stage2.py --jvm_event_veto` with `JVMEventVeto` in `-save` and `--edge_cfg_path` |
+| ggH BDT training directly | `my_trainer_withWeight_gpu.py --jvm-event-veto --name <model>_JVMEventVeto` (submodule `MVA_training/ggH_BDT`) |
+| Transformer training | `train.py` / `hpo.py --jvm-event-veto`, or `"jvm_event_veto": true` in the `ray_train.py` plan, with `JVMEventVeto` in the output directory |
+| Transformer cutoff scan | `cutoff_scan.py --jvm-event-veto --out <dir containing JVMEventVeto>` |
 | Data/MC plots, yields | `--jvm-event-veto` with `JVMEventVeto` in the save path / output name |
-| Not supported | ggH stage-2 and BDT, Snakemake, Z-pT weights, calibration |
+| Not supported | Snakemake, Z-pT weights, calibration |
 
 The scripts stop if the flag and the `JVMEventVeto` tag in the output name do not match.
 

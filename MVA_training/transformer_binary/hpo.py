@@ -16,6 +16,7 @@ import shlex
 
 from MVA_training.transformer_binary import config
 from MVA_training.transformer_binary.folds import YEAR_VOCABULARIES, run_period
+from modules.selection import check_jvm_label
 
 # configs/MVA/transformer_categorizer.yaml: hpo
 SEARCH_SPACE = {name: tuple(spec) for name, spec in config.section("hpo")["search_space"].items()}
@@ -30,7 +31,7 @@ def param_space():
     return {name: make[kind](*args) for name, (kind, *args) in SEARCH_SPACE.items()}
 
 
-def trial(config, stage1, years, cache_dir, out, fold, seed, max_epochs):
+def trial(config, stage1, years, cache_dir, out, fold, seed, max_epochs, jvm_event_veto=False):
     """One Ray Tune trial: a selection run of `fold` with `config` overriding train.DEFAULTS."""
     import torch
     from ray import tune
@@ -42,11 +43,11 @@ def trial(config, stage1, years, cache_dir, out, fold, seed, max_epochs):
     cfg.update(
         stage1=os.path.realpath(stage1), years=list(years), seed=seed, epochs=None, mixed_precision=True,
         n_years=len(YEAR_VOCABULARIES[run_period(years[0])]), max_epochs=max_epochs,
-        selection=train.SELECTION_TAG,
+        selection=train.selection_tag(jvm_event_veto),
     )
     cfg["betas"] = list(cfg["betas"])
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    data = train.load_training_data(stage1, years, cache_dir)
+    data = train.load_training_data(stage1, years, cache_dir, jvm_event_veto)
 
     def report(history, best):
         tune.report({
@@ -69,12 +70,13 @@ def run(args):
     from MVA_training.transformer_binary.train import DEFAULTS, load_training_data, write_json
 
     ray.init()
-    load_training_data(args.stage1, args.years, args.cache_dir)  # build the cache once, before the trials
+    load_training_data(args.stage1, args.years, args.cache_dir, args.jvm_event_veto)  # build the cache once, before the trials
     baseline = {name: DEFAULTS[name] for name in SEARCH_SPACE}
     search = OptunaSearch(metric=METRIC, mode="min", points_to_evaluate=[baseline], seed=args.seed)
     trainable = tune.with_resources(
         tune.with_parameters(trial, stage1=args.stage1, years=args.years, cache_dir=args.cache_dir, out=args.out,
-                             fold=args.fold, seed=args.seed, max_epochs=args.max_epochs),
+                             fold=args.fold, seed=args.seed, max_epochs=args.max_epochs,
+                             jvm_event_veto=args.jvm_event_veto),
         {"cpu": 2, "gpu": args.gpus_per_trial},
     )
     experiment = os.path.join(args.out, "tune")
@@ -119,7 +121,10 @@ def main():
     parser.add_argument("--max-workers", type=int, default=24, help="submit: GPU workers")
     parser.add_argument("--cpus", type=int, default=8)
     parser.add_argument("--ram-gb", type=int, default=32)
+    parser.add_argument("--jvm-event-veto", action="store_true",
+                        help="Run 3: drop events with a jet in a jet-veto-map region; 'JVMEventVeto' must be in --out")
     args = parser.parse_args()
+    check_jvm_label(args.jvm_event_veto, args.out)
     args.out = os.path.abspath(args.out)
     # one run period per study, as train.build_cfg (trial() sizes the year embedding from years[0])
     periods = {run_period(year) for year in args.years}
@@ -135,6 +140,8 @@ def main():
     for name in OPTIONS:
         value = getattr(args, name)
         forwarded += [f"--{name.replace('_', '-')}", ",".join(value) if isinstance(value, list) else str(value)]
+    if args.jvm_event_veto:
+        forwarded.append("--jvm-event-veto")
     submit_job(f"python -m MVA_training.transformer_binary.hpo {shlex.join(forwarded)}", args.max_workers, args.cpus, args.ram_gb)
 
 

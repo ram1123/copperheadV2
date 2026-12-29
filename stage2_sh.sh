@@ -24,6 +24,15 @@ model_name="Run3_10March_020Trials"
 # model_name="Run3_09Mar_HPScan_100Trials"
 # model_name="Run3_09Mar_HPScan_500Trials"
 
+# JVM_EVENT_VETO=1: event-mode jet-veto selection from the jet-mode stage-1 (modules/selection.py) in the BDT
+# training and stage-2. The model name carries JVMEventVeto, and with it every output and score-edge path.
+jvm_args=()
+case "${JVM_EVENT_VETO:-0}" in
+    0) ;;
+    1) model_name+="_JVMEventVeto"; jvm_args=(--jvm_event_veto) ;;
+    *) echo "JVM_EVENT_VETO must be 0 or 1, got '${JVM_EVENT_VETO}'" >&2; exit 1 ;;
+esac
+
 step="${1:-}"
 year="${2:-all}"
 
@@ -74,6 +83,7 @@ print_config() {
     echo "label            : ${label}"
     echo "category         : ${category}"
     echo "model_name       : ${model_name}"
+    echo "JVM event veto   : ${JVM_EVENT_VETO:-0}"
     echo "model_trainYear  : ${model_trainYear}"
     echo "stage2_label     : ${stage2_label}"
     echo "base_path        : ${base_path}"
@@ -122,7 +132,8 @@ if [[ "${step}" == "0" ]]; then
         -load ${stage2_load_path} \
         -param_search ${do_hyperparam_search} \
         --n_trials ${n_trials} \
-        --massDeCorrStrat ${mass_decorrelation_strat}
+        --massDeCorrStrat ${mass_decorrelation_strat} \
+        "${jvm_args[@]}"
 fi
 
 # -----------------------------------------------------
@@ -148,6 +159,7 @@ if [[ "${step}" == "1" || "${step}" == "all" ]]; then
                 --model_name ${model_name} \
                 --model_trainYear ${model_trainYear} \
                 --mva_base_path ${mva_base_path} \
+                "${jvm_args[@]}" \
                 --edge_cfg_path "${save_path}/${stage2_label}" \
                 # --do_jecUnc # FIXME: make do_jecUnc optional
         fi
@@ -226,6 +238,7 @@ if [[ "${step}" == "4" || "${step}" == "all" ]]; then
                 --model_name ${model_name} \
                 --model_trainYear ${model_trainYear} \
                 --mva_base_path ${mva_base_path} \
+                "${jvm_args[@]}" \
                 --edge_cfg_path "${save_path}/${stage2_label}"
         fi
     done
@@ -279,6 +292,7 @@ if [[ "${step}" == "6" || "${step}" == "all" ]]; then
                 --model_name ${model_name} \
                 --model_trainYear ${model_trainYear} \
                 --mva_base_path ${mva_base_path} \
+                "${jvm_args[@]}" \
                 --edge_cfg_path "${edge_save_path}/${stage2_label}" \
                 --do_6p7
         fi
