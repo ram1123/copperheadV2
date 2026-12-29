@@ -101,6 +101,10 @@ One Ray task, and one GPU, per job:
   0.95/0.999, wd 0.01), 3 encoder layers, 8 heads, embed dim 128, dropout 0.1, mixed precision, gradient clip 1.0. The
   learning rate is constant, then decays geometrically to 1% over the last 30% of the epochs, so in practice only in
   the refit. For a plumbing test: `{"max_epochs": 3, "patience": 1}`.
+* `"jvm_event_veto": true` (Run 3, default false) drops events with a jet in a jet-veto-map region, for jet-mode
+  stage-1 ntuples; `out` must then contain `JVMEventVeto`. The data cache and run config are separate from those
+  without the veto. `train.py`, `hpo.py` and `cutoff_scan.py` take `--jvm-event-veto`. Scoring needs no option: it
+  scores every event and keeps the flag column.
 * Extra entries of the same fold with other seeds measure the seed spread.
 
 ## 3. Train

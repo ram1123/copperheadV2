@@ -15,6 +15,7 @@ from tqdm import tqdm
 from cli.common_argparser import build_common_parser
 from modules.dask_utils import close_dask_client, get_dask_client
 from modules.job_status import JobStatus
+from modules.selection import JVM_FALLBACK_FIELD, JVM_FLAG_FIELD
 from modules.utils import logger
 from run_stage2_vbf import (
     DNNWrapper,
@@ -138,8 +139,28 @@ def group_parquet_files(file_infos, target_n_final_files):
     return groups
 
 
-def write_compacted_group(idx, group_files, compacted_path):
-    group_rows = sum(rows for _, rows, _ in group_files)
+def has_mixed_jvm_flag(sample, file_infos):
+    """True if only some stage-1 chunks have the JVM flag (label resumed after the flag was added)."""
+    n_flag = sum(has_flag for *_, has_flag in file_infos)
+    mixed = 0 < n_flag < len(file_infos)
+    if mixed:
+        logger.warning(
+            f"[{sample}] {len(file_infos) - n_flag} of {len(file_infos)} files have no '{JVM_FLAG_FIELD}': "
+            f"filling it with {JVM_FALLBACK_FIELD} == 0"
+        )
+    return mixed
+
+
+def fill_jvm_flag(events):
+    """Add the JVM flag to a chunk made before it existed: jet-mode stage-1 set PuppiMET to 0 in those events."""
+    if JVM_FLAG_FIELD in events.fields:
+        return events
+    flag = ak.without_parameters(ak.fill_none(events[JVM_FALLBACK_FIELD] == 0, False))
+    return ak.with_field(events, flag, JVM_FLAG_FIELD)
+
+
+def write_compacted_group(idx, group_files, compacted_path, fill_flag=False):
+    group_rows = sum(rows for _, rows, *_ in group_files)
     output_path = os.path.join(compacted_path, f"part{idx}.parquet")
     logger.debug(
         "Writing compacted part %s with %s input files and %s rows to %s",
@@ -148,7 +169,9 @@ def write_compacted_group(idx, group_files, compacted_path):
         group_rows,
         output_path,
     )
-    arrays = [ak.from_parquet(path) for path, _, _ in group_files]
+    arrays = [ak.from_parquet(path) for path, *_ in group_files]
+    if fill_flag:  # chunks with and without the column can't be stored together
+        arrays = [fill_jvm_flag(events) for events in arrays]
     events = arrays[0] if len(arrays) == 1 else ak.concatenate(arrays)
     ak.to_parquet(events, output_path)
     return idx, len(group_files), group_rows, output_path
@@ -162,11 +185,11 @@ DEFAULT_TARGET_MB_PER_FILE = 250.0
 
 
 def _get_file_rows_and_bytes(path):
-    """Return (path, num_rows, total_uncompressed_bytes) from parquet metadata,
+    """Return (path, num_rows, total_uncompressed_bytes, has the JVM flag column) from parquet metadata,
     without reading the actual column data."""
     meta = pq.ParquetFile(path).metadata
     total_bytes = sum(meta.row_group(i).total_byte_size for i in range(meta.num_row_groups))
-    return path, meta.num_rows, total_bytes
+    return path, meta.num_rows, total_bytes, JVM_FLAG_FIELD in meta.schema.to_arrow_schema().names
 
 
 def ensure_compacted(
@@ -212,8 +235,8 @@ def ensure_compacted(
     else:
         futures = client.map(_get_file_rows_and_bytes, parquet_files)
         file_infos = client.gather(futures)
-    total_rows = sum(rows for _, rows, _ in file_infos)
-    total_bytes = sum(nbytes for _, _, nbytes in file_infos)
+    total_rows = sum(rows for _, rows, *_ in file_infos)
+    total_bytes = sum(nbytes for _, _, nbytes, _ in file_infos)
 
     if total_rows == 0:
         logger.warning(f"[{sample}] no rows found in parquet files under {orig_path}, skipping")
@@ -229,12 +252,13 @@ def ensure_compacted(
         max(1, math.ceil(total_rows / max_num_of_rows)),
     )
     grouped_files = group_parquet_files(file_infos, target_n_final_files)
+    fill_flag = has_mixed_jvm_flag(sample, file_infos)
 
     os.makedirs(compacted_path, exist_ok=True)
     if client is None:
         n_workers_note = "sequentially, no Dask client"
         results = [
-            write_compacted_group(idx, group_files, compacted_path)
+            write_compacted_group(idx, group_files, compacted_path, fill_flag)
             for idx, group_files in enumerate(grouped_files)
         ]
     else:
@@ -246,6 +270,7 @@ def ensure_compacted(
                 idx,
                 group_files,
                 compacted_path,
+                fill_flag,
                 pure=False, # Since it performs I/O, do not optimize it away as a reusable pure computation.
             )
             for idx, group_files in enumerate(grouped_files)
@@ -354,7 +379,7 @@ def ensure_compacted_scaled(
 
     t_run_start = time.perf_counter()
 
-    # Fetch (path, num_rows, num_bytes) for every file across every pending
+    # Fetch (path, num_rows, num_bytes, has JVM flag) for every file across every pending
     # sample in a single round trip instead of one per sample.
     all_files = [
         path
@@ -366,13 +391,13 @@ def ensure_compacted_scaled(
     else:
         futures = client.map(_get_file_rows_and_bytes, all_files)
         file_infos = client.gather(futures)
-    rows_bytes_by_path = {path: (rows, nbytes) for path, rows, nbytes in file_infos}
+    rows_bytes_by_path = {path: info for path, *info in file_infos}
 
-    write_jobs = []  # (sample, compacted_path, idx, group_files)
+    write_jobs = []  # (sample, compacted_path, idx, group_files, fill_flag)
     for sample, (compacted_path, parquet_files) in pending_samples.items():
         file_infos_sample = [(path, *rows_bytes_by_path[path]) for path in parquet_files]
-        total_rows = sum(rows for _, rows, _ in file_infos_sample)
-        total_bytes = sum(nbytes for _, _, nbytes in file_infos_sample)
+        total_rows = sum(rows for _, rows, *_ in file_infos_sample)
+        total_bytes = sum(nbytes for _, _, nbytes, _ in file_infos_sample)
 
         if total_rows == 0:
             logger.warning(f"No rows found in parquet files for sample {sample}. Skipping.")
@@ -399,9 +424,10 @@ def ensure_compacted_scaled(
             sample,
         )
         grouped_files = group_parquet_files(file_infos_sample, target_n_final_files)
+        fill_flag = has_mixed_jvm_flag(sample, file_infos_sample)
         os.makedirs(compacted_path, exist_ok=True)
         for idx, group_files in enumerate(grouped_files):
-            write_jobs.append((sample, compacted_path, idx, group_files))
+            write_jobs.append((sample, compacted_path, idx, group_files, fill_flag))
 
     if not write_jobs:
         logger.info("No compaction groups to write.")
@@ -417,11 +443,11 @@ def ensure_compacted_scaled(
     failed_samples = {}
     if client is None:
         logger.warning("No Dask client provided; writing compacted datasets sequentially")
-        for sample, compacted_path, idx, group_files in tqdm(write_jobs, desc="Compacting"):
+        for sample, compacted_path, idx, group_files, fill_flag in tqdm(write_jobs, desc="Compacting"):
             if sample in failed_samples:
                 continue
             try:
-                result = write_compacted_group(idx, group_files, compacted_path)
+                result = write_compacted_group(idx, group_files, compacted_path, fill_flag)
             except Exception as exc:
                 failed_samples[sample] = exc
             else:
@@ -437,10 +463,11 @@ def ensure_compacted_scaled(
                     idx,
                     group_files,
                     compacted_path,
+                    fill_flag,
                     pure=False,  # performs I/O; do not optimize away as a reusable pure computation.
                 ),
             )
-            for sample, compacted_path, idx, group_files in write_jobs
+            for sample, compacted_path, idx, group_files, fill_flag in write_jobs
         ]
         wait([future for _, future in submissions])
         for sample, future in submissions:

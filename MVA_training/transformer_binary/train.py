@@ -24,10 +24,11 @@ import time
 import numpy as np
 import torch
 
-from MVA_training.transformer_binary.features import SELECTION_TAG, load_signal
+from MVA_training.transformer_binary.features import load_signal, selection_tag
 from MVA_training.transformer_binary import config
 from MVA_training.transformer_binary.folds import YEAR_VOCABULARIES, inner_validation_mask, run_period
 from MVA_training.transformer_binary.model import BinaryHmumuTransformer
+from modules.selection import check_jvm_label
 from modules.utils import logger
 
 DEFAULTS = dict(config.section("training"))  # configs/MVA/transformer_categorizer.yaml: training
@@ -52,15 +53,15 @@ def write_json(obj, path):
 # ---------------------------------------------------------------------------- data
 
 
-def load_training_data(stage1, years, cache_dir):
-    """All selected signal events of `years`, cached as one .npz per (stage1, years, SELECTION_TAG)."""
-    key = hashlib.sha1(f"{os.path.realpath(stage1)}|{','.join(years)}|{SELECTION_TAG}".encode()).hexdigest()[:12]
+def load_training_data(stage1, years, cache_dir, jvm_event_veto=False):
+    """All selected signal events of `years`, cached as one .npz per (stage1, years, selection_tag)."""
+    key = hashlib.sha1(f"{os.path.realpath(stage1)}|{','.join(years)}|{selection_tag(jvm_event_veto)}".encode()).hexdigest()[:12]
     cache = os.path.join(cache_dir, f"signal_{key}.npz")
     if os.path.exists(cache):
         with np.load(cache, allow_pickle=False) as stored:
             return {name: stored[name] for name in stored.files}
     logger.info(f"Building training-data cache {cache} from {stage1} for {years}")
-    data = load_signal(stage1, years)
+    data = load_signal(stage1, years, jvm_event_veto=jvm_event_veto)
     os.makedirs(cache_dir, exist_ok=True)
     tmp = f"{cache}.tmp{os.getpid()}.npz"
     np.savez(tmp, **data)
@@ -271,7 +272,7 @@ def build_cfg(args):
     cfg.update(
         stage1=os.path.realpath(args.stage1), years=list(args.years), seed=args.seed, epochs=args.epochs,
         mixed_precision=not args.no_mixed_precision, n_years=len(YEAR_VOCABULARIES[periods.pop()]),
-        selection=SELECTION_TAG,
+        selection=selection_tag(args.jvm_event_veto),
     )
     cfg["betas"] = list(cfg["betas"])
     return cfg
@@ -289,13 +290,16 @@ def main():
     parser.add_argument("--out", required=True)
     parser.add_argument("--cache-dir", default=None, help="default: <out>/../data_cache")
     parser.add_argument("--no-mixed-precision", action="store_true")
+    parser.add_argument("--jvm-event-veto", action="store_true",
+                        help="Run 3: drop events with a jet in a jet-veto-map region; 'JVMEventVeto' must be in --out")
     args = parser.parse_args()
     if args.stage == "refit" and not args.epochs:
         parser.error("--stage refit needs --epochs")
+    check_jvm_label(args.jvm_event_veto, args.out)
 
     cfg = build_cfg(args)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    data = load_training_data(args.stage1, args.years, args.cache_dir or os.path.join(os.path.dirname(os.path.abspath(args.out)), "data_cache"))
+    data = load_training_data(args.stage1, args.years, args.cache_dir or os.path.join(os.path.dirname(os.path.abspath(args.out)), "data_cache"), args.jvm_event_veto)
     summary = train_fold(data, args.fold, args.stage, args.out, cfg, device)
     logger.info(json.dumps({k: v for k, v in summary.items() if k not in ("history", "cfg")}))
 

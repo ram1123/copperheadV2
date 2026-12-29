@@ -24,6 +24,15 @@ model_name="Run3_10March_020Trials"
 # model_name="Run3_09Mar_HPScan_100Trials"
 # model_name="Run3_09Mar_HPScan_500Trials"
 
+# JVM_EVENT_VETO=1: event-mode jet-veto selection from the jet-mode stage-1 (modules/selection.py) in the BDT
+# training and stage-2. The model name carries JVMEventVeto, and with it every output and score-edge path.
+jvm_args=()
+case "${JVM_EVENT_VETO:-0}" in
+    0) ;;
+    1) model_name+="_JVMEventVeto"; jvm_args=(--jvm_event_veto) ;;
+    *) echo "JVM_EVENT_VETO must be 0 or 1, got '${JVM_EVENT_VETO}'" >&2; exit 1 ;;
+esac
+
 step="${1:-}"
 year="${2:-all}"
 
@@ -43,11 +52,20 @@ stage2_save_path="${base_path}/${label}/${stage2_label}/stage2_output"
 mva_base_path="${PWD}"
 
 # all_years=(2022preEE 2022postEE 2023 2023BPix 2024 all)
-all_years=(2022preEE 2022postEE 2023 2023BPix 2024)
+all_years=(2022preEE 2022postEE 2023 2023BPix 2024 2025 2026)
 # all_years=(all)
 
 if [[ "${year}" == "all" ]]; then
-    years=("${all_years[@]}")
+    # a label holds one NanoAOD version, so only some years: v12 = 2022-2023, v15 = 2024-2026
+    years=()
+    for y in "${all_years[@]}"; do
+        if [[ -d "${stage2_load_path}/${y}/f1_0" ]]; then
+            years+=("${y}")
+        else
+            echo "WARNING: skipping ${y}, no ${stage2_load_path}/${y}/f1_0" >&2
+        fi
+    done
+    [[ ${#years[@]} -gt 0 ]] || { echo "ERROR: no year with stage-1 output in ${stage2_load_path}" >&2; exit 1; }
 else
     years=("${year}")
 fi
@@ -74,6 +92,7 @@ print_config() {
     echo "label            : ${label}"
     echo "category         : ${category}"
     echo "model_name       : ${model_name}"
+    echo "JVM event veto   : ${JVM_EVENT_VETO:-0}"
     echo "model_trainYear  : ${model_trainYear}"
     echo "stage2_label     : ${stage2_label}"
     echo "base_path        : ${base_path}"
@@ -122,7 +141,8 @@ if [[ "${step}" == "0" ]]; then
         -load ${stage2_load_path} \
         -param_search ${do_hyperparam_search} \
         --n_trials ${n_trials} \
-        --massDeCorrStrat ${mass_decorrelation_strat}
+        --massDeCorrStrat ${mass_decorrelation_strat} \
+        "${jvm_args[@]}"
 fi
 
 # -----------------------------------------------------
@@ -148,6 +168,7 @@ if [[ "${step}" == "1" || "${step}" == "all" ]]; then
                 --model_name ${model_name} \
                 --model_trainYear ${model_trainYear} \
                 --mva_base_path ${mva_base_path} \
+                "${jvm_args[@]}" \
                 --edge_cfg_path "${save_path}/${stage2_label}" \
                 # --do_jecUnc # FIXME: make do_jecUnc optional
         fi
@@ -213,7 +234,7 @@ if [[ "${step}" == "4" || "${step}" == "all" ]]; then
 
     for year_i in "${years[@]}"; do
         print_box "Step 4: Run stage2 again to save BDT score + sub-category (${year_i})"
-        sample_l="data ggh vbf dy tt ww wz"
+        sample_l="data ggh vbf dy tt st ewk ww wz zz other"
 
         if [[ "${year_i}" != "all" ]]; then
             python run_stage2.py \
@@ -226,6 +247,7 @@ if [[ "${step}" == "4" || "${step}" == "all" ]]; then
                 --model_name ${model_name} \
                 --model_trainYear ${model_trainYear} \
                 --mva_base_path ${mva_base_path} \
+                "${jvm_args[@]}" \
                 --edge_cfg_path "${save_path}/${stage2_label}"
         fi
     done
@@ -237,7 +259,7 @@ fi
 if [[ "${step}" == "5" || "${step}" == "all" ]]; then
     for year_i in "${years[@]}"; do
         print_box "Step 5(a): Obtain the BDT score plot (${year_i})"
-        sample_l="data ggh vbf dy tt ww wz"
+        sample_l="data ggh vbf dy tt st ewk ww wz zz other"
         save_path="output/bdt_${model_name}_${model_trainYear}/ggH/categorization/plots/${year_i}"
         region="h-sidebands"
         mkdir -p "${save_path}"
@@ -265,7 +287,7 @@ if [[ "${step}" == "6" || "${step}" == "all" ]]; then
         mkdir -p "${plot_save_path}"
 
         print_box "Step 6: Prepare extra validation inputs (${year_i})"
-        sample_l="ggh vbf dy tt ww wz"
+        sample_l="ggh vbf dy tt st ewk ww wz zz other"
 
         if [[ "${year_i}" != "all" ]]; then
             # Stage-2 doesn't accept the year == all option.
@@ -279,6 +301,7 @@ if [[ "${step}" == "6" || "${step}" == "all" ]]; then
                 --model_name ${model_name} \
                 --model_trainYear ${model_trainYear} \
                 --mva_base_path ${mva_base_path} \
+                "${jvm_args[@]}" \
                 --edge_cfg_path "${edge_save_path}/${stage2_label}" \
                 --do_6p7
         fi

@@ -56,6 +56,11 @@ with_variations: false
 # stage2_plot/stage3 at a stage-2 output from an earlier day, or when resuming a run on a later day.
 save_postfix: ""
 
+# JVM event veto (Run 3): drop events with a jet in a jet-veto-map region, from jet-mode stage-1. Applies to the
+# plots, Z-pT, mass calibration, VBF DNN and stage-2/3; stage-1 is untouched. Adds _JVMEventVeto to save_postfix,
+# dnn_model_label (that DNN must exist), the plot / Z-pT / calibration directories and state|logs/<run_tag>.
+jvm_event_veto: false
+
 # Dijet |eta| phase space for stage2 / stage2_plot / stage3 (JJ_ETA_REGION): "all" or one of
 # modules/selection.py's PAIR_JJ_ETA_REGIONS (jj_both_central, jj_non_central, ...). Also selects the
 # DNN model dir <years>_h-peak_vbf_<jj_eta_region>. Non-"all" regions get their own state/log names.

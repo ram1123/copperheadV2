@@ -5,6 +5,7 @@ import sys
 import time
 import json
 import subprocess
+import glob
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -18,6 +19,7 @@ dask.config.set(scheduler="threads")  # or "single-threaded", "processes"
 
 from dask import delayed
 import dask.dataframe as dd
+import pyarrow.parquet as pq
 import awkward as ak
 
 from datetime import datetime
@@ -26,6 +28,8 @@ import correctionlib
 
 import logging
 from modules.utils import logger
+from modules import selection
+from modules.stage1_checks import check_jvm_event_veto
 from modules.trials import get_stage1_path
 from modules.dask_utils import get_dask_client
 from modules.dask_utils import close_dask_client
@@ -133,7 +137,26 @@ def _build_fixcat_subprocess_argv(args, year, cat_name):
         argv.append("--ifbinned")
     if args.isMC:
         argv.append("--isMC")
+    if args.jvm_event_veto:  # sets the output and skim directories too
+        argv.append("--jvm_event_veto")
     return argv
+
+
+def build_zpeak_skim(input_dataset, skim_path, year, jvm_event_veto=False):
+    """Write the Z-peak events (muon columns only) of the stage-1 files to skim_path."""
+    fields = list(CONFIG["fields_with_errors"])
+    jvm_fields = []
+    if jvm_event_veto:
+        files = sorted(glob.glob(input_dataset))
+        sample_dirs = {str(Path(f).parents[1]) for f in files}
+        check_jvm_event_veto({os.path.basename(d): d for d in sample_dirs})
+        names = pq.read_schema(files[0]).names
+        jvm_fields = [f for f in selection.JVM_FIELDS if f in names][:1]
+    ddf = dd.read_parquet(input_dataset)[fields + jvm_fields]
+    ddf = ddf[(ddf["dimuon_mass"] > CONFIG["zcr_filter_range"][0]) & (ddf["dimuon_mass"] < CONFIG["zcr_filter_range"][1])]
+    if jvm_event_veto:
+        ddf = ddf[selection.jvm_event_veto_mask(ddf, year)][fields]
+    ddf.to_parquet(skim_path, write_index=False, overwrite=True)
 
 
 def run_step1_categories_isolated(args, year, ddf, output_dir, skim_dir):
@@ -367,6 +390,11 @@ def main():
         action="store_true",
         help="Run without creating a Dask client (use default scheduler)",
     )
+    parser.add_argument(
+        "--jvm_event_veto",
+        action="store_true",
+        help="Drop events with a jet in a jet-veto-map region (Run 3, jet-mode stage-1); output under <label>_JVMEventVeto",
+    )
     # which steps to run
     parser.add_argument(
         "--steps",
@@ -401,6 +429,9 @@ def main():
     logger.info(f"Using LOAD_PATH: {LOAD_PATH}")
 
     dir_tag = LOAD_PATH.split("/")[-4] # Fetch the label from the path
+    if args.jvm_event_veto:  # own directory: the Z-peak skim below is cached per dir_tag
+        dir_tag += f"_{selection.JVM_LABEL_TAG}"
+    selection.check_jvm_label(args.jvm_event_veto, dir_tag)
     logger.info(f"output dir_tag: {dir_tag}")
 
     client = None  # IMPORTANT
@@ -492,9 +523,7 @@ def main():
         else:
             logger.info("Building Z-peak skim...")
             with timed("compute df_computed for step1"):
-                ddf = dd.read_parquet(INPUT_DATASET)[CONFIG["fields_with_errors"]]
-                ddf = ddf[(ddf["dimuon_mass"] > CONFIG["zcr_filter_range"][0]) & (ddf["dimuon_mass"] < CONFIG["zcr_filter_range"][1])]
-                ddf.to_parquet(skim_path, write_index=False, overwrite=True)
+                build_zpeak_skim(INPUT_DATASET, skim_path, year, args.jvm_event_veto)
                 ddf = dd.read_parquet(skim_path)
 
         if not args.closure_test:
