@@ -2,7 +2,8 @@
 ggH stage-2: apply the ggH selection (modules/selection.py) to stage-1 f1_0, evaluate the BDT and save the events with
 their score and sub-category for the score-edge derivation, stage-3 and the datacards. Usually run by stage2_sh.sh.
 
-Usage, from the repo root (JVM event veto, Run 3: add --jvm_event_veto; JVMEventVeto must be in -save and --edge_cfg_path):
+Usage, from the repo root (JVM event veto, Run 3: add --jvm_event_veto; JVMEventVeto must be in -save and --edge_cfg_path).
+Backgrounds (validation plots and tables only) are the nominal processes of --sample_config:
   python run_stage2.py -load <stage1_output> -save <stage2_output> --samples data ggh vbf dy -cat ggh --fraction 1.0 \
       --year 2024 --model_name <model> --model_trainYear all --mva_base_path . --edge_cfg_path <dir of BDT_edges.yaml>
 """
@@ -23,6 +24,7 @@ import sys
 import json
 # from modules.utils import removeForwardJets, fromPdDftoAkZip
 from modules.selection import applyRegionCatCuts, check_jvm_label
+from modules.sample_config import get_sample_dict
 from modules.stage1_checks import check_stage1_dir
 import time
 from modules.utils import logger
@@ -83,7 +85,7 @@ def prepare_features(events, features, variation="nominal"):
             logger.info(f"Variable {trf} not found in training dataframe!")
     return features_var
 
-def process4gghCategory(events: ak.Record, edge_cfg_path:str, year:str, model_trainYear:str, model_name:str, wgt_unc_fields=[], jec_unc_fields=[], do_6p7=False, model_base_path=".", jvm_event_veto=False) -> ak.Record:
+def process4gghCategory(events: ak.Record, edge_cfg_path:str, year:str, model_trainYear:str, model_name:str, wgt_unc_fields=[], jec_unc_fields=[], do_6p7=False, model_base_path=".", jvm_event_veto=False, process="", dy_stitching=False) -> ak.Record:
     """
     Takes the given stage1 output, runs MVA, and returns a new 
     ak.Record with MVA score + relevant info from stage1 output
@@ -216,7 +218,8 @@ def process4gghCategory(events: ak.Record, edge_cfg_path:str, year:str, model_tr
         events,
         category="ggh",
         region_name="signal",
-        process="",  # only used by the DY VBF-filter cut, which is off here
+        process=process,  # only used by the DY VBF-filter cut
+        do_vbf_filter_study=dy_stitching,
         variation="nominal",
         year=year,
         jvm_event_veto=jvm_event_veto,
@@ -347,20 +350,47 @@ def process4gghCategory(events: ak.Record, edge_cfg_path:str, year:str, model_tr
         processed_events["wgt_l1prefiring_down"] = ak.ones_like(wgt_nominal)*wgt_nominal # make copy of wgt nominal just ones_like doesn't work
     return processed_events
 
-def getOtherSamples(load_path):
-    otherMC_samples = [
-        "www",
-        "wwz",
-        "wzz",
-        "zzz",
-    ]
-    glob_l = []
-    for mc_name in otherMC_samples:
-        glob_path = load_path+f"/{mc_name}/*/*.parquet"
-        glob_out = glob.glob(glob_path)
-        logger.info(f"{mc_name} glob_out: {len(glob_out)}")
-        glob_l += glob_out
-    return glob_l
+# --samples name -> (samples.yaml background group, process-name prefix)
+BACKGROUND_GROUPS = {
+    "dy": ("DY", ""), "ewk": ("EWK", ""), "tt": ("TT", ""), "st": ("ST", ""),
+    "ww": ("VV", "ww"), "wz": ("VV", "wz"), "zz": ("VV", "zz"), "other": ("VVV", ""),
+}
+
+
+def background_files(sample, year, load_path, sample_config):
+    """
+    {process: files} of the nominal background processes in sample_config, so that no alternative or
+    overlapping sample is added. "dy" includes the VBF-filter sample if it is there (overlap: is_stitched_dy).
+    """
+    sample = sample.lower()
+    group, prefix = BACKGROUND_GROUPS[sample]
+    groups = get_sample_dict(sample_config, "background", year, ["DY", "DYVBF"] if sample == "dy" else [group])
+    found = {}
+    for name, processes in groups.items():
+        for process in (p for p in processes if p.startswith(prefix)):
+            files = sorted(glob.glob(f"{load_path}/{process}/*/*.parquet"))
+            if files:
+                found[process] = files
+            elif name == "DY":  # without it DY would be incomplete, not just less precise
+                raise FileNotFoundError(f"No parquet file for {process} in {load_path} ({sample_config})")
+            else:
+                logger.warning(f"No parquet file for {process} in {load_path}")
+    if not found and sample != "other":
+        raise FileNotFoundError(f"--samples {sample}: none of its processes is in {load_path} ({sample_config})")
+    logger.info(f"[Sample] {sample}: { {p: len(f) for p, f in found.items()} }")
+    return found
+
+
+def remove_old_parts(save_dir, sample):
+    """Delete this background's part files of an earlier run: with fewer parts now, the plots would add the rest."""
+    for path in glob.glob(f"{save_dir}/processed_events_bkgMC_{sample.lower()}_[0-9]*.parquet"):
+        os.remove(path)
+
+
+def is_stitched_dy(processes):
+    """True if DY has the VBF-filter sample: then modules/selection.py cuts the overlap on gjj_mass."""
+    return any("dy_vbf_filter" in p.lower() for p in processes)
+
 
 def applyUpDown(variation_base_l: list):
     """
@@ -493,6 +523,12 @@ if __name__ == "__main__":
     help="path were stage2 output is saved",
     )
     parser.add_argument(
+    "--sample_config",
+    dest="sample_config",
+    default="configs/samples/samples_DY105.yaml",
+    help="YAML with the nominal background processes per year (Run-3 DY: M-105To160 + VBF filter)",
+    )
+    parser.add_argument(
     "--jvm_event_veto",
     dest="jvm_event_veto",
     default=False,
@@ -551,6 +587,7 @@ if __name__ == "__main__":
     mva_base_path = args.mva_base_path
     for sample in args.samples:
         logger.info(f"sample: {sample}")
+        is_signal_MC = False  # per sample: backgrounds after a signal must not be processed as signal
         if sample.lower() == "data":
             full_load_path = load_path+f"/data_*/*/*.parquet" # original
             # altering to match copperheadV1's stasge1 output to work with copperheadV2
@@ -568,34 +605,12 @@ if __name__ == "__main__":
             # vbf_powheg_herwig (PS-alternative sample) must not be added to the nominal VBF signal
             full_load_path = [f for f in glob.glob(load_path+f"/vbf_powheg*/*/*.parquet") if "/vbf_powheg_herwig/" not in f]
             is_signal_MC = True
-        elif sample.lower() == "dy":
-            # full_load_path = load_path+f"/dy_*/*/*.parquet"
-            # if args.do_6p7:
-            #     full_load_path = load_path+f"/dy_M-100To200_MiNNLO/*/*.parquet" # we don't need incl DY
-            # else:
-                # full_load_path = load_path+f"/dy_*MiNNLO/*/*.parquet"
-            if args.year == "2024":
-                full_load_path = load_path+f"/dyTo2Mu_M-50_aMCatNLO/*/*.parquet"
-            else:
-                full_load_path = load_path+f"/dy*incl*/*/*.parquet"
-            logger.info(f"[Sample] DY full_load_path: {full_load_path}")
-        elif sample.lower() == "ewk":
-            # full_load_path = load_path+f"/ewk_lljj_mll50_mjj120/*/*.parquet"
-            full_load_path = load_path+f"/ewk_*/*/*.parquet"
-            
-        elif sample.lower() == "tt":
-            full_load_path = load_path+f"/ttjets*/*/*.parquet"
-        elif sample.lower() == "st":
-            full_load_path = load_path+f"/st_t*/*/*.parquet"
-        elif sample.lower() == "ww":
-            full_load_path = load_path+f"/ww_*/*/*.parquet"
-        elif sample.lower() == "wz":
-            full_load_path = load_path+f"/wz_*/*/*.parquet"
-        elif sample.lower() == "zz":
-            full_load_path = load_path+f"/zz*/*/*.parquet"
-        elif sample.lower() == "other": # get a glob list of other mc samples
-            full_load_path = getOtherSamples(load_path) # returns a list
-            if len(full_load_path) ==0: continue
+        elif sample.lower() in BACKGROUND_GROUPS:
+            bkg_files = background_files(sample, args.year, load_path, args.sample_config)
+            remove_old_parts(f"{args.save_path}{'ForFig6_7' if args.do_6p7 else ''}/{args.year}", sample)
+            if sample.lower() == "other" and not bkg_files:
+                continue
+            full_load_path = [f for files in bkg_files.values() for f in files]
         else:
             logger.info(f"[Sample] unsupported sample!")
             raise ValueError
@@ -620,14 +635,21 @@ if __name__ == "__main__":
             n_part_target = 2
         else:
             n_part_target = 1
-        filelist_l = split_into_n_parts(filelist_big, n_part_target)
+        if sample.lower() == "dy":  # one process per part: the overlap cut depends on the process
+            dy_stitching = is_stitched_dy(bkg_files)
+            parts = [(process, part) for process, files in bkg_files.items()
+                     for part in split_into_n_parts(files, n_part_target) if part]
+        else:
+            dy_stitching = False
+            parts = [("", part) for part in split_into_n_parts(filelist_big, n_part_target)]
+        filelist_l = [part for _, part in parts]
         logger.info(f"[Sample] sample: {sample}")
         logger.info(f"[Sample] len(filelist_l): {len(filelist_l)}")
         # logger.info(f"filelist_l: {filelist_l}")
         n_partitions = len(filelist_l)
         for partition_idx in range(n_partitions):
         # for partition_idx in range(len(filelist_l)):
-            filelist = filelist_l[partition_idx]
+            process, filelist = parts[partition_idx]
             # events = dak.from_parquet(full_load_path)
             events = dak.from_parquet(filelist)
             # logger.info(f"events.fields: {events.fields}")
@@ -685,7 +707,8 @@ if __name__ == "__main__":
                     del processed_events_l
                 else:
                     logger.warning(f"[partition_idx:{partition_idx}] This is 3rd call of process4gghCategory")
-                    processed_events = process4gghCategory(events, args.edge_cfg_path, args.year, args.model_trainYear, args.model_name, do_6p7=args.do_6p7, model_base_path=mva_base_path, jvm_event_veto=args.jvm_event_veto)
+                    processed_events = process4gghCategory(events, args.edge_cfg_path, args.year, args.model_trainYear, args.model_name, do_6p7=args.do_6p7, model_base_path=mva_base_path, jvm_event_veto=args.jvm_event_veto,
+                                                           process=process, dy_stitching=dy_stitching)
             elif category == "vbf":
                 raise ValueError("run_stage2.py is ggH only; use run_stage2_vbf.py for the VBF category")
             else: 

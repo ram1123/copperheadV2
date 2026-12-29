@@ -225,7 +225,7 @@ if [[ "${step}" == "4" || "${step}" == "all" ]]; then
 
     for year_i in "${years[@]}"; do
         print_box "Step 4: Run stage2 again to save BDT score + sub-category (${year_i})"
-        sample_l="data ggh vbf dy tt ww wz"
+        sample_l="data ggh vbf dy tt st ewk ww wz zz other"
 
         if [[ "${year_i}" != "all" ]]; then
             python run_stage2.py \
@@ -250,7 +250,7 @@ fi
 if [[ "${step}" == "5" || "${step}" == "all" ]]; then
     for year_i in "${years[@]}"; do
         print_box "Step 5(a): Obtain the BDT score plot (${year_i})"
-        sample_l="data ggh vbf dy tt ww wz"
+        sample_l="data ggh vbf dy tt st ewk ww wz zz other"
         save_path="output/bdt_${model_name}_${model_trainYear}/ggH/categorization/plots/${year_i}"
         region="h-sidebands"
         mkdir -p "${save_path}"
@@ -278,7 +278,7 @@ if [[ "${step}" == "6" || "${step}" == "all" ]]; then
         mkdir -p "${plot_save_path}"
 
         print_box "Step 6: Prepare extra validation inputs (${year_i})"
-        sample_l="ggh vbf dy tt ww wz"
+        sample_l="ggh vbf dy tt st ewk ww wz zz other"
 
         if [[ "${year_i}" != "all" ]]; then
             # Stage-2 doesn't accept the year == all option.

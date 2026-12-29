@@ -508,7 +508,7 @@ if __name__ == "__main__":
     for group, group_fnames in sample_groups.items():
         filelist = []
         for group_fname in group_fnames:
-            full_load_path = load_path+f"*{group_fname}.parquet" 
+            full_load_path = load_path+f"processed_events_*MC_{group_fname}_[0-9]*.parquet"  # stage-2 adds a part number
             fname_filelist = glob.glob(full_load_path)
             filelist += fname_filelist
         # print(f"{group} filelist : {filelist}")
