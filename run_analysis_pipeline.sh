@@ -48,12 +48,16 @@ Options:
         if a compacted output already exists on disk for a sample.
   -D    Add DNN score during the compact step. Default is off.
   -V    Enable --vbf_filter_study for the VBF stage-2/plot/stage-3 workflow.
+  -J    Same as JVM_EVENT_VETO=1 (below).
   -w    Path to a standalone switches yaml (stage-1 only), e.g.
         configs/switches/switches_official.yaml, used instead of
         configs/switches/switches_official.yaml. 
         Default: unset (falls back to configs/switches/switches_official.yaml).
 
 Env vars:
+  JVM_EVENT_VETO Set to 1 to drop events with a jet in a jet-veto-map region (Run 3, jet-mode
+                stage-1). stage2/stage3 need JVMEventVeto in -o; DNN, zpt_fit* and calib* write
+                to <label>_JVMEventVeto. Refused by the other modes.
   WITH_VARIATIONS Set to 1 to run stage2/stage3 with systematic variations.
                 Default 0 (nominal only; stage-2 output dir gets a _NoSyst suffix).
   MODEL_YEARS   Comma-separated years used to build the DNN model directory name

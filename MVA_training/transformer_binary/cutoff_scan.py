@@ -11,7 +11,7 @@ Selected: the highest Z_combine passing all three. --weight mva10 removes the Z-
 
 Usage (repo root, PYTHONPATH=$PWD):
   python -m MVA_training.transformer_binary.cutoff_scan --scored <stage1_output of the scored copy> --out <dir> \
-      [--compare <cutoff>]
+      [--compare <cutoff>] [--jvm-event-veto]   (Run 3; then 'JVMEventVeto' must be in --out)
 """
 
 import argparse
@@ -26,6 +26,7 @@ import pyarrow.parquet as pq
 
 from MVA_training.transformer_binary import config
 from modules import selection
+from modules.stage1_checks import check_jvm_event_veto
 
 # configs/MVA/transformer_categorizer.yaml: cutoff_scan (samples: samples.yaml groups, per year)
 CFG = config.section("cutoff_scan")
@@ -50,7 +51,7 @@ def sample_roles(year):
     return roles
 
 
-def load(scored, year, sample, role, weight_mode="mva10"):
+def load(scored, year, sample, role, weight_mode="mva10", jvm_event_veto=False):
     """Columns needed here, with the reference categories and regions as boolean columns."""
     files = sorted(glob.glob(os.path.join(scored, year, "compacted", sample, "**", "*.parquet"), recursive=True))
     if not files:
@@ -59,6 +60,8 @@ def load(scored, year, sample, role, weight_mode="mva10"):
     wanted = [SCORE, "dimuon_mass", "wgt_nominal", "separate_wgt_zpt", *CHECK_VARIABLES]
     for base in SELECTION_COLUMNS:
         wanted.append(next(c for c in (f"{base}_nominal", base) if c in names))
+    if jvm_event_veto:
+        wanted += selection.JVM_FIELDS
     table = pq.read_table(files, columns=[c for c in wanted if c in names])
     events = ak.from_arrow(table)
     events = ak.with_field(events, np.arange(len(events)), "row_id")
@@ -73,7 +76,7 @@ def load(scored, year, sample, role, weight_mode="mva10"):
     for region in (PEAK, SIDEBANDS):
         for category in ("vbf", "ggh", "bJetVeto"):
             kept = selection.applyRegionCatCuts(events, category=category, region_name=region, process=sample,
-                                                variation="nominal", year=year)
+                                                variation="nominal", year=year, jvm_event_veto=jvm_event_veto)
             mask = np.zeros(len(events), dtype=bool)
             mask[ak.to_numpy(kept["row_id"])] = True
             frame[f"{region}|{category}"] = mask
@@ -126,19 +129,24 @@ def main():
     parser.add_argument("--years", default=",".join(map(str, CFG["years"])), type=lambda s: s.split(","))
     parser.add_argument("--compare", type=float, default=None, help="also report this cutoff (e.g. Xudong's)")
     parser.add_argument("--weight", choices=("mva10", "analysis"), default="mva10")
+    parser.add_argument("--jvm-event-veto", action="store_true",
+                        help="Run 3: drop events with a jet in a jet-veto-map region; 'JVMEventVeto' must be in --out")
     args = parser.parse_args()
+    selection.check_jvm_label(args.jvm_event_veto, args.out)
     os.makedirs(args.out, exist_ok=True)
 
     frames = []
     for year in args.years:
         roles = sample_roles(year)
         samples = sorted(os.listdir(os.path.join(args.scored, year, "compacted")))
+        samples = [s for s in samples if s in roles or s.startswith("data_")]
+        if args.jvm_event_veto:
+            check_jvm_event_veto({f"{year}/{s}": os.path.join(args.scored, year, "compacted", s) for s in samples})
         for sample in samples:
-            if sample in roles or sample.startswith("data_"):
-                frame = load(args.scored, year, sample, roles.get(sample, (None, False, False)), args.weight)
-                if frame is not None:
-                    frames.append(frame)
-                    print(f"{year}/{sample}: {len(frame)} rows", flush=True)
+            frame = load(args.scored, year, sample, roles.get(sample, (None, False, False)), args.weight, args.jvm_event_veto)
+            if frame is not None:
+                frames.append(frame)
+                print(f"{year}/{sample}: {len(frame)} rows", flush=True)
     ev = pd.concat(frames, ignore_index=True)
     score, weight = ev[SCORE].to_numpy(), ev["weight"].to_numpy()
     is_ggh_sig, is_vbf_sig = (ev["signal_class"] == "ggH").to_numpy(), (ev["signal_class"] == "VBF").to_numpy()
@@ -211,7 +219,7 @@ def main():
     summary = {
         "reference": {**ref, "Z_combine": ref_z_combine, "sidebands_vbf_mc_yield_floor": ref_floor,
                       "flatness": {v: {"chi2_per_ndof": c, "ndof": n} for v, (c, n) in ref_flat.items()}},
-        "regions": {"peak": PEAK, "sidebands": SIDEBANDS}, "weight": args.weight, "n_cutoffs": len(scan), "n_valid": int(scan["valid"].sum()),
+        "regions": {"peak": PEAK, "sidebands": SIDEBANDS}, "weight": args.weight, "jvm_event_veto": args.jvm_event_veto, "n_cutoffs": len(scan), "n_valid": int(scan["valid"].sum()),
         "n_passing_flatness": int((scan["valid"] & scan["flatness_ok_all_vars"]).sum()),
         "n_passing_yield_floor": int(scan["bkg_yield_ok"].sum()), "n_eligible": int(len(eligible)),
         "eligible_band": [float(eligible["cutoff"].min()), float(eligible["cutoff"].max())] if len(eligible) else None,

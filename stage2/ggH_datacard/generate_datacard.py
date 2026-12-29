@@ -15,6 +15,7 @@ import os
 import copy
 import pandas as pd
 # from modules.utils import getGOF_KS
+from modules.get_sample_info import lumi_fb, stage2_years
 from modules.utils import logger
 from src.corrections.jet import applyUpDown, getJecJerUncertainties
 
@@ -205,7 +206,7 @@ def extract_nuisances(df):
     nuis.remove("wgt_nominal")
     return nuis
 
-def buildDataCard(df, samples, subCat_ix, year):
+def buildDataCard(df, samples, subCat_ix, year, years=()):
     nuisances = extract_nuisances(df)
     lines = []
     # print(nuisances)
@@ -247,6 +248,11 @@ pdf_Higgs_qq     lnN     -            1.021        -
         lines.append("lumi_13p6TeV_Corr     lnN     1.0020      1.0020      -")
         lines.append("lumi_13p6TeV_23_24    lnN     1.0068      1.0068      -")
         lines.append("lumi_13p6TeV_uncorr   lnN     1.0144      1.0144      -")
+        # 2025 and 2026: one 5% placeholder (as stage3/make_datacards.py), scaled to their share of the luminosity
+        late = lumi_fb([y for y in years if y in ("2025", "2026")]) / lumi_fb(years)
+        if late > 0:
+            value = f"{1 + 0.05 * late:.4f}"
+            lines.append(f"lumi_13p6TeV_2025_2026 lnN    {value}      {value}      -")
     else:
         raise ValueError(
             f"No luminosity systematic defined for year '{year}'; refusing to build a "
@@ -389,7 +395,7 @@ if __name__ == "__main__":
 
         if args.year == "all":
             # years = ["2018", "2017", "2016postVFP", "2016preVFP"]
-            years = ["2022preEE", "2022postEE", "2023", "2023BPix", "2024", "2025", "2026"]  # LumiSplit: 2025/26 separate
+            years = stage2_years(args.load_path)
         else:
             years = [args.year]
         row_labels = []
@@ -402,7 +408,7 @@ if __name__ == "__main__":
 
         if args.year == "all":
             # years_for_jec = ["2018", "2017", "2016postVFP", "2016preVFP"]
-            years_for_jec = ["2022preEE", "2022postEE", "2023", "2023BPix", "2024", "2025", "2026"]
+            years_for_jec = years
             jec_unc_base = []
             for y in years_for_jec:
                 jec_unc_base.extend(getJecJerUncertainties(jec_yml_path, year=y))
@@ -467,7 +473,7 @@ pdf_index_ggh discrete
     # nSubCats = 1
     for subCat_ix in range(nSubCats):
         datacard_subCat_str = datacard_start.replace("CAT_INDEX", str(subCat_ix))
-        datacard_subCat_str += buildDataCard(df_datacardLike, samples, subCat_ix, args.year)
+        datacard_subCat_str += buildDataCard(df_datacardLike, samples, subCat_ix, args.year, years)
         datacard_subCat_str += datacard_end.replace("CAT_INDEX", str(subCat_ix))
         
         # Write it to a file

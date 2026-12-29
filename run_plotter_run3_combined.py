@@ -1,7 +1,18 @@
+"""
+Data/MC validation plots from stage-1 output, all Run-3 years summed into one plot: driver of plotter/validation_plotter_unified.py.
+Years, stage-1 path, categories and samples are set below under "User config".
+
+How to run (repo root, `default` pixi env):
+    ./run_in_pixi.sh default python run_plotter_run3_combined.py [--dry-run] [--force] [--debug] [--jvm-event-veto]
+    --jvm-event-veto: drop events with a jet in a jet-veto-map region (Run-3, jet-mode stage-1)
+Example:
+    ./run_in_pixi.sh default python run_plotter_run3_combined.py --dry-run --jvm-event-veto
+"""
 import logging
 import sys
 from pathlib import Path
 
+from modules.selection import JVM_LABEL_TAG
 from modules.utils import logger
 from plotter.validation_plotter_unified import run_bulk_validation
 
@@ -14,6 +25,8 @@ ARGS = set(sys.argv[1:])
 DRY_RUN = "--dry-run" in ARGS
 FORCE = "--force" in ARGS
 DEBUG = "--debug" in ARGS
+# JVM event veto on jet-mode stage-1 (Run 3 only, modules/selection.py); plots go to <SAVE_ROOT>_JVMEventVeto
+JVM_EVENT_VETO = bool({"--jvm-event-veto", "--jvm_event_veto"} & ARGS)
 
 if DEBUG:
     logger.setLevel(logging.DEBUG)
@@ -28,6 +41,8 @@ logger.info(f"Using LOAD_PATH: {LOAD_PATH}")
 
 SAVE_TAG = "incDY"
 SAVE_ROOT = Path("./validation/figs") / "Run3_combined" / f"{STAGE1_NAME}_{SAVE_TAG}"
+if JVM_EVENT_VETO:
+    SAVE_ROOT = SAVE_ROOT.with_name(f"{SAVE_ROOT.name}_{JVM_LABEL_TAG}")
 logger.info(f"Using SAVE_ROOT: {SAVE_ROOT}")
 
 years = ["2022preEE", "2022postEE", "2023", "2023BPix", "2024", "2025", "2026"]  # Run3 years, all combined into one plot
@@ -87,5 +102,6 @@ if __name__ == "__main__":
         dry_run=DRY_RUN,
         force_rerun=FORCE,
         force_compact=FORCE_COMPACT,
+        jvm_event_veto=JVM_EVENT_VETO,
         combine_years=True,
     )

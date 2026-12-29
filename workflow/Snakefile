@@ -29,6 +29,26 @@ VARIATIONS_ENV = "WITH_VARIATIONS=1 " if config.get("with_variations", False) el
 # doesn't split them across dates. Same format as common_workflow.sh's default (date +%b%d_%Y).
 SAVE_POSTFIX = config.get("save_postfix") or datetime.now().strftime("%b%d_%Y")
 
+# JVM event veto on jet-mode stage-1 (JVM_EVENT_VETO=1 / -J of the pipeline). Everything after compaction then
+# writes to *_JVMEventVeto directories and keeps its .done/.log files in state|logs/<run_tag>_JVMEventVeto.
+# It only extends existing params (empty when off), so finished jobs of a run without it are not rerun.
+JVM_EVENT_VETO = config.get("jvm_event_veto", False)
+if not isinstance(JVM_EVENT_VETO, bool):
+    raise ValueError(f"jvm_event_veto must be True or False, got {JVM_EVENT_VETO!r}")
+if os.environ.get("JVM_EVENT_VETO", "0") != "0":
+    raise ValueError("Unset the JVM_EVENT_VETO environment variable; use --config jvm_event_veto=True instead")
+JVM_TAG = "_JVMEventVeto" if JVM_EVENT_VETO else ""
+JVM_ENV = "JVM_EVENT_VETO=1 " if JVM_EVENT_VETO else ""
+
+
+def with_jvm_tag(name):
+    return name if "JVMEventVeto" in name else name + JVM_TAG
+
+
+SAVE_POSTFIX = with_jvm_tag(SAVE_POSTFIX)
+if DNN_MODEL_LABEL:  # else a DNN trained without the veto would load silently
+    DNN_MODEL_LABEL = with_jvm_tag(DNN_MODEL_LABEL)
+
 # Dijet-eta phase space for stage2/stage2_plot/stage3 (JJ_ETA_REGION); also picks the DNN model dir's region.
 # Non-"all" values are appended to their .done/.log names (the {jjtag} wildcard) so regions don't share markers.
 STAGE23_JJ_ETA_REGION = config.get("jj_eta_region") or "all"
@@ -95,6 +115,8 @@ def prestage_env(year):
 
 
 YEARS = config["years"]
+if JVM_EVENT_VETO and any(str(y).startswith(("2016", "2017", "2018")) for y in YEARS):
+    raise ValueError(f"jvm_event_veto is a Run-3 selection, but years = {YEARS}")
 # Stage-3-only merged years (modules/classify_year.py MERGED_YEARS) whose components are
 # all in YEARS; their stage3 job sums those components' stage-2 histograms.
 MERGED_STAGE3_YEARS = {"2025_2026": ("2025", "2026")}
@@ -104,8 +126,10 @@ STAGE3_EXTRA_YEARS = [
 RUN_TAG = config.get("run_tag", "default")
 PLOT_VBF_FILTER_STUDY = config.get("plot_vbf_filter_study", False)
 
-LOGDIR = f"logs/{RUN_TAG}"
-STATEDIR = f"state/{RUN_TAG}"
+STAGE1_LOGDIR = f"logs/{RUN_TAG}"  # stage-1, compaction, PU DNN: the same with and without the JVM event veto
+STAGE1_STATEDIR = f"state/{RUN_TAG}"
+LOGDIR = STAGE1_LOGDIR + JVM_TAG
+STATEDIR = STAGE1_STATEDIR + JVM_TAG
 FAIL_LOG = f"{LOGDIR}/failed_jobs.log"
 
 os.makedirs(LOGDIR, exist_ok=True)
@@ -331,12 +355,12 @@ PLOT_DONE = expand(
 )
 
 INITIAL_STAGE1_DONE = [] if USE_EXISTING_STAGE1 else expand(
-    STATEDIR + "/stage1_{year}_rep{rep}.done",
+    STAGE1_STATEDIR + "/stage1_{year}_rep{rep}.done",
     year=YEARS,
     rep=REPEATS,
 )
 INITIAL_STAGE1_COMPACT_DONE = [] if USE_EXISTING_STAGE1 else expand(
-    STATEDIR + "/stage1_compact_{year}.done",
+    STAGE1_STATEDIR + "/stage1_compact_{year}.done",
     year=YEARS,
 )
 
@@ -348,7 +372,7 @@ rule all:
         INITIAL_STAGE1_COMPACT_DONE,
         # (5b) PU-DNN retraining -- deliberate/occasional, not automatic; uncomment
         # or request state/<run_tag>/pu_dnn_train_<year>.done directly to run it.
-        # expand(STATEDIR + "/pu_dnn_train_{year}.done", year=YEARS),        
+        # expand(STAGE1_STATEDIR + "/pu_dnn_train_{year}.done", year=YEARS),
         # (3) plotter (after stage1)
         PLOT_DONE,
         # (4) get zpt
@@ -392,12 +416,12 @@ rule DY_ReRun:
 # ---------------------------------------
 rule stage1:
     output:
-        done=STATEDIR + "/stage1_{year}_rep{rep}.done",
+        done=STAGE1_STATEDIR + "/stage1_{year}_rep{rep}.done",
     log:
-        LOGDIR + "/stage1_{year}_rep{rep}.log",
+        STAGE1_LOGDIR + "/stage1_{year}_rep{rep}.log",
     params:
-        logdir=LOGDIR,
-        statedir=STATEDIR,
+        logdir=STAGE1_LOGDIR,
+        statedir=STAGE1_STATEDIR,
         nano=lambda wc: nano_for_year(wc.year),
         yaml=lambda wc: yaml_for_year(wc.year),
         label=lambda wc: label_for_year(wc.year),
@@ -466,23 +490,23 @@ def other_years_stage1(wc):
     # Barrier: no compact until stage-1 of every year is done. An already compacted year ignores pending years,
     # else a resume would compact it again with its f1_0 deleted.
     # Rerunning a run_tag compacted before this barrier existed needs --rerun-triggers mtime.
-    markers = [STATEDIR + f"/stage1_{y}_rep{FINAL_REP}.done" for y in YEARS if y != wc.year]
-    if os.path.exists(STATEDIR + f"/stage1_compact_{wc.year}.done"):
+    markers = [STAGE1_STATEDIR + f"/stage1_{y}_rep{FINAL_REP}.done" for y in YEARS if y != wc.year]
+    if os.path.exists(STAGE1_STATEDIR + f"/stage1_compact_{wc.year}.done"):
         markers = [m for m in markers if os.path.exists(m)]
     return ancient(markers)
 
 
 rule stage1Compact:
     input:
-        STATEDIR + f"/stage1_{{year}}_rep{FINAL_REP}.done",
+        STAGE1_STATEDIR + f"/stage1_{{year}}_rep{FINAL_REP}.done",
         other_years=other_years_stage1,
     output:
-        done=STATEDIR + "/stage1_compact_{year}.done",
+        done=STAGE1_STATEDIR + "/stage1_compact_{year}.done",
     log:
-        LOGDIR + "/stage1_compact_{year}.log",
+        STAGE1_LOGDIR + "/stage1_compact_{year}.log",
     params:
-        logdir=LOGDIR,
-        statedir=STATEDIR,
+        logdir=STAGE1_LOGDIR,
+        statedir=STAGE1_STATEDIR,
         nano=lambda wc: nano_for_year(wc.year),
         yaml=lambda wc: yaml_for_year(wc.year),
         label=lambda wc: label_for_year(wc.year),
@@ -558,15 +582,15 @@ rule stage1Compact:
 rule pu_dnn_train:
     input:
         lambda wc: [] if USE_EXISTING_STAGE1 else [
-            STATEDIR + f"/stage1_compact_{wc.year}.done"
+            STAGE1_STATEDIR + f"/stage1_compact_{wc.year}.done"
         ]
     output:
-        done=STATEDIR + "/pu_dnn_train_{year}.done",
+        done=STAGE1_STATEDIR + "/pu_dnn_train_{year}.done",
     log:
-        LOGDIR + "/pu_dnn_train_{year}.log",
+        STAGE1_LOGDIR + "/pu_dnn_train_{year}.log",
     params:
-        logdir=LOGDIR,
-        statedir=STATEDIR,
+        logdir=STAGE1_LOGDIR,
+        statedir=STAGE1_STATEDIR,
         label=lambda wc: label_for_year(wc.year),
     shell:
         r"""
@@ -603,12 +627,12 @@ DNN_LABEL = config.get("dnn_label") or STAGE23_LABEL or label_for_year(DNN_YEARS
 
 
 def dnn_env_flags():
-    return f"JJ_ETA_REGION={DNN_JJ_ETA_REGION} " if DNN_JJ_ETA_REGION else ""
+    return JVM_ENV + (f"JJ_ETA_REGION={DNN_JJ_ETA_REGION} " if DNN_JJ_ETA_REGION else "")
 
 
 rule dnn_pre:
     input:
-        [] if USE_EXISTING_STAGE1 else expand(STATEDIR + "/stage1_compact_{year}.done", year=DNN_YEARS),
+        [] if USE_EXISTING_STAGE1 else expand(STAGE1_STATEDIR + "/stage1_compact_{year}.done", year=DNN_YEARS),
     output:
         done=STATEDIR + "/dnn_pre.done",
     log:
@@ -712,7 +736,7 @@ rule vbf_dnn:
 rule stage2:
     input:
         lambda wc: [] if STAGE23_STANDALONE else (
-            [] if USE_EXISTING_STAGE1 else [STATEDIR + f"/stage1_compact_{wc.year}.done"]
+            [] if USE_EXISTING_STAGE1 else [STAGE1_STATEDIR + f"/stage1_compact_{wc.year}.done"]
         ) + [STATEDIR + "/dnn_train.done"],
     output:
         done=STATEDIR + "/stage2_{year}{jjtag}.done",
@@ -727,7 +751,7 @@ rule stage2:
         gw=lambda wc: gw_flags(),
         model_env=(f"MODEL_LABEL={DNN_MODEL_LABEL} " if DNN_MODEL_LABEL else "")
         + (f"MODEL_YEARS={DNN_MODEL_YEARS} " if DNN_MODEL_YEARS else ""),
-        var_env=VARIATIONS_ENV,
+        var_env=JVM_ENV + VARIATIONS_ENV,
         postfix=SAVE_POSTFIX,
         jj_env=lambda wc: jj_env(wc.jjtag),
         dy_env=DY_MATCHED_JETS_ENV,
@@ -770,7 +794,7 @@ rule stage2_plot:
         nano=lambda wc: nano_for_year(wc.year),
         yaml=lambda wc: yaml_for_year(wc.year),
         label=lambda wc: stage23_label(wc.year),
-        var_env=VARIATIONS_ENV,
+        var_env=JVM_ENV + VARIATIONS_ENV,
         postfix=SAVE_POSTFIX,
         jj_env=lambda wc: jj_env(wc.jjtag),
     shell:
@@ -808,7 +832,7 @@ rule stage3:
         nano=lambda wc: nano_for_year(wc.year),
         yaml=lambda wc: yaml_for_year(wc.year),
         label=lambda wc: stage23_label(wc.year),
-        var_env=VARIATIONS_ENV,
+        var_env=JVM_ENV + VARIATIONS_ENV,
         postfix=SAVE_POSTFIX,
         jj_env=lambda wc: jj_env(wc.jjtag),
         sigxs_env=SIGXS_ENV,
@@ -855,7 +879,7 @@ rule stage2_plot_run3:
         yaml=lambda wc: yaml_for_year(RUN3_PLOT_YEARS[0]),
         label=lambda wc: stage23_label(RUN3_PLOT_YEARS[0]),
         years=",".join(RUN3_PLOT_YEARS),
-        var_env=VARIATIONS_ENV,
+        var_env=JVM_ENV + VARIATIONS_ENV,
         postfix=SAVE_POSTFIX,
         jj_env=lambda wc: jj_env(wc.jjtag),
     shell:
@@ -1147,7 +1171,7 @@ rule stats_all:
 rule plots:
     input:
         lambda wc: [] if (USE_EXISTING_STAGE1 or PLOTS_STANDALONE) else [
-            STATEDIR + f"/stage1_compact_{wc.year}.done"
+            STAGE1_STATEDIR + f"/stage1_compact_{wc.year}.done"
         ]
     output:
         done=STATEDIR + "/plots_{year}_{cat}_{njets_plot}_{jj_eta_region}_{zpt_mode}_{var_set}.done",
@@ -1163,12 +1187,13 @@ rule plots:
         ),
         save_path=lambda wc: (
             f"{plot_base_for_year(wc.year)}/"
-            f"{label_for_year(wc.year)}{PLOT_OUTPUT_SUFFIX}/"
+            f"{label_for_year(wc.year)}{PLOT_OUTPUT_SUFFIX}{JVM_TAG}/"
         ),
         # map wildcards -> CLI flags
         zpt_flag=lambda wc: "--remove_zpt_weights" if wc.zpt_mode == "nozpt" else "",
         minset_flag=lambda wc: "--minimum_set" if wc.var_set == "minset" else "",
-        vbf_filter_flag=lambda wc: "--vbf_filter_study" if PLOT_VBF_FILTER_STUDY else "",
+        vbf_filter_flag=lambda wc: ("--vbf_filter_study" if PLOT_VBF_FILTER_STUDY else "")
+        + (" --jvm-event-veto" if JVM_EVENT_VETO else ""),
         extra_vars_flag=lambda wc: (
             "--variables " + " ".join(PLOT_EXTRA_VARIABLES) if PLOT_EXTRA_VARIABLES else ""
         ),
@@ -1218,7 +1243,7 @@ rule plots:
 rule zpt0:
     input:
        lambda wc: [] if USE_EXISTING_STAGE1 else [
-           STATEDIR + f"/stage1_compact_{wc.year}.done"
+           STAGE1_STATEDIR + f"/stage1_compact_{wc.year}.done"
        ],
     output:
         done=STATEDIR + "/zpt_step0_{year}.done",
@@ -1230,7 +1255,7 @@ rule zpt0:
         nano=lambda wc: nano_for_year(wc.year),
         yaml=lambda wc: yaml_for_year(wc.year),
         label=lambda wc: label_for_year(wc.year),
-        gw=lambda wc: gw_flags(),
+        gw=lambda wc: gw_flags() + (" -J" if JVM_EVENT_VETO else ""),
     resources:
         gateway=1,
     shell:
@@ -1267,7 +1292,7 @@ rule zpt1:
         nano=lambda wc: nano_for_year(wc.year),
         yaml=lambda wc: yaml_for_year(wc.year),
         label=lambda wc: label_for_year(wc.year),
-        gw=lambda wc: gw_flags(),
+        gw=lambda wc: gw_flags() + (" -J" if JVM_EVENT_VETO else ""),
     shell:
         r"""
         set -euo pipefail
@@ -1303,7 +1328,7 @@ rule zpt2:
         nano=lambda wc: nano_for_year(wc.year),
         yaml=lambda wc: yaml_for_year(wc.year),
         label=lambda wc: label_for_year(wc.year),
-        gw=lambda wc: gw_flags(),
+        gw=lambda wc: gw_flags() + (" -J" if JVM_EVENT_VETO else ""),
     shell:
         r"""
         set -euo pipefail
@@ -1329,7 +1354,7 @@ rule zpt2:
 rule MassCalibrationMC:
     input:
        lambda wc: [] if USE_EXISTING_STAGE1 else [
-           STATEDIR + f"/stage1_compact_{wc.year}.done"
+           STAGE1_STATEDIR + f"/stage1_compact_{wc.year}.done"
        ],
     output:
         done=STATEDIR + "/mass_calibration_MC_{year}.done",
@@ -1341,7 +1366,7 @@ rule MassCalibrationMC:
         nano=lambda wc: nano_for_year(wc.year),
         yaml=lambda wc: yaml_for_year(wc.year),
         label=lambda wc: label_for_year(wc.year),
-        gw=lambda wc: gw_flags(),
+        gw=lambda wc: gw_flags() + (" -J" if JVM_EVENT_VETO else ""),
     resources:
         gateway=1,
     shell:
@@ -1377,7 +1402,7 @@ rule MassCalibrationMCClosure:
         nano=lambda wc: nano_for_year(wc.year),
         yaml=lambda wc: yaml_for_year(wc.year),
         label=lambda wc: label_for_year(wc.year),
-        gw=lambda wc: gw_flags(),
+        gw=lambda wc: gw_flags() + (" -J" if JVM_EVENT_VETO else ""),
     resources:
         gateway=1,
     shell:
@@ -1403,7 +1428,7 @@ rule MassCalibrationMCClosure:
 rule MassCalibrationData:
     input:
        lambda wc: [] if USE_EXISTING_STAGE1 else [
-           STATEDIR + f"/stage1_compact_{wc.year}.done"
+           STAGE1_STATEDIR + f"/stage1_compact_{wc.year}.done"
        ],
     output:
         done=STATEDIR + "/mass_calibration_Data_{year}.done",
@@ -1415,7 +1440,7 @@ rule MassCalibrationData:
         nano=lambda wc: nano_for_year(wc.year),
         yaml=lambda wc: yaml_for_year(wc.year),
         label=lambda wc: label_for_year(wc.year),
-        gw=lambda wc: gw_flags(),
+        gw=lambda wc: gw_flags() + (" -J" if JVM_EVENT_VETO else ""),
     resources:
         gateway=1,
     shell:
@@ -1451,7 +1476,7 @@ rule MassCalibrationDataClosure:
         nano=lambda wc: nano_for_year(wc.year),
         yaml=lambda wc: yaml_for_year(wc.year),
         label=lambda wc: label_for_year(wc.year),
-        gw=lambda wc: gw_flags(),
+        gw=lambda wc: gw_flags() + (" -J" if JVM_EVENT_VETO else ""),
     resources:
         gateway=1,
     shell:

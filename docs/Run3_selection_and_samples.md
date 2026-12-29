@@ -84,6 +84,38 @@ Forward (HE/HF) jet treatment and jet-veto-map (JVM) mode — variants:
 | **2b) PU DNN, JVM jet veto**     | JVM: **reject only the jets** in the veto region and keep the event (PuppiMET $p_T$ and $\Sigma E_T$ set to 0 in such events); no JER smearing |
 | -                                | Config: `configs/switches/switches_JetPt25GeV_PUDNN.yaml`                                                   |
 
+**JVM event veto (event mode from a jet-mode stage-1).** Jet-mode stage-1 saves `jvm_has_vetoed_jet` (true if any jet of
+the event is in a vetoed region). `modules/selection.py` (`jvm_event_veto=True`, off by default) then rejects these events
+in every category, which gives the event-mode selection from the same ntuples; no copy is made. For ntuples without the
+flag, `PuppiMET_sumEt == 0` is used. Event-mode ntuples cannot be turned back into jet mode.
+The scripts check every sample separately and stop if one of at least 1000 events has neither the flag nor such an event.
+If a stage-1 label was started before the flag existed and resumed after, compaction fills the flag of the old chunks from
+`PuppiMET_sumEt == 0`; the plots, yields and DNN steps should then read the compacted files, not `f1_0`.
+
+| Step | How to turn it on |
+| ---- | ----------------- |
+| VBF DNN, stage-2, stage-3 (pipeline) | `JVM_EVENT_VETO=1` (or `-J`), for stage-2/3 with `-o <postfix>` containing `JVMEventVeto`; the DNN is trained under `<label>_JVMEventVeto` |
+| VBF fits (`run_stats_pipeline_VBF.sh`) | nothing to turn on: the cards of that `-o` already have the veto; `JVM_EVENT_VETO=1` may stay exported |
+| VBF chain per dijet-eta region (`scripts/run_jj_region_scan.sh`) | `JVM_EVENT_VETO=1` with `-o` containing `JVMEventVeto`; loads the `<MODEL_LABEL>_JVMEventVeto` models |
+| Stage-2 directly | `run_stage2_vbf.py --jvm_event_veto --save_postfix <postfix containing JVMEventVeto>` |
+| DNN preprocessing directly | `preprocess_dnn.py --jvm-event-veto --tag <label>_JVMEventVeto` |
+| ggH BDT training, stage-2, stage-3, datacards | `JVM_EVENT_VETO=1 bash stage2_sh.sh <step> <year>`: adds `_JVMEventVeto` to the model name, so to every output and score-edge path |
+| ggH stage-2 directly | `run_stage2.py --jvm_event_veto` with `JVMEventVeto` in `-save` and `--edge_cfg_path` |
+| ggH BDT training directly | `my_trainer_withWeight_gpu.py --jvm-event-veto --name <model>_JVMEventVeto` (submodule `MVA_training/ggH_BDT`) |
+| Transformer training | `train.py` / `hpo.py --jvm-event-veto`, or `"jvm_event_veto": true` in the `ray_train.py` plan, with `JVMEventVeto` in the output directory |
+| Transformer cutoff scan | `cutoff_scan.py --jvm-event-veto --out <dir containing JVMEventVeto>` |
+| Data/MC plots, yields | `--jvm-event-veto` with `JVMEventVeto` in the save path / output name |
+| `run_plotter.py`, `run_plotter_run3_combined.py` | `--jvm-event-veto`; plots go to `<save root>_JVMEventVeto` |
+| Z-pT weight derivation (`-m zpt_fit*`) | `JVM_EVENT_VETO=1` (or `-J`); output in `validation/zpt_rewgt/<label>_JVMEventVeto/` |
+| Mass-resolution calibration (`-m calib`, `calib_closure`) | `JVM_EVENT_VETO=1` (or `-J`); output in `validation/ebeMassResCalibration/<label>_JVMEventVeto/` |
+| Snakemake | `--config jvm_event_veto=True`: all steps after compaction, tagged `_JVMEventVeto`, with their own `state/<run_tag>_JVMEventVeto` |
+| Not supported | stage-1, compaction, PU-DNN training (they keep all events), and the standalone studies in `src/copperhead/zpt_rewgt/derive/{dctr_zpt_reweighting,fitting_mu1mu2pt}` |
+
+Z-pT weights and calibration factors are applied in stage-1. Using the ones derived with the veto therefore needs a new
+stage-1 production, and that production is then only consistent with the veto on.
+
+The scripts stop if the flag and the `JVMEventVeto` tag in the output name do not match.
+
 *Both PU-DNN switches files also turn off the NNLOPS and THU signal weights, which do not change the selection.*
 
 

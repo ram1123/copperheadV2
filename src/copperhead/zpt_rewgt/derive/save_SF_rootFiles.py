@@ -14,6 +14,7 @@ from modules import classify_year, selection
 from modules.dask_utils import get_dask_client
 from modules.dask_utils import close_dask_client
 from modules.git_utils import get_git_state
+from modules.stage1_checks import check_jvm_event_veto
 from sample_resolution import collect_process_paths, resolve_dy_processes
 
 def zipAndCompute(events, fields2load):
@@ -31,7 +32,13 @@ if __name__ == "__main__":
     This file is meant to define the Zpt histogram binning for zpt fitting
     """
     parser = build_common_parser()
+    parser.add_argument(
+        "--jvm_event_veto",
+        action="store_true",
+        help="Drop events with a jet in a jet-veto-map region (Run 3, jet-mode stage-1); --label must contain JVMEventVeto",
+    )
     args = parser.parse_args()
+    selection.check_jvm_label(args.jvm_event_veto, args.label)
 
     # intialize dask client
     client = get_dask_client(args.use_gateway, cluster_index=args.cluster_index)
@@ -76,6 +83,9 @@ if __name__ == "__main__":
         if missing_dy_processes:
             print(f"WARNING: Missing DY processes under {base_path}: {missing_dy_processes}")
         print(f"Total DY parquet files found: {len(dy_paths)}")
+        if args.jvm_event_veto:
+            samples = glob.glob(f"{base_path}/data_*") + [f"{base_path}/{p}" for p in matched_dy_processes]
+            check_jvm_event_veto({os.path.basename(d): d for d in samples})
 
         # Provenance for future reference: when/by whom/from which inputs this
         # year's Data and DY histograms (and hence everything downstream in
@@ -101,6 +111,7 @@ if __name__ == "__main__":
             "matched_data_dirs": matched_data_dirs,
             "matched_dy_processes": matched_dy_processes,
             "missing_dy_processes": missing_dy_processes,
+            "jvm_event_veto": args.jvm_event_veto,
             "git_commit": git_state["commit"],
             "git_dirty": git_state["dirty"],
             "git_diff_file": git_state["diff_file"],
@@ -112,6 +123,9 @@ if __name__ == "__main__":
         # apply z-peak region filter and nothing else
         _, data_events = selection.filterRegion(data_events, region="z-peak")
         _, dy_events = selection.filterRegion(dy_events, region="z-peak")
+        if args.jvm_event_veto:
+            data_events = data_events[selection.jvm_event_veto_mask(data_events, year)]
+            dy_events = dy_events[selection.jvm_event_veto_mask(dy_events, year)]
         print(f"dy_events: {dy_events}")
         # print(f"dy_events.dimuon_mass.compute(): {dy_events.dimuon_mass.compute()}")
 

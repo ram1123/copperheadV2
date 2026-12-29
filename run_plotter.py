@@ -1,15 +1,18 @@
-"""Bulk stage-1 Data/MC validation plots (years x categories x njets) via
-plotter/validation_plotter_unified.run_bulk_validation; edit the "User config" block below.
+"""
+Data/MC validation plots from stage-1 output: driver of plotter/validation_plotter_unified.py.
+Years, stage-1 path, categories and samples are set below under "User config".
 
-How to run (repo root; flags: --dry-run, --force, --debug):
-    ./run_in_pixi.sh default python run_plotter.py [--dry-run] [--force]
+How to run (repo root, `default` pixi env):
+    ./run_in_pixi.sh default python run_plotter.py [--dry-run] [--force] [--debug] [--jvm-event-veto]
+    --jvm-event-veto: drop events with a jet in a jet-veto-map region (Run-3, jet-mode stage-1)
 Example:
-    ./run_in_pixi.sh default python run_plotter.py --dry-run
+    ./run_in_pixi.sh default python run_plotter.py --dry-run --jvm-event-veto
 """
 import logging
 import sys
 from pathlib import Path
 
+from modules.selection import JVM_LABEL_TAG
 from modules.trials import get_stage1_path
 from modules.utils import logger
 from plotter.validation_plotter_unified import run_bulk_validation
@@ -27,6 +30,8 @@ DRY_RUN = "--dry-run" in ARGS
 # detect that on their own -- mirrors run_stage1.py's --rerun).
 FORCE = "--force" in ARGS
 DEBUG = "--debug" in ARGS
+# JVM event veto on jet-mode stage-1 (Run 3 only, modules/selection.py); plots go to <SAVE_ROOT>_JVMEventVeto
+JVM_EVENT_VETO = bool({"--jvm-event-veto", "--jvm_event_veto"} & ARGS)
 
 if DEBUG:
     logger.setLevel(logging.DEBUG)
@@ -50,6 +55,8 @@ logger.info(f"outputDir: {outputDir}")
 SAVE_TAG = "incDY"
 # SAVE_TAG = "incDY_DNNWgts"
 SAVE_ROOT = Path("./validation/figs") / outputDir / f"{stage1_name}_{SAVE_TAG}"
+if JVM_EVENT_VETO:
+    SAVE_ROOT = SAVE_ROOT.with_name(f"{SAVE_ROOT.name}_{JVM_LABEL_TAG}")
 logger.info(f"Using SAVE_ROOT: {SAVE_ROOT}")
 
 # years = ["2022preEE", "2022postEE", "2023", "2023BPix", "2024"] # Run3 years
@@ -129,4 +136,5 @@ if __name__ == "__main__":
         dry_run=DRY_RUN,
         force_rerun=FORCE,
         force_compact=FORCE_COMPACT,
+        jvm_event_veto=JVM_EVENT_VETO,
     )
