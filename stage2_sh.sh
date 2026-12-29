@@ -52,11 +52,20 @@ stage2_save_path="${base_path}/${label}/${stage2_label}/stage2_output"
 mva_base_path="${PWD}"
 
 # all_years=(2022preEE 2022postEE 2023 2023BPix 2024 all)
-all_years=(2022preEE 2022postEE 2023 2023BPix 2024)
+all_years=(2022preEE 2022postEE 2023 2023BPix 2024 2025 2026)
 # all_years=(all)
 
 if [[ "${year}" == "all" ]]; then
-    years=("${all_years[@]}")
+    # a label holds one NanoAOD version, so only some years: v12 = 2022-2023, v15 = 2024-2026
+    years=()
+    for y in "${all_years[@]}"; do
+        if [[ -d "${stage2_load_path}/${y}/f1_0" ]]; then
+            years+=("${y}")
+        else
+            echo "WARNING: skipping ${y}, no ${stage2_load_path}/${y}/f1_0" >&2
+        fi
+    done
+    [[ ${#years[@]} -gt 0 ]] || { echo "ERROR: no year with stage-1 output in ${stage2_load_path}" >&2; exit 1; }
 else
     years=("${year}")
 fi

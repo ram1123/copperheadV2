@@ -48,6 +48,24 @@ def find_total_lumi(year, yaml_glob=DATASET_YAML_GLOB):
         raise ValueError(f"Conflicting total_lumi_pb for year '{year}': {found}")
     return next(iter(found.values()))
 
+
+def lumi_fb(years):
+    """Summed integrated luminosity (fb^-1) of a list of years."""
+    return round(sum(find_total_lumi(year) for year in years) / 1000.0, 2)
+
+
+def stage2_years(stage2_path, year="all"):
+    """Years behind `year` in the ggH chain; "all" = those with output in <stage2_path>/<year>/ (run_stage2.py)."""
+    if year == "2016":
+        return ["2016preVFP", "2016postVFP"]
+    if year != "all":
+        return [year]
+    years = sorted({Path(f).parent.name for f in glob.glob(f"{stage2_path}/*/processed_events_*.parquet")})
+    if not years:
+        raise FileNotFoundError(f"No ggH stage-2 output in {stage2_path}")
+    return years
+
+
 def get_sample_info(yaml_file, sample_name, year_key="2022preEE"):
     """
     Retrieve info (cross section or lumi) for a given sample and year.

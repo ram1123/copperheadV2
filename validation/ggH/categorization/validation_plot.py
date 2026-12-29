@@ -6,6 +6,7 @@ import os
 import numpy as np
 import json
 from collections import OrderedDict
+from modules.get_sample_info import lumi_fb, stage2_years
 from modules.selection import filterRegion
 
 # Get the parent directory
@@ -187,21 +188,7 @@ if __name__ == "__main__":
     print(f"load_path : {load_path}")
     print(f"args.samples: {args.samples}")
 
-    lumi_dict = {
-        "2018" : 59.83,
-        "2017" : 41.48,
-        "2016postVFP": 19.50,
-        "2016preVFP": 16.81,
-        "2016": 36.3,
-        # "all" : 137, # Run2
-        "2022preEE": "7.9804",
-        "2022postEE": "26.6717",
-        "2023": "17.7940",
-        "2023BPix": "9.4510",
-        "2024": "108.9600",
-        "all": "170.8571", # 2022 - 2024
-    }
-    lumi_val = lumi_dict[year]
+    lumi_val = lumi_fb(stage2_years(os.path.dirname(load_path.rstrip("/")), year))
 
     possible_samples = ["data", "ggh", "vbf", "dy", "ewk", "tt", "st", "ww", "wz", "zz","other"]
     sample_groups = {

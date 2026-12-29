@@ -30,6 +30,21 @@ import time
 from modules.utils import logger
 
 
+DUMMY_BDT_EDGES = {  # placeholders until calculate_score_edges.py; 2025 and 2026 start from 2024
+    "2026": [0.0, 0.453, 0.641, 0.804, 0.888, 1.1],
+    "2025": [0.0, 0.453, 0.641, 0.804, 0.888, 1.1],
+    "2024": [0.0, 0.453, 0.641, 0.804, 0.888, 1.1],
+    "2023BPix": [0.0, 0.384, 0.577, 0.749, 0.852, 1.1],
+    "2023": [0.0, 0.387, 0.595, 0.778, 0.870, 1.1],
+    "2022postEE": [0.0, 0.371, 0.547, 0.735, 0.841, 1.1],
+    "2022preEE": [0.0, 0.376, 0.551, 0.740, 0.842, 1.1],
+    "2018": [0.0, 0.369, 0.506, 0.589, 0.721, 1.1],
+    "2017": [0.0, 0.394, 0.518, 0.633, 0.786, 1.1],
+    "2016postVFP": [0.0, 0.394, 0.521, 0.635, 0.795, 1.1],
+    "2016preVFP": [0.0, 0.394, 0.523, 0.637, 0.794, 1.1],
+}
+
+
 def load_or_create_bdt_edges(edge_cfg_path):
     """
     Load BDT edges from YAML.
@@ -46,23 +61,14 @@ def load_or_create_bdt_edges(edge_cfg_path):
     if not os.path.exists(BDTedges_load_path):
         print(f"[INFO] BDT edges file not found. Creating dummy file at: {BDTedges_load_path}")
 
-        dummy_edges = {
-            "2024": [0.0, 0.453, 0.641, 0.804, 0.888, 1.1],
-            "2023BPix": [0.0, 0.384, 0.577, 0.749, 0.852, 1.1],
-            "2023": [0.0, 0.387, 0.595, 0.778, 0.870, 1.1],
-            "2022postEE": [0.0, 0.371, 0.547, 0.735, 0.841, 1.1],
-            "2022preEE": [0.0, 0.376, 0.551, 0.740, 0.842, 1.1],
-            "2018": [0.0, 0.369, 0.506, 0.589, 0.721, 1.1],
-            "2017": [0.0, 0.394, 0.518, 0.633, 0.786, 1.1],
-            "2016postVFP": [0.0, 0.394, 0.521, 0.635, 0.795, 1.1],
-            "2016preVFP": [0.0, 0.394, 0.523, 0.637, 0.794, 1.1],
-        }
-
         os.makedirs(edge_cfg_path, exist_ok=True)
-        OmegaConf.save(config=dummy_edges, f=BDTedges_load_path)
+        OmegaConf.save(config=DUMMY_BDT_EDGES, f=BDTedges_load_path)
 
     # Load edges
     edges = OmegaConf.load(BDTedges_load_path)
+    for year in DUMMY_BDT_EDGES.keys() - set(map(str, edges.keys())):  # file from before a year was added
+        logger.warning(f"No BDT edges for {year} in {BDTedges_load_path}: using the placeholder")
+        edges[year] = DUMMY_BDT_EDGES[year]
     return edges
 
 
