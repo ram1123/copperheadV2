@@ -6,6 +6,7 @@ Tasks resume from their last epoch after pre-emption.
 Plan JSON:
   {"stage1": "<stage1_output>", "years": ["2017", ...], "out": "<dir on /work or /depot>",
    "hparams": {...overrides of train.DEFAULTS...},
+   "jvm_event_veto": false,   (Run 3, optional; if true, "out" must have JVMEventVeto in it)
    "jobs": [{"fold": 0, "stage": "selection+refit", "seed": 123456}, ...]}
 `stage`: "selection", "refit" (needs "epochs") or "selection+refit". Outputs: <out>/<stage>/fold<k>_seed<s>/.
 
@@ -28,6 +29,16 @@ def job_dir(out, stage, fold, seed):
     return os.path.join(out, stage, f"fold{fold}_seed{seed}")
 
 
+def read_plan(plan_path):
+    """The plan; stops if its "out" does not say whether the JVM event veto is on."""
+    from modules.selection import check_jvm_label
+
+    with open(plan_path) as stream:
+        plan = json.load(stream)
+    check_jvm_label(plan.setdefault("jvm_event_veto", False), plan["out"])
+    return plan
+
+
 def run_one(plan, job):
     """Body of one Ray task: selection and/or refit for one fold and seed."""
     import torch
@@ -37,9 +48,10 @@ def run_one(plan, job):
     args = argparse.Namespace(
         stage1=plan["stage1"], years=plan["years"], seed=job["seed"], epochs=job.get("epochs"),
         hparams=json.dumps(plan.get("hparams", {})), no_mixed_precision=False,
+        jvm_event_veto=plan["jvm_event_veto"],
     )
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    data = train.load_training_data(plan["stage1"], plan["years"], os.path.join(plan["out"], "data_cache"))
+    data = train.load_training_data(plan["stage1"], plan["years"], os.path.join(plan["out"], "data_cache"), plan["jvm_event_veto"])
     result = {"job": job, "device": torch.cuda.get_device_name(0) if device.type == "cuda" else "cpu"}
     if job["stage"] in ("selection", "selection+refit"):
         summary = train.train_fold(data, job["fold"], "selection", job_dir(plan["out"], "selection", job["fold"], job["seed"]), train.build_cfg(args), device)
@@ -55,13 +67,12 @@ def run(plan_path):
     """Job entrypoint on the Ray cluster: one GPU task per plan entry."""
     import ray
 
-    with open(plan_path) as stream:
-        plan = json.load(stream)
+    plan = read_plan(plan_path)
     ray.init()
     # build the shared data cache once, before the GPU tasks start reading it
     from MVA_training.transformer_binary.train import load_training_data
 
-    load_training_data(plan["stage1"], plan["years"], os.path.join(plan["out"], "data_cache"))
+    load_training_data(plan["stage1"], plan["years"], os.path.join(plan["out"], "data_cache"), plan["jvm_event_veto"])
     task = ray.remote(num_gpus=1, max_retries=5, retry_exceptions=False)(run_one)
     pending = {task.remote(plan, job): job for job in plan["jobs"]}
     results = []
@@ -106,6 +117,7 @@ def submit_job(command, max_workers, cpus, ram_gb):
 
 
 def submit(plan_path, max_workers, cpus, ram_gb):
+    read_plan(plan_path)
     command = f"python -m MVA_training.transformer_binary.ray_train run --plan {os.path.abspath(plan_path)}"
     return submit_job(command, max_workers, cpus, ram_gb)
 

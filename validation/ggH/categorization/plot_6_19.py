@@ -15,6 +15,7 @@ from omegaconf import OmegaConf
 from modules.utils import fillSampleValues, getDimuMassBySubCat
 from modules.RooWorkspaceUtils import rebinRooDataHist
 from modules.GoF_utils import getGOF_KS
+from modules.get_sample_info import lumi_fb, stage2_years
 from modules.selection import filterRegion
 from modules.fit_functions import getFEWZ_roospline, getPowerLaw
 import ROOT
@@ -700,21 +701,7 @@ if __name__ == "__main__":
     # events = dak.from_parquet(f"{load_path}/*data.parquet")
     # print(events.fields)
     print(f"load_path : {load_path}")
-    lumi_dict = {
-        "2018" : 59.83,
-        "2017" : 41.48,
-        "2016postVFP": 19.50,
-        "2016preVFP": 16.81,
-        "2016": 36.3,
-        # "all" : 137, # Run2
-        "2022preEE": "7.9804",
-        "2022postEE": "26.6717",
-        "2023": "17.7940",
-        "2023BPix": "9.4510",
-        "2024": "108.9600",
-        "all": "170.8571", # 2022 - 2024
-    }
-    lumi_val = lumi_dict[year]
+    lumi_val = lumi_fb(stage2_years(os.path.dirname(load_path.rstrip("/")), year))
     sample_groups = {
         "data" : "data*",
     }

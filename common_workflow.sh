@@ -34,7 +34,7 @@ common_defaults() {
 }
 
 parse_common_args() {
-    while getopts ":hc:m:v:y:l:n:b:d:o:r:t:p:i:M:S:w:ksfzZFDV" opt; do
+    while getopts ":hc:m:v:y:l:n:b:d:o:r:t:p:i:M:S:w:ksfzZFDVJ" opt; do
         case "${opt}" in
             h) usage ;;
             c) dataset_yaml="${OPTARG}" ;;
@@ -61,6 +61,7 @@ parse_common_args() {
             F) force_compact="1" ;;
             D) compact_add_dnn_score="1" ;;
             V) do_vbf_filter_study="1" ;;
+            J) JVM_EVENT_VETO="1" ;;
             *) usage ;;
         esac
     done
@@ -70,6 +71,25 @@ parse_common_args() {
         usage
     fi
     save_path="${save_root}/${label}"
+    # JVM_EVENT_VETO=1 (or -J): event-mode jet-veto selection from the jet-mode stage-1 (modules/selection.py).
+    # The output postfix, or the label for DNN / Z-pT / calibration outputs (added here), must carry JVMEventVeto,
+    # so the two selections never share a directory.
+    jvm_event_veto="${JVM_EVENT_VETO:-0}"
+    [[ "${jvm_event_veto}" == [01] ]] || die "JVM_EVENT_VETO must be 0 or 1, got '${jvm_event_veto}'"
+    dnn_label="${label}"
+    if [[ "${jvm_event_veto}" == "1" ]]; then
+        local jvm_needs_postfix="1"
+        case "${mode}" in
+            dnn|dnn_pre|dnn_train|dnn_hpo|dnn_var_rank|zpt_fit|zpt_fit0|zpt_fit1|zpt_fit2|zpt_fit12|calib|calib_closure)
+                jvm_needs_postfix="0" ;;  # -o does not name their output directory
+            2|stage2|2p|stage2_plot|3|stage3|23|stage23) ;;
+            # stats modes (run_stats_pipeline_VBF.sh): nothing to apply, the cards of this -o already have the veto
+            4|5|6|7|8|9|10|11|12|13|14|combine_vbf*|vbf_limit) ;;
+            *) die "JVM_EVENT_VETO=1 is only implemented for the stage-2/3, DNN, Z-pT, calibration and stats modes (mode ${mode})" ;;
+        esac
+        [[ "${jvm_needs_postfix}" == "0" || "${save_postfix}" == *JVMEventVeto* ]] || die "JVM_EVENT_VETO=1 needs -o with JVMEventVeto in it (got '${save_postfix}')"
+        dnn_label="${label}_JVMEventVeto"
+    fi
     dnn_years_csv="$(join_by "," "${years[@]}")"
     dnn_years_slug="${dnn_years_csv//,/-}"
     dnn_config="${DNN_CONFIG:-configs/dnn_run3_vbf.yaml}"
@@ -108,11 +128,11 @@ except Exception:
     # trained) model than the years actually processed via -y; defaults to -y's years.
     dnn_model_years_csv="${MODEL_YEARS:-${dnn_years_csv}}"
     dnn_model_years_slug="${dnn_model_years_csv//,/-}"
-    dnn_base_dir="dnn/trained_models/${label}/${dnn_model_years_slug}_${region}_${category}_${dnn_jj_eta_region}"
+    dnn_base_dir="dnn/trained_models/${dnn_label}/${dnn_model_years_slug}_${region}_${category}_${dnn_jj_eta_region}"
     dnn_hpo_dir="${dnn_base_dir}/hpo_optuna/${dnn_hpo_label}"
     dnn_best_json="${OPTUNA_BEST_JSON:-${dnn_hpo_dir}/optuna_best.json}"
     # MODEL_LABEL lets stage2/compact load a model trained under a different run label; training still writes to dnn_base_dir.
-    dnn_model_path="./dnn/trained_models/${MODEL_LABEL:-${label}}/${dnn_model_years_slug}_${region}_${category}_${dnn_jj_eta_region}"
+    dnn_model_path="./dnn/trained_models/${MODEL_LABEL:-${dnn_label}}/${dnn_model_years_slug}_${region}_${category}_${dnn_jj_eta_region}"
 
     # jj_eta_region for the actual VBF stage-2 category selection / stage-3 datacards --
     # independent of dnn_jj_eta_region above (that one is what phase-space subset the DNN was
@@ -517,6 +537,9 @@ build_stage2_cmd() {
     if [[ -n "${DY_MATCHED_JETS:-}" ]]; then
         cmd+=(--dy_matched_jets "${DY_MATCHED_JETS}")
     fi
+    if [[ "${jvm_event_veto}" == "1" ]]; then
+        cmd+=(--jvm_event_veto)
+    fi
     # DUMP_SCORES=1: also save per-event nominal DNN scores, the input of the DNN bin scan
     if [[ "${DUMP_SCORES:-0}" == "1" ]]; then
         cmd+=(--dump_scores)
@@ -627,6 +650,9 @@ build_calib_cmd() {
     if [[ "${is_mc}" == "1" ]]; then
         cmd+=(--isMC)
     fi
+    if [[ "${jvm_event_veto}" == "1" ]]; then
+        cmd+=(--jvm_event_veto)
+    fi
     while IFS= read -r arg; do
         [[ -n "${arg}" ]] && cmd+=("${arg}")
     done < <(append_gateway_args)
@@ -653,10 +679,15 @@ run_zpt_fit() {
     local year="$1"
     local dy_sample="IncDY_aMCatNLO_PySR07MayV2"
     # local dy_sample="IncDY_aMCatNLO_PySR07MayV2_ShapeNormOnly"
-    local -a cmd0=(python src/copperhead/zpt_rewgt/derive/save_SF_rootFiles.py -l "${label}" -y "${year}" --input_path "${save_path}" -dy_sample "${dy_sample}")
-    local -a cmd1=(python src/copperhead/zpt_rewgt/derive/do_f_test.py -l "${label}" -y "${year}" --dy_sample "${dy_sample}" --nbins "${nbin}" --njet "${njet}" --save_postfix "${save_postfix}" --debug)
-    local -a cmd2=(python src/copperhead/zpt_rewgt/derive/get_polyFit.py -l "${label}" -y "${year}" --dy_sample "${dy_sample}" --njet "${njet}" --save_postfix "${save_postfix}" --input_path "${save_path}")
+    local zpt_label="${label}"  # names the output directory all three steps share
+    [[ "${jvm_event_veto}" == "1" ]] && zpt_label="${label}_JVMEventVeto"
+    local -a cmd0=(python src/copperhead/zpt_rewgt/derive/save_SF_rootFiles.py -l "${zpt_label}" -y "${year}" --input_path "${save_path}" -dy_sample "${dy_sample}")
+    local -a cmd1=(python src/copperhead/zpt_rewgt/derive/do_f_test.py -l "${zpt_label}" -y "${year}" --dy_sample "${dy_sample}" --nbins "${nbin}" --njet "${njet}" --save_postfix "${save_postfix}" --debug)
+    local -a cmd2=(python src/copperhead/zpt_rewgt/derive/get_polyFit.py -l "${zpt_label}" -y "${year}" --dy_sample "${dy_sample}" --njet "${njet}" --save_postfix "${save_postfix}" --input_path "${save_path}")
 
+    if [[ "${jvm_event_veto}" == "1" ]]; then
+        cmd0+=(--jvm_event_veto)
+    fi
     if [[ "${dask_gateway}" == "1" ]]; then
         cmd0+=(--use_gateway)
     fi
@@ -693,10 +724,13 @@ run_dnn_workflow_once() {
         python MVA_training/VBF_run3/preprocess_dnn.py
         --config "${dnn_config}"
         --base-path "${save_path}/stage1_output/"
-        --tag "${label}"
+        --tag "${dnn_label}"
         --years "${dnn_years_csv}"
         --jj-eta-region "${dnn_jj_eta_region}"
     )
+    if [[ "${jvm_event_veto}" == "1" ]]; then
+        pre_cmd+=(--jvm-event-veto)
+    fi
     if [[ "${dask_gateway}" == "1" ]]; then
         pre_cmd+=(--use-dask-gateway)
         if [[ "${cluster_index}" != "0" ]]; then
