@@ -2,8 +2,14 @@
 import glob
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 
 import pyarrow.parquet as pq
+
+from modules.utils import logger
+
+# a sample below this may have no event with a jet in a vetoed region by chance (typical rate: 2-7%)
+JVM_MIN_EVENTS = 1000
 
 # DY sample names until 2026-12-24 -> names with the MC generator (scripts/rename_dy_samples.py)
 DY_RENAMES = {
@@ -42,30 +48,76 @@ def check_dy_histogram_names(hist_dir):
         _raise_old_names(hist_dir, old)
 
 
-def check_jvm_event_veto(stage1_dir):
+def _jvm_flag_state(files, flag):
+    """True/False if all files have/lack the flag column, None if mixed. Compacted samples are uniform: 1 file read."""
+    if os.path.basename(os.path.dirname(os.path.dirname(os.path.dirname(files[0])))) == "compacted":
+        files = files[:1]
+    with ThreadPoolExecutor(16) as pool:
+        states = set(pool.map(lambda path: flag in pq.read_schema(path).names, files))
+    return states.pop() if len(states) == 1 else None
+
+
+def _count_jvm_marked(files, field):
+    """(events read, True if one has field == 0) over parquet files; stops at the first such event."""
+    n_events = 0
+    for path in files:
+        if field not in pq.read_schema(path).names:
+            return n_events, False
+        values = pq.read_table(path, columns=[field])[field].to_numpy()
+        n_events += len(values)
+        if (values == 0).any():
+            return n_events, True
+    return n_events, False
+
+
+def check_jvm_event_veto(sample_dirs):
     """
-    Stop if the JVM event veto can't work on this directory. Samples without the flag column rely on
-    PuppiMET_sumEt == 0, which only jet-mode stage-1 sets: at least one such event must exist in them.
+    Stop if the JVM event veto can't work on one of the samples ({name: directory}). A sample without the flag
+    column relies on PuppiMET_sumEt == 0, which only jet-mode stage-1 sets, so it must have at least one such
+    event. Each sample is judged on its own: one vetoed sample says nothing about the others.
     """
     from modules.selection import JVM_FALLBACK_FIELD, JVM_FLAG_FIELD
 
-    no_flag = []
-    for sample in sorted(glob.glob(os.path.join(str(stage1_dir), "*", ""))):
-        path = next(iter(glob.iglob(os.path.join(sample, "*", "*.parquet"))), None)
-        if path and JVM_FLAG_FIELD not in pq.read_schema(path).names:
-            no_flag.append(path)
-    if not no_flag:
-        return
-    for path in no_flag:
-        if (pq.read_table(path, columns=[JVM_FALLBACK_FIELD])[JVM_FALLBACK_FIELD].to_numpy() == 0).any():
-            return
-    raise ValueError(
-        f"JVM event veto requested, but {stage1_dir} has {len(no_flag)} sample(s) without '{JVM_FLAG_FIELD}' and "
-        f"no event with {JVM_FALLBACK_FIELD} == 0: stage-1 was not run with do_jet_veto_maps_filterJets."
-    )
+    bad, mixed, n_with_files = [], [], 0
+    for name, sample_dir in sorted(sample_dirs.items()):
+        files = sorted(glob.glob(os.path.join(str(sample_dir), "**", "*.parquet"), recursive=True))
+        if not files:
+            continue
+        n_with_files += 1
+        has_flag = _jvm_flag_state(files, JVM_FLAG_FIELD)
+        if has_flag is None:
+            mixed.append(name)
+        if has_flag is not False:
+            continue
+        n_events, marked = _count_jvm_marked(files, JVM_FALLBACK_FIELD)
+        if marked:
+            continue
+        if n_events < JVM_MIN_EVENTS and JVM_FALLBACK_FIELD in pq.read_schema(files[0]).names:
+            logger.warning(
+                f"JVM event veto: {name} has no '{JVM_FLAG_FIELD}' column and none of its {n_events} events has "
+                f"{JVM_FALLBACK_FIELD} == 0; too few events to tell whether stage-1 ran in jet mode."
+            )
+        else:
+            bad.append(name)
+    if not n_with_files:
+        raise ValueError(f"JVM event veto requested, but no parquet file found for {sorted(sample_dirs)}")
+    if mixed:
+        raise ValueError(
+            f"JVM event veto requested, but only some files of {', '.join(mixed)} have '{JVM_FLAG_FIELD}' (stage-1 "
+            "resumed after the flag was added). Run the compaction, which fills it, and read the compacted files."
+        )
+    if bad:
+        raise ValueError(
+            f"JVM event veto requested, but {len(bad)} sample(s) have neither '{JVM_FLAG_FIELD}' nor an event with "
+            f"{JVM_FALLBACK_FIELD} == 0, so nothing would be vetoed in them: {', '.join(bad)}. Their stage-1 was "
+            "not run with do_jet_veto_maps_filterJets (or was already run in event mode)."
+        )
 
 
 def check_stage1_dir(stage1_dir, jvm_event_veto=False):
     check_dy_folder_names(stage1_dir)
     if jvm_event_veto:
-        check_jvm_event_veto(stage1_dir)
+        samples = glob.glob(os.path.join(str(stage1_dir), "*", ""))
+        if not samples:
+            raise ValueError(f"JVM event veto requested, but {stage1_dir} has no sample folder")
+        check_jvm_event_veto({os.path.basename(os.path.normpath(d)): d for d in samples})

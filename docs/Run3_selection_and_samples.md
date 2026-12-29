@@ -88,6 +88,9 @@ Forward (HE/HF) jet treatment and jet-veto-map (JVM) mode — variants:
 the event is in a vetoed region). `modules/selection.py` (`jvm_event_veto=True`, off by default) then rejects these events
 in every category, which gives the event-mode selection from the same ntuples; no copy is made. For ntuples without the
 flag, `PuppiMET_sumEt == 0` is used. Event-mode ntuples cannot be turned back into jet mode.
+The scripts check every sample separately and stop if one of at least 1000 events has neither the flag nor such an event.
+If a stage-1 label was started before the flag existed and resumed after, compaction fills the flag of the old chunks from
+`PuppiMET_sumEt == 0`; the plots, yields and DNN steps should then read the compacted files, not `f1_0`.
 
 | Step | How to turn it on |
 | ---- | ----------------- |

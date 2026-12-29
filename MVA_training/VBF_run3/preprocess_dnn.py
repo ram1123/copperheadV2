@@ -41,7 +41,7 @@ import yaml
 from modules.dask_utils import close_dask_client, get_dask_client
 from modules.git_utils import get_git_commit, get_git_state
 from modules.selection import JVM_FIELDS, applyRegionCatCuts, check_jvm_label
-from modules.stage1_checks import check_stage1_dir
+from modules.stage1_checks import check_dy_folder_names, check_jvm_event_veto
 from modules.systematics import (
     VARIATION_COL_SEP,
     VARIATION_SETS,
@@ -448,6 +448,12 @@ def find_degenerate_variation_columns(
     return flagged
 
 
+def stage1_sample_dirs(year_dir: Path, glob_template: str) -> Dict[str, Path]:
+    """{sample: folder that resolve_glob reads}: the template's f1_0 or compacted, else the other one."""
+    subs = ["f1_0", "compacted"] if "/compacted/" in glob_template else ["compacted", "f1_0"]
+    return {d.name: d for sub in subs for d in sorted((year_dir / sub).glob("*/")) if any(d.glob("*/*.parquet"))}
+
+
 def jvm_cols(path: str, cfg: PreprocessConfig) -> List[str]:
     """Columns the JVM event veto reads (those the file has); only used in the selection."""
     if not cfg.jvm_event_veto:
@@ -681,7 +687,9 @@ def preprocess(
 
     for year in years_list:
         for sub in ("compacted", "f1_0"):  # resolve_glob reads either
-            check_stage1_dir(Path(base_path) / year / sub, cfg.jvm_event_veto and (Path(base_path) / year / sub).is_dir())
+            check_dy_folder_names(Path(base_path) / year / sub)
+        if cfg.jvm_event_veto:
+            check_jvm_event_veto(stage1_sample_dirs(Path(base_path) / year, cfg.glob_template))
         # resolve processes per year
         sig_label = int(cfg.signal_spec["label"])
         sig_procs = procs_for_year(cfg.signal_spec, year)

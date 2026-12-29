@@ -79,7 +79,7 @@ from modules import selection
 from modules.classify_year import is_run3
 from modules.utils import get_compacted_path, logger
 from modules.sample_config import get_bkg_sig_dicts
-from modules.stage1_checks import check_stage1_dir
+from modules.stage1_checks import check_jvm_event_veto, check_stage1_dir
 from cli.common_argparser import build_common_parser
 
 # ----------------------------------------------------------------------
@@ -638,6 +638,8 @@ def main() -> None:
                 raise ValueError(f"--samples expects SAMPLE=DIR, got '{spec}'")
             name, sample_dir = spec.split("=", 1)
             sample_dirs[name] = sample_dir
+        if args.jvm_event_veto:
+            check_jvm_event_veto(sample_dirs)
         load_paths_by_year = {}
         dataset_tag = "samples"
     else:
