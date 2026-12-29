@@ -13,6 +13,7 @@ import matplotlib
 plt.style.use(hep.style.CMS)
 from omegaconf import OmegaConf
 from modules.utils import fillSampleValues, getDimuMassBySubCat
+from modules.get_sample_info import lumi_fb, stage2_years
 from modules.selection import filterRegion
 # Get the parent directory
 parent_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../.."))
@@ -192,21 +193,7 @@ if __name__ == "__main__":
     # load_path =f"/depot/cms/users/yun79/hmm/copperheadV1clean/{args.label}/{args.category}/stage2_output/{year_param}/"
     load_path =f"{args.base_path}/{args.label}/{args.category}/stage2_output/{year_param}/"
     print(f"load_path : {load_path}")
-    lumi_dict = { # FIXME: Update this from central place.
-        "2018" : 59.83,
-        "2017" : 41.48,
-        "2016postVFP": 19.50,
-        "2016preVFP": 16.81,
-        "2016": 36.3,
-        # "all" : 137, # Run2
-        "2022preEE": "7.9804",
-        "2022postEE": "26.6717",
-        "2023": "17.7940",
-        "2023BPix": "9.4510",
-        "2024": "108.9600",
-        "all": "170.8571", # 2022 - 2024
-    }
-    lumi_val = lumi_dict[year]
+    lumi_val = lumi_fb(stage2_years(os.path.dirname(load_path.rstrip("/")), year))
     sample_groups = {
         "signal" : "sigMC*",
         "background" : "bkgMC*",

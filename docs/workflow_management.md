@@ -191,6 +191,11 @@ Stage-2 / stage-3:
   `WITH_VARIATIONS=1`). Default `false` = nominal only, and the stage-2 output directory gets a `_NoSyst` suffix.
 - `save_postfix` -- output-directory postfix shared by `stage2`, `stage2_plot` and `stage3` (the `-o` flag
   of `run_analysis_pipeline.sh`). Empty = the date the Snakemake command started, e.g. `Sep29_2026`.
+- `jvm_event_veto` -- `true` drops events with a jet in a jet-veto-map region (Run 3, jet-mode stage-1) in the plots,
+  Z-pT, mass calibration, VBF DNN and stage-2/3. Stage-1 and compaction are shared with a run without the veto; every
+  later step writes to `*_JVMEventVeto` directories and `state|logs/<run_tag>_JVMEventVeto`. The tag is also added to
+  `save_postfix` and `dnn_model_label`, so that DNN must have been trained with the veto. Do not export
+  `JVM_EVENT_VETO` yourself; Snakemake refuses it.
 - `jj_eta_region` -- dijet |eta| phase space for `stage2`, `stage2_plot` and `stage3` (passed as
   `JJ_ETA_REGION`): `all` (default) or one of `PAIR_JJ_ETA_REGIONS` in
   [modules/selection.py](../modules/selection.py), e.g. `jj_both_central`, `jj_non_central`. It also selects
