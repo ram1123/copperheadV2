@@ -95,6 +95,8 @@ If a stage-1 label was started before the flag existed and resumed after, compac
 | Step | How to turn it on |
 | ---- | ----------------- |
 | VBF DNN, stage-2, stage-3 (pipeline) | `JVM_EVENT_VETO=1` with `-o <postfix>` containing `JVMEventVeto`; the DNN is trained under `<label>_JVMEventVeto` |
+| VBF fits (`run_stats_pipeline_VBF.sh`) | nothing to turn on: the cards of that `-o` already have the veto; `JVM_EVENT_VETO=1` may stay exported |
+| VBF chain per dijet-eta region (`scripts/run_jj_region_scan.sh`) | `JVM_EVENT_VETO=1` with `-o` containing `JVMEventVeto`; loads the `<MODEL_LABEL>_JVMEventVeto` models |
 | Stage-2 directly | `run_stage2_vbf.py --jvm_event_veto --save_postfix <postfix containing JVMEventVeto>` |
 | DNN preprocessing directly | `preprocess_dnn.py --jvm-event-veto --tag <label>_JVMEventVeto` |
 | ggH BDT training, stage-2, stage-3, datacards | `JVM_EVENT_VETO=1 bash stage2_sh.sh <step> <year>`: adds `_JVMEventVeto` to the model name, so to every output and score-edge path |

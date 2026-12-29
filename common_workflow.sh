@@ -78,7 +78,9 @@ parse_common_args() {
     if [[ "${jvm_event_veto}" == "1" ]]; then
         case "${mode}" in
             2|stage2|2p|stage2_plot|3|stage3|23|stage23|dnn|dnn_pre|dnn_train|dnn_hpo|dnn_var_rank) ;;
-            *) die "JVM_EVENT_VETO=1 is only implemented for the stage-2/3 and DNN modes (mode ${mode})" ;;
+            # stats modes (run_stats_pipeline_VBF.sh): nothing to apply, the cards of this -o already have the veto
+            4|5|6|7|8|9|10|11|12|13|14|combine_vbf*|vbf_limit) ;;
+            *) die "JVM_EVENT_VETO=1 is only implemented for the stage-2/3, DNN and stats modes (mode ${mode})" ;;
         esac
         [[ "${save_postfix}" == *JVMEventVeto* ]] || die "JVM_EVENT_VETO=1 needs -o with JVMEventVeto in it (got '${save_postfix}')"
         dnn_label="${label}_JVMEventVeto"
