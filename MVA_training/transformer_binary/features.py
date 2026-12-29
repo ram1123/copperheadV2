@@ -15,7 +15,8 @@ import pyarrow.parquet as pq
 from MVA_training.transformer_binary import config
 from MVA_training.transformer_binary.folds import event_folds, year_index
 from MVA_training.transformer_binary.model import GLOBAL_FEATURES, OBJECT_FEATURES, OBJECT_IDS, OBJECTS
-from modules.selection import applyRegionCatCuts
+from modules.selection import JVM_FALLBACK_FIELD, JVM_FIELDS, JVM_FLAG_FIELD, JVM_LABEL_TAG, applyRegionCatCuts
+from modules.stage1_checks import check_jvm_event_veto
 
 MUON_MASS = 0.1056583755  # GeV
 LOG_FLOOR = 1.0e-12
@@ -51,12 +52,12 @@ def sample_files(stage1_root, year, sample, subdir="compacted"):
 
 
 def read_columns(files, names):
-    """Read canonical `names` from parquet files as a dict of numpy arrays (nulls -> 0)."""
+    """Read canonical `names` from parquet files as a dict of numpy arrays (nulls -> 0; a null JVM flag -> vetoed)."""
     resolved = resolve_columns(pq.read_schema(files[0]).names, names)
     table = pa.concat_tables(pq.read_table(f, columns=list(resolved.values())) for f in files)
     out = {}
     for name, column in resolved.items():
-        values = pc.fill_null(table[column].combine_chunks(), 0)
+        values = pc.fill_null(table[column].combine_chunks(), name == JVM_FLAG_FIELD or 0)
         out[name] = values.to_numpy(zero_copy_only=False)
     return out
 
@@ -115,25 +116,43 @@ def build_inputs(columns, year):
 SELECTION_TAG = "m115-135_btagveto-by-run"
 
 
-def training_selection(columns, year):
+def selection_tag(jvm_event_veto=False):
+    """SELECTION_TAG, plus the JVM event veto if it is on (unchanged otherwise: old caches stay valid)."""
+    return f"{SELECTION_TAG}_{JVM_LABEL_TAG}" if jvm_event_veto else SELECTION_TAG
+
+
+def jvm_column(files):
+    """The column the JVM event veto reads: the stage-1 flag, else its fallback."""
+    return JVM_FLAG_FIELD if JVM_FLAG_FIELD in pq.read_schema(files[0]).names else JVM_FALLBACK_FIELD
+
+
+def training_selection(columns, year, jvm_event_veto=False):
     """Mask of the analysis bJetVeto category (veto rule of `year`) in 115-135 GeV, wider than the analysis h-peak; any njets."""
-    names = ("dimuon_mass", "nBtagLoose", "nBtagMedium", "njets")
+    names = ["dimuon_mass", "nBtagLoose", "nBtagMedium", "njets"]
+    if jvm_event_veto:
+        names += [name for name in JVM_FIELDS if name in columns]
     events = ak.Array({**{name: columns[name] for name in names}, "row": np.arange(len(columns["njets"]))})
-    kept = applyRegionCatCuts(events, category="bJetVeto", region_name="h-peak-115-135", process="signal", variation="nominal", year=year)
+    kept = applyRegionCatCuts(events, category="bJetVeto", region_name="h-peak-115-135", process="signal", variation="nominal", year=year,
+                              jvm_event_veto=jvm_event_veto)
     mask = np.zeros(len(events), dtype=bool)
     mask[ak.to_numpy(kept["row"])] = True
     return mask
 
 
-def load_signal(stage1_root, years, subdir="compacted"):
+def load_signal(stage1_root, years, subdir="compacted", jvm_event_veto=False):
     """Selected ggH and VBF signal events of `years`, with inputs, label, weight, year and fold."""
+    if jvm_event_veto:
+        check_jvm_event_veto({f"{year}/{sample}": os.path.join(stage1_root, year, subdir, sample) for year in years
+                              for samples in config.signal_samples(year).values() for sample in samples})
     parts = []
     for year in years:
         for class_name, samples in config.signal_samples(year).items():  # the score is the ggH probability
             label = 1.0 if class_name == "ggH" else 0.0
             for sample in samples:
-                columns = read_columns(sample_files(stage1_root, year, sample, subdir), MODEL_INPUTS + EVENT_ID + SELECTION_INPUTS)
-                keep = training_selection(columns, year)
+                files = sample_files(stage1_root, year, sample, subdir)
+                jvm_columns = (jvm_column(files),) if jvm_event_veto else ()
+                columns = read_columns(files, MODEL_INPUTS + EVENT_ID + SELECTION_INPUTS + jvm_columns)
+                keep = training_selection(columns, year, jvm_event_veto)
                 columns = {name: values[keep] for name, values in columns.items()}
                 global_features, year_idx, objects = build_inputs(columns, year)
                 parts.append(

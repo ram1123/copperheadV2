@@ -2,17 +2,25 @@ import glob
 from pathlib import Path
 
 import yaml
-from modules.utils import logger
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 # Versioned per-run dataset YAMLs; the sync/old/v9 files are excluded on purpose.
 DATASET_YAML_GLOB = "configs/datasets/dataset_nanoAODv*_run[23].yaml"
 
 
-def _data_block(yaml_file, year):
+def _all_years(yaml_file):
+    # not cached: long-lived Dask workers must see edits of the YAML
     with open(yaml_file, "r") as f:
         data = yaml.safe_load(f)
-    return ((data.get("years") or {}).get(year) or {}).get("Data") or {}
+    return data.get("years") or {}
+
+
+def _year_block(yaml_file, year):
+    return _all_years(yaml_file).get(year) or {}
+
+
+def _data_block(yaml_file, year):
+    return _year_block(yaml_file, year).get("Data") or {}
 
 
 def get_total_lumi(yaml_file, year):
@@ -48,6 +56,24 @@ def find_total_lumi(year, yaml_glob=DATASET_YAML_GLOB):
         raise ValueError(f"Conflicting total_lumi_pb for year '{year}': {found}")
     return next(iter(found.values()))
 
+
+def lumi_fb(years):
+    """Summed integrated luminosity (fb^-1) of a list of years."""
+    return round(sum(find_total_lumi(year) for year in years) / 1000.0, 2)
+
+
+def stage2_years(stage2_path, year="all"):
+    """Years behind `year` in the ggH chain; "all" = those with output in <stage2_path>/<year>/ (run_stage2.py)."""
+    if year == "2016":
+        return ["2016preVFP", "2016postVFP"]
+    if year != "all":
+        return [year]
+    years = sorted({Path(f).parent.name for f in glob.glob(f"{stage2_path}/*/processed_events_*.parquet")})
+    if not years:
+        raise FileNotFoundError(f"No ggH stage-2 output in {stage2_path}")
+    return years
+
+
 def get_sample_info(yaml_file, sample_name, year_key="2022preEE"):
     """
     Retrieve info (cross section or lumi) for a given sample and year.
@@ -68,13 +94,7 @@ def get_sample_info(yaml_file, sample_name, year_key="2022preEE"):
     dict or None
         Dictionary with relevant fields (cross section or lumi, kfactor, references, etc.).
     """
-    with open(yaml_file, "r") as f:
-        data = yaml.safe_load(f)
-
-    year_block = data.get("years", {}).get(year_key, {})
-    total_lumi = year_block.get("Data", {}).get("total_lumi_pb", None)
-
-    for process_group, samples in year_block.items():
+    for process_group, samples in _year_block(yaml_file, year_key).items():
         if not isinstance(samples, dict):
             continue
 
@@ -84,7 +104,7 @@ def get_sample_info(yaml_file, sample_name, year_key="2022preEE"):
                     "year": year_key,
                     "process_group": process_group,
                     "sample": sample,
-                    "total_lumi_pb": total_lumi,
+                    "total_lumi_pb": get_total_lumi(yaml_file, year_key),
                 }
 
                 # --- Data samples ---
@@ -116,15 +136,21 @@ def get_sample_info(yaml_file, sample_name, year_key="2022preEE"):
 
 def list_all_datasets(yaml_file):
     """
-    Print all dataset names for all years, with basic info.
+    Print the DAS name of every dataset (data and MC, all years) in a dataset YAML,
+    one per line after a two-line header. Used to get the sample list for RUCIO requests.
 
-    For MC: prints cross_section_pb.
-    For Data: prints lumi_pb.
+    Entries without a dataset ("None") are skipped.
+
+    Parameters
+    ----------
+    yaml_file : str
+        Path to the dataset YAML, e.g. configs/datasets/dataset_nanoAODv15_run3.yaml.
+
+    Example (from the repository root; tail drops the header)
+    -------
+    python -c "from modules.get_sample_info import list_all_datasets as l; l('configs/datasets/dataset_nanoAODv15_run3.yaml')" | tail -n +3 | sort -u
     """
-    with open(yaml_file, "r") as f:
-        data = yaml.safe_load(f)
-
-    years = data.get("years", {})
+    years = _all_years(yaml_file)
 
     header = (
         f"{'Year':10} {'Group':10} {'Sample':29} {'Dataset':150} {'XS_pb/Lumi_pb':>9}"
@@ -165,27 +191,6 @@ def list_all_datasets(yaml_file):
                     print(f'{ds}')
                     # print(f'dy{count}=( $(dasgoclient --query="dataset = {ds}"))')
                     # print('dy1+=(${dy' + str(count) + '[@]})')
-
-
-# # Example usage:
-# result = get_sample_info("./configs/datasets/dataset_nanoAODv12_run3.yaml", "dyTo2L_M-50_0j_aMCatNLO", "2022preEE")
-# if result:
-#     print(f"Year: {result['year']}")
-#     print(f"Process: {result['process_group']}")
-#     print(f"Sample: {result['sample']}")
-#     print(f"Cross section: {result['cross_section_pb']} pb")
-#     print(f"Source: {result['cross_section_source']}")
-#     print(f"k-factor: {result['kfactor_value']} ({result['kfactor_source']})")
-#     print(f"total lumi: {result['total_lumi_pb']} pb")
-
-# print("\n-----------------------\n")
-# # For Data:
-# result = get_sample_info("./configs/datasets/dataset_nanoAODv12_run3.yaml", "data_C", "2022preEE")
-# if result:
-#     print(f"Year: {result['year']}")
-#     print(f"Process: {result['process_group']}")
-#     print(f"Sample: {result['sample']}")
-#     print(f"Total lumi: {result['total_lumi_pb']} pb")
 
 # print("\n-----------------------\n")
 # List all datasets

@@ -47,6 +47,8 @@
 # WITH_VARIATIONS (default 1 = with systematic variations; 0 = nominal-only _NoSyst histograms),
 # HPO_LABEL / TRAIN_LABEL (which trained model stage-2 loads: <model dir>/trained_best_optuna_<HPO_LABEL>,
 # default v1_multifold_050Trials -- export HPO_LABEL=v1_multifold_025Trials for 25-trial models).
+# JVM_EVENT_VETO=1 (jet-veto-map event veto): -o must contain JVMEventVeto, and the models are those trained
+# with the veto, <MODEL_LABEL>_JVMEventVeto (the suffix is added when missing, also for "self").
 # DNN_MODEL_REGION must be unset (each region loads its own model). scoredump refuses an existing
 # dump dir (a partial dump would bias the bin scan); move it aside or use a new -o.
 #
@@ -108,6 +110,16 @@ fi
 export MODEL_YEARS="${MODEL_YEARS:-${stage2_years}}"
 model_label_mode="${MODEL_LABEL}"
 
+jvm_event_veto="${JVM_EVENT_VETO:-0}"
+if [[ "${jvm_event_veto}" != [01] ]]; then
+    echo "[ERROR] JVM_EVENT_VETO must be 0 or 1, got '${jvm_event_veto}'" >&2
+    exit 1
+fi
+if [[ "${jvm_event_veto}" == "1" && "${postfix}" != *JVMEventVeto* ]]; then
+    echo "[ERROR] JVM_EVENT_VETO=1 needs -o with JVMEventVeto in it (got '${postfix}')" >&2
+    exit 1
+fi
+
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${repo_root}"
 
@@ -127,7 +139,11 @@ do_combine=1
 [[ ${#region_list[@]} -lt 2 ]] && do_combine=0
 
 model_label_for() {
-    if [[ "${model_label_mode}" == "self" ]]; then printf '%s' "$1"; else printf '%s' "${model_label_mode}"; fi
+    local model="${model_label_mode}"
+    [[ "${model}" == "self" ]] && model="$1"
+    # a DNN trained without the veto would load silently, so always point to the one trained with it
+    [[ "${jvm_event_veto}" == "1" && "${model}" != *JVMEventVeto* ]] && model+="_JVMEventVeto"
+    printf '%s' "${model}"
 }
 # stage-3 card dirs carry no region suffix for the inclusive phase space (stage3_output_postfix)
 region_dir_suffix() {
@@ -170,7 +186,7 @@ mkdir -p "${log_dir}"
 
 run() {
     local log_file="$1"; shift
-    echo "[$(date '+%F %T')] JJ_ETA_REGION=${JJ_ETA_REGION:-} JJ_COMBINE_REGIONS=${JJ_COMBINE_REGIONS:-} MODEL_LABEL=${MODEL_LABEL} MODEL_YEARS=${MODEL_YEARS} HPO_LABEL=${HPO_LABEL:-} TRAIN_LABEL=${TRAIN_LABEL:-} WITH_VARIATIONS=${WITH_VARIATIONS} DUMP_SCORES=${DUMP_SCORES:-0} ALLOW_DEFAULT_DNN_BINNING=${ALLOW_DEFAULT_DNN_BINNING:-0} $*" | tee -a "${log_dir}/driver.log"
+    echo "[$(date '+%F %T')] JVM_EVENT_VETO=${jvm_event_veto} JJ_ETA_REGION=${JJ_ETA_REGION:-} JJ_COMBINE_REGIONS=${JJ_COMBINE_REGIONS:-} MODEL_LABEL=${MODEL_LABEL} MODEL_YEARS=${MODEL_YEARS} HPO_LABEL=${HPO_LABEL:-} TRAIN_LABEL=${TRAIN_LABEL:-} WITH_VARIATIONS=${WITH_VARIATIONS} DUMP_SCORES=${DUMP_SCORES:-0} ALLOW_DEFAULT_DNN_BINNING=${ALLOW_DEFAULT_DNN_BINNING:-0} $*" | tee -a "${log_dir}/driver.log"
     [[ "${dry_run}" == "1" ]] && return 0
     "$@" 2>&1 | tee "${log_dir}/${log_file}"
 }
