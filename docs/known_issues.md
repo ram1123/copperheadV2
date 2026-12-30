@@ -263,7 +263,7 @@ region).
 **Symptom.** In the `dnn_region` HPO, every `batch_norm=True` trial failed with
 `ValueError: Expected more than 1 value per channel when training, got input size torch.Size([1, N])`.
 The Ray HPO workers died one after the other (`6 hpo worker(s) failed`, 15/50 trials) and
-`run_dnn_trainings.sh` logged FAIL. Seen for `Run3_nanoAODv15_FilterJets_Oct29_..._PUDNNTrain1Oct29_Syst_LumiSplit`
+`dnn_region` logged FAIL. Seen for `Run3_nanoAODv15_FilterJets_Oct29_..._PUDNNTrain1Oct29_Syst_LumiSplit`
 2024 `jj_one_fwd25_one_central`; it depends only on the data, when a fold's training size % batch_size == 1.
 
 **Fix.** `InMemoryBatchLoader.__iter__` (`MVA_training/VBF_run3/train_dnn.py`) skips a trailing 1-row
