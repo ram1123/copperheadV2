@@ -144,6 +144,7 @@ Context: `MVA_training/VBF_run3/scan_bins_for_dnn.py --stage2-scores` on the
   2. Then remove `SIGNAL_XSEC_BR_RESCALE` / `--signal_xsec_rescale` and the `KNOWN_ISSUE` in `configs/trials.yml`.
   3. ~~Datacard: add `BR_hmm` lnN 0.983/1.017 (ggH+qqH) and `QCDscale_ggH` lnN 0.930/1.040, both correlated
      across years~~ done 2026-10-08 (`stage3/make_datacards.py` `signal_theory_lnN`).
+     `QCDscale_ggH` was replaced by `LHERen_ggH`/`LHEFac_ggH` on 2026-12-30.
 
 ## 7. Run-2 inputs still used in the Run-3 result (audit 2026-10-08)
 
@@ -219,3 +220,14 @@ uncertainty. `ps_isr`/`ps_fsr` are therefore empty in `decorrelation_scheme` (`s
   shape with the DY MC statistics (`scripts/plot_template_systematics.py`).
 - [ ] **To enable:** set both lists to `["DY", "DYVBF", "ggH", "TT+ST", "VV"]`, run stage-2 with
   `--ps_weights` under a new postfix, then stage-3.
+
+## 11. ggH theory uncertainty: STXS scheme (2026-12-30)
+
+The VBF cards use the ggH sample's own µR/µF weights (`LHERen_ggH`, `LHEFac_ggH`). Part of that is the generator's
+inclusive uncertainty, and it does not separate jet migration, m_jj and Higgs pT.
+
+- [ ] **Find the current scheme:** check the LHCHWG WG1 page for a 13.6 TeV ggH STXS uncertainty scheme.
+- [ ] **Stage-1:** add the ggH variations (`add_stxs_variations` in `src/corrections/evaluator.py` covers VBF only).
+  Do it with the stage-1 rerun for the b-tag SFs (PR #252).
+- [ ] **Stage-3:** then drop `LHERen_ggH`/`LHEFac_ggH`, and use the same names in the ggH-channel cards so the
+  combination correlates them.

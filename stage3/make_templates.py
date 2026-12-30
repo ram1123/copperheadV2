@@ -36,11 +36,11 @@ class Variable(object):
 decorrelation_scheme = {
     "LHERen": [
         "DY", "DYVBF", *ALL_MATCHED_DY_PROCESSES,
-        "EWK", "TT+ST", "VV",
+        "EWK", "TT+ST", "VV", "ggH",
     ],
     "LHEFac": [
         "DY", "DYVBF", *ALL_MATCHED_DY_PROCESSES,
-        "EWK", "TT+ST", "VV",
+        "EWK", "TT+ST", "VV", "ggH",
     ],
     "pdf_unc": [
         "DY", "DYVBF", *ALL_MATCHED_DY_PROCESSES,
@@ -153,7 +153,8 @@ ALPHA_S_UNC_SCALE = 1.0
 
 # Groups whose QCD-scale (LHERen/LHEFac) variation keeps its normalization: they have no free
 # rateParam, so it is their only normalization uncertainty. DY floats, so it stays shape-only.
-LHE_SCALE_NORM_GROUPS = ("EWK", "TT+ST", "VV")
+# ggH: replaces the inclusive QCDscale_ggH lnN, which is too small for the VBF region.
+LHE_SCALE_NORM_GROUPS = ("EWK", "TT+ST", "VV", "ggH_hmm")
 
 shape_only = [
     "wgt_LHERen_up",

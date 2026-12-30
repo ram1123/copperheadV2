@@ -52,6 +52,17 @@ To compute χ²/NDF when fitting only the sideband regions of a blinded analysis
 `chi2_ndf_manual()` in [docs/demo/blindedChi2NDF/chi2Ndf.py](../docs/demo/blindedChi2NDF/chi2Ndf.py), which also
 demonstrates how to call it.
 
+## ggH QCD-scale uncertainty in the VBF cards
+
+ggH gets `LHERen_ggH` and `LHEFac_ggH` (µR and µF, shape and yield, correlated across years) from the scale
+weights of its own sample. They replace the inclusive `QCDscale_ggH` lnN (-7/+4%), which is too small for ggH
+events with two VBF-like jets: µR alone moves the ggH yield in the 2024 signal region by about -18/+26%. Run 2
+used 23-26% (`XSecAndNormHmm`) in the VBF channel of the final combination.
+
+- The scale weights are part of the systematic variations, so cards made with `--no_variations` have no ggH scale uncertainty.
+- In a VBF+ggH combination, the ggH scale uncertainty is now uncorrelated between the two channels, as in Run 2.
+- This is a stand-in for the LHCHWG ggH STXS scheme (`To-Do.md` section 11).
+
 ## Generator-model systematics (parton shower, alternative samples)
 
 Both are off by default. They need extra inputs at every stage, so they are switched on explicitly.
