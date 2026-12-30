@@ -57,7 +57,14 @@ demonstrates how to call it.
 Both are off by default. They need extra inputs at every stage, so they are switched on explicitly.
 
 **Parton-shower ISR/FSR weights** (`ps_isr`, `ps_fsr`; one nuisance per process, the matched DY
-components share one `DY` nuisance, EWK is excluded because its nominal sample is Herwig7):
+components share one `DY` nuisance). They apply to DY, DYVBF, ggH, TT+ST and VV, not to:
+
+- **EWK**: its nominal sample is Herwig7, which has no ISR/FSR weights. Its shower uncertainty is `ps_pythia_EWK`.
+- **VBF signal**: its shower uncertainty is `ps_herwig_VBF`, the full Pythia8/Herwig7 difference, as in the
+  Run-2 VBF channel (AN-19-124). ISR/FSR variations on top would partly count the same effect twice. So the
+  VBF signal has a shower uncertainty only when `--alt_sample_systs` is on.
+
+To use them:
 
 1. The prestage JSON must carry `psSumwRatio`, the whole-sample mean of each PSWeight entry, so the
    weights only change acceptance and shape, not the normalization. `run_prestage.py` (mode `-m 0`)
