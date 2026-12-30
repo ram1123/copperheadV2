@@ -774,6 +774,7 @@ run_dnn_workflow_once() {
             --train-python "$(command -v python)"
             --max-workers "${RAY_MAX_WORKERS:-15}"
             --ram-per-worker-gb "${RAY_RAM_PER_WORKER_GB:-32}"
+            --cpus-per-worker "${RAY_CPUS_PER_WORKER:-8}"
         )
         [[ "${run_preprocess}" == "1" ]] && run_cmd "${pre_cmd[@]}"
         run_cmd_timed "${ray_cmd[@]}"

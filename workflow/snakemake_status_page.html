@@ -154,7 +154,7 @@ function legend() {
 
 // Pipeline steps, in order: [title, rules].
 const PHASES = [["Stage-1", ["stage1"]], ["Compact", ["stage1Compact"]], ["Control plots", ["plots"]],
-  ["DNN training", ["dnn_region", "dnn_pre", "dnn_hpo", "dnn_train", "pu_dnn_train"]], ["DNN scores + bins", ["dnn_scoredump", "dnn_binscan"]],
+  ["DNN training", ["dnn_preprocess", "dnn_region", "dnn_pre", "dnn_hpo", "dnn_train", "pu_dnn_train"]], ["DNN scores + bins", ["dnn_scoredump", "dnn_binscan"]],
   ["Stage-2", ["stage2", "stage2_plot", "stage2_plot_run3"]], ["Stage-3", ["stage3", "stage3_validate"]],
   ["Statistics", ["stats", "stats_jj_combined", "impacts", "lhscan", "impacts_jj_combined", "lhscan_jj_combined"]]];
 

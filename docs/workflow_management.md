@@ -106,8 +106,9 @@ The aggregate convenience targets are:
   `dnn_years` together (default: `years`), so these rules have no `{year}` wildcard. `dnn_pre` depends on
   `stage1Compact` for every year in `dnn_years`.
 
-- `dnn_region`, `dnn_scoredump`, `dnn_binscan` (with `dnn_chain: true`, one job per `jj_eta_regions` entry)
-  Train the region's DNN, dump its nominal stage-2 scores under `<save_postfix>_ScoreDump`, and scan its
+- `dnn_preprocess`, `dnn_region`, `dnn_scoredump`, `dnn_binscan` (with `dnn_chain: true`, one job per `jj_eta_regions` entry)
+  Make the region's fold tables on Dask Gateway (`use_gateway`), run its HPO and final trainings (on Ray with
+  `dnn_hpo_backend: ray`), dump its nominal stage-2 scores under `<save_postfix>_ScoreDump`, and scan its
   binning into `configs/MVA/VBF/dnn_binning.yaml` (report in `validation/dnn_binning_scan/`). `stage2` then
   waits for the binning. `dnn_scoredump` refuses an existing dump directory: move it aside or change
   `save_postfix`. `dnn_binscan` refuses to replace a binning entry unless `FORCE_BINSCAN=1` is exported.
@@ -186,6 +187,9 @@ VBF DNN:
   and an optional `JJ_ETA_REGION` override.
 - `dnn_chain`, `dnn_hpo_trials` -- per-region DNN chain (see `dnn_region` above) and its number of HPO trials
   (default 50), which also sets the HPO label `v1_multifold_<trials>Trials`. Needs `dnn_model_label: ""`.
+- `dnn_hpo_backend: ray` -- HPO and final trainings on the AF Ray GPU cluster (session without a GPU), with up to
+  `dnn_ray_max_workers` (15) workers of `dnn_ray_cpus_per_worker` (8) CPUs and `dnn_ray_ram_per_worker_gb` (32) GB;
+  4 CPUs + 16 GB gets more GPUs.
 - `dnn_use_existing_models` -- with `dnn_chain`, skip training: `dnn_scoredump` uses the models already in
   `dnn/trained_models/<label>/`, e.g. to scan the binning only by requesting `state/<run_tag>/dnn_binscan_<region>.done`.
 - `dnn_model_label` -- load the stage-2 VBF DNN from `dnn/trained_models/<dnn_model_label>/` instead of

@@ -697,7 +697,7 @@ rule vbf_dnn:
 
 
 # ---------------------------------------
-# 2c) Per-region VBF DNN chain (dnn_chain: true): train each jj region's DNN on dnn_years under one label,
+# 2c) Per-region VBF DNN chain (dnn_chain: true): preprocess and train each jj region's DNN on dnn_years under one label,
 # dump its nominal scores, scan its binning into configs/MVA/VBF/dnn_binning.yaml; stage2 of that
 # region then waits for the binning instead of dnn_train.done and loads these models.
 # ---------------------------------------
@@ -708,6 +708,7 @@ DNN_HPO_LABEL = f"v1_multifold_{DNN_TRIALS:03d}Trials"
 DNN_HPO_BACKEND_ENV = (
     f"HPO_BACKEND={config['dnn_hpo_backend']} RAY_MAX_WORKERS={int(config.get('dnn_ray_max_workers', 15))} "
     f"RAY_RAM_PER_WORKER_GB={int(config.get('dnn_ray_ram_per_worker_gb', 32))} "
+    f"RAY_CPUS_PER_WORKER={int(config.get('dnn_ray_cpus_per_worker', 8))} "
     if config.get("dnn_hpo_backend") else ""
 )
 # Model dirs go to /work/projects (dnn/trained_models/<label> is a symlink; /work/users is too small).
@@ -769,9 +770,52 @@ def _dnn_region_prev(wc):
     return [STATEDIR + f"/dnn_region{STAGE23_JJ_TAGS[i - 1]}.done"] if i > 0 else []
 
 
-rule dnn_region:
+# Fold tables + scalers of one region, on the Dask Gateway cluster (use_gateway).
+rule dnn_preprocess:
     input:
         [] if USE_EXISTING_STAGE1 else expand(STAGE1_STATEDIR + "/stage1_compact_{year}.done", year=DNN_YEARS),
+    output:
+        done=STATEDIR + "/dnn_preprocess{jjtag}.done",
+    log:
+        LOGDIR + "/dnn_preprocess{jjtag}.log",
+    params:
+        **DNN_CHAIN_PARAMS,
+        config=DNN_CONFIG,
+        status=LOGDIR + "/dnn_status.log",
+        store=DNN_MODEL_STORE,
+        gw=lambda wc: gw_flags(),
+    resources:
+        gateway=1,
+    # all regions first, so the gateway cluster is free during the long trainings
+    priority: 10
+    shell:
+        r"""
+        set -euo pipefail
+        set -x
+        mkdir -p {params.logdir} {params.statedir}
+        if [[ ! -e dnn/trained_models/{params.tag} ]]; then
+            mkdir -p {params.store}/{params.tag} dnn/trained_models
+            ln -sfn {params.store}/{params.tag} dnn/trained_models/{params.tag}
+        fi
+        # Already trained: keep the scalers and tables that model was trained with
+        if grep -qF "] OK {params.tag} {params.region} y={params.years} h={params.hpo} " {params.status} 2>/dev/null; then
+            echo "already trained, see {params.status}" > {log}
+        else
+            unset MODEL_YEARS MODEL_LABEL DNN_MODEL_REGION TRAIN_LABEL
+            {params.syst_env}DNN_CONFIG={params.config} JJ_ETA_REGION={params.region} \
+                ./run_in_pixi.sh default bash run_analysis_pipeline.sh -m dnn_pre {params.gw} \
+                -y {params.years} -l {params.label} > {log} 2>&1 < /dev/null
+        fi
+
+        echo "{rule} {wildcards} SUCCESS attempt=" >> {FAIL_LOG}
+        touch {output.done}
+        """
+
+
+# HPO and the final fold trainings of one region, on Ray (dnn_hpo_backend: ray) or in the session.
+rule dnn_region:
+    input:
+        STATEDIR + "/dnn_preprocess{jjtag}.done",
         _dnn_region_prev,
     output:
         done=STATEDIR + "/dnn_region{jjtag}.done",
@@ -782,7 +826,6 @@ rule dnn_region:
         config=DNN_CONFIG,
         status=LOGDIR + "/dnn_status.log",
         trials=DNN_TRIALS,
-        store=DNN_MODEL_STORE,
         backend_env=DNN_HPO_BACKEND_ENV,
         # run_analysis_pipeline.sh log names have 1 s resolution: don't start the regions together
         stagger=lambda wc: 10 * STAGE23_JJ_TAGS.index(wc.jjtag) if wc.jjtag in STAGE23_JJ_TAGS else 0,
@@ -793,10 +836,6 @@ rule dnn_region:
         set -euo pipefail
         set -x
         mkdir -p {params.logdir} {params.statedir}
-        if [[ ! -e dnn/trained_models/{params.tag} ]]; then
-            mkdir -p {params.store}/{params.tag}
-            ln -sfn {params.store}/{params.tag} dnn/trained_models/{params.tag}
-        fi
         sleep {params.stagger}
         # START|OK|FAIL lines in the status log are read by snakemake_status_page.py
         id="{params.tag} {params.region} y={params.years} h={params.hpo}"
@@ -814,7 +853,7 @@ rule dnn_region:
             ok=1
             {params.syst_env}{params.backend_env}DNN_CONFIG={params.config} JJ_ETA_REGION={params.region} \
                 HPO_TRIALS={params.trials} HPO_LABEL={params.hpo} \
-                ./run_in_pixi.sh default bash run_analysis_pipeline.sh -m dnn -y {params.years} -l {params.label} \
+                ./run_in_pixi.sh default bash run_analysis_pipeline.sh -m dnn_hpo -y {params.years} -l {params.label} \
                 >> "$train_log" 2>&1 < /dev/null || ok=0
             for f in {params.model_files}; do
                 [[ -f "$f" ]] || {{ echo "[ERROR] missing $f" | tee -a "$train_log" >> {log}; ok=0; }}

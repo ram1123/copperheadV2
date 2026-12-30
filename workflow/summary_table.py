@@ -61,6 +61,7 @@ GLOBAL_STEPS = [
     ("dnn_hpo", "dnnHPO", r"dnn_hpo"),
     ("dnn_train", "dnnTrain", r"dnn_train"),
     # per-region chain (Snakefile dnn_chain: true)
+    ("dnn_preprocess", "dnnPreproc", rf"dnn_preprocess{REG}"),
     ("dnn_region", "dnnRegion", rf"dnn_region{REG}"),
     ("dnn_scoredump", "scoreDump", rf"dnn_scoredump{REG}"),
     ("dnn_binscan", "binScan", rf"dnn_binscan{REG}"),
