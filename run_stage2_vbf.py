@@ -7,7 +7,11 @@ How to run (repo root, `default` pixi env). Usually driven by `run_analysis_pipe
 (env DY_MATCHED_JETS -> --dy_matched_jets) or the Snakemake stage2 rule (config dy_matched_jets):
     ./run_in_pixi.sh default python run_stage2_vbf.py -y <year> -input <save_path> -l <label> \
         --model_tag <tag> --model_path <dnn model dir> -bkg DY ... --save_postfix <postfix> \
-        [--no_variations] [--jj_eta_region <region>] [--dy_matched_jets reco_012|gen_2j]
+        [--no_variations] [--jj_eta_region <region>] [--dy_matched_jets reco_012|gen_2j] \
+        [--ps_weights] [--alt_samples vbf_powheg_herwig ...]
+    --ps_weights (env STAGE2_PS_WEIGHTS=1): PS ISR/FSR columns -> wgt_ps_* variations.
+    --alt_samples (env STAGE2_ALT_SAMPLES=a,b): alternate-model samples, nominal only, for
+    run_stage3_vbf.py --alt_sample_systs.
 
 Example (2023 DY only, nominal, DY split by number of gen-matched VBF jets):
     ./run_in_pixi.sh default python run_stage2_vbf.py -y 2023 \
@@ -37,6 +41,7 @@ from coffea import processor
 from coffea.ml_tools.torch_wrapper import torch_wrapper
 from coffea.nanoevents import BaseSchema
 from modules import selection
+from modules.classify_year import is_run2
 from modules.dask_utils import enable_safe_coffea_progress, get_dask_client
 from modules.utils import get_compacted_path, logger, fillEventNans
 from MVA_training.VBF_run3.utils.pre_scale_cleaning import pre_scaling_clean
@@ -67,6 +72,8 @@ DY_MATCH_CATEGORIES_BY_SCHEME = {
     "gen_2j": ("matched01J", "matched2J"),
     "reco_012": ("recoMatched0J", "recoMatched1J", "recoMatched2J"),
 }
+# stage-1 do_ps_wgt ratio columns, histogrammed as wgt_<col> with --ps_weights
+PS_WEIGHT_COLUMNS = ("ps_isr_up", "ps_isr_down", "ps_fsr_up", "ps_fsr_down")
 # nominal-jet flags, used for every variation so an event stays in one DY component
 RECO_MATCH_FIELDS = ("jet1_hasMatchedGenJet_nominal", "jet2_hasMatchedGenJet_nominal")
 
@@ -193,6 +200,24 @@ def check_dy_scheme_not_mixed(hist_dir, dy_matched_jets):
                 f"({clashes[:3]}...); use a new --save_postfix for --dy_matched_jets "
                 f"{dy_matched_jets}."
             )
+
+
+def check_ps_weights_cached(pkl_paths, stage1_files, sample, year, ps_weights, expect_ps):
+    """Refuse to reuse histograms made with the other --ps_weights setting: skipping them would
+    silently drop (or keep) the PS nuisances in stage-3. `expect_ps`: this sample gets wgt_ps_* now."""
+    for path in pkl_paths:
+        with open(path, "rb") as handle:
+            variations = list(pickle.load(handle).axes["variation"])
+        has_ps = any(v.startswith("wgt_ps_") for v in variations)
+        if has_ps == expect_ps:
+            continue
+        if expect_ps and is_run2(year) and not set(PS_WEIGHT_COLUMNS) & set(pq.read_schema(stage1_files[0]).names):
+            continue  # Run-2 stage-1 without PS columns (warned in main): nothing to add
+        raise RuntimeError(
+            f"{path} ({year} {sample}) was made {'with' if has_ps else 'without'} wgt_ps_* variations, but this "
+            f"run has --ps_weights {'on' if ps_weights else 'off'}. Use a new --save_postfix, or move the old "
+            "histograms aside."
+        )
 
 
 def get_variation(wgt_variation, sys_variation):
@@ -454,6 +479,8 @@ class CoffeaStage2VBFProcessor(processor.ProcessorABC):
         jvm_event_veto=False,
         dump_scores=False,
         binning=None,
+        ps_weights=False,
+        alt_samples=(),
     ):
         NO_SCALE_FEATURES = {
             "year",
@@ -474,6 +501,10 @@ class CoffeaStage2VBFProcessor(processor.ProcessorABC):
         self.jvm_event_veto = jvm_event_veto
         # also return the nominal per-event (score, weight), for DNN bin scans
         self.dump_scores = dump_scores
+        # PS ISR/FSR ratio columns (stage-1 do_ps_wgt) -> wgt_ps_* weight variations
+        self.ps_weights = ps_weights
+        # alternate-model samples (Herwig, CP5 tune): nominal only, inputs of stage-3 two-point systs
+        self.alt_samples = frozenset(alt_samples)
         # resolved on the driver (selection.resolve_dnn_binning); workers only see the default
         self.binning = np.asarray(selection.binning if binning is None else binning, dtype=float)
         self.allow_nominal_feature_fallback = allow_nominal_feature_fallback
@@ -673,6 +704,25 @@ class CoffeaStage2VBFProcessor(processor.ProcessorABC):
             fields = set(events.fields)
         # ---------------------------------------------------------------------------------
 
+        # ps_* are PSWeight / whole-sample mean (acceptance + shape); no wgt_ prefix in stage-1 so
+        # they only become nuisances on request.
+        if self.ps_weights and "wgt_nominal" in fields:
+            # A Run-3 nominal MC sample without them would drop its group's PS nuisances in stage-3's
+            # per-group variation intersection; Run-2 stage-1 has no PS columns by design (warned in main).
+            missing_ps = [c for c in PS_WEIGHT_COLUMNS if c not in fields]
+            if (
+                missing_ps and "data" not in sample_type
+                and sample_type not in self.alt_samples and not is_run2(year)
+            ):
+                raise ValueError(
+                    f"--ps_weights: {dataset_key} ({year}) has no stage-1 PS column(s) {missing_ps}; "
+                    "rerun stage-1 with do_ps_wgt (needs psSumwRatio in the prestage JSON) or drop --ps_weights"
+                )
+            for ps_col in PS_WEIGHT_COLUMNS:
+                if ps_col in fields and f"wgt_{ps_col}" not in fields:
+                    events = ak.with_field(events, events["wgt_nominal"] * events[ps_col], f"wgt_{ps_col}")
+            fields = set(events.fields)
+
         if "data" in sample_type:
             wgt_variations = ["wgt_nominal"]
         else:
@@ -689,6 +739,9 @@ class CoffeaStage2VBFProcessor(processor.ProcessorABC):
                 syst for syst in stage2_shape_variations(fields)
                 if syst not in ("Total_up", "Total_down")
             ]
+        if sample_type in self.alt_samples:
+            wgt_variations = ["wgt_nominal"]
+            syst_variations = ["nominal"]
             # # Restrict the discovered shape systematics to the reduced JEC and
             # # Rochester-correction set requested for Stage-2 evaluation.
             # syst_variations += [
@@ -945,7 +998,7 @@ def save_dnn_binning_config(dest_dir, edges, entry_key, entry, model_label, jj_e
     return dest
 
 
-def getStage1Samples(stage1_path, year, sample_config, data_samples=[], sig_samples=[], bkg_samples=[], do_vbf_filter_study=False):
+def getStage1Samples(stage1_path, year, sample_config, data_samples=[], sig_samples=[], bkg_samples=[], do_vbf_filter_study=False, alt_samples=()):
     """
     sig samples: VBF, GGH
     bkg smaples: DY, TT, ST, VV, EWK
@@ -1020,6 +1073,18 @@ def getStage1Samples(stage1_path, year, sample_config, data_samples=[], sig_samp
         logger.debug(f"sample_filelist: {sample_filelist}")
         if len(sample_filelist) == 0:
             logger.debug(f"No {sample} files were found!")
+            continue
+        return_filelist_dict[sample] = sample_filelist
+
+    # every configured nominal, not only the groups of this run: the nominal-only pickle of an alt sample
+    # would be reused by a later run of its group, without systematics
+    nominal_samples = {s for group in combined_sample_dict.values() for s in group}
+    for sample in alt_samples:
+        if sample in nominal_samples:
+            raise ValueError(f"--alt_samples {sample} is a nominal sample of a process group in {year}")
+        sample_filelist = glob.glob(str(stage1_path / sample / "*" / "*.parquet"))
+        if len(sample_filelist) == 0:
+            logger.warning(f"No files for alternate sample {sample}; skipping it.")
             continue
         return_filelist_dict[sample] = sample_filelist
 
@@ -1168,6 +1233,23 @@ if __name__ == "__main__":
         ),
     )
     parser.add_argument(
+        "--ps_weights",
+        dest="ps_weights",
+        default=False,
+        action="store_true",
+        help="Histogram the stage-1 PS ISR/FSR ratio columns (ps_{isr,fsr}_{up,down}) as wgt_ps_* variations.",
+    )
+    parser.add_argument(
+        "--alt_samples",
+        dest="alt_samples",
+        nargs="*",
+        default=[],
+        help=(
+            "Alternate-model samples (e.g. vbf_powheg_herwig, vbf_aMCatNLO_TuneCP5Up) histogrammed "
+            "nominal-only for stage-3 two-point systematics (run_stage3_vbf.py --alt_sample_systs)."
+        ),
+    )
+    parser.add_argument(
         "--jvm_event_veto",
         action="store_true",
         help=(
@@ -1176,6 +1258,8 @@ if __name__ == "__main__":
         ),
     )
     args = parser.parse_args()
+    if args.dump_scores and args.alt_samples:
+        parser.error("--dump_scores with --alt_samples would add alternate samples to the DNN bin scan")
     selection.check_jvm_label(args.jvm_event_veto, args.save_postfix)
 
     logger.setLevel(args.log_level)
@@ -1199,6 +1283,11 @@ if __name__ == "__main__":
     base_path = Path(args.input_path)
     years = parse_years_option(args.year, args.years)
     logger.info(f"Years scheduled together: {years}")
+    if args.ps_weights and any(is_run2(y) for y in years):
+        logger.warning(
+            "--ps_weights: Run-2 MC without stage-1 PS columns (do_ps_wgt off) gets no wgt_ps_* variations: "
+            f"{[y for y in years if is_run2(y)]}"
+        )
 
     bkg_samples = args.bkg_samples
     sig_samples = args.sig_samples
@@ -1251,7 +1340,7 @@ if __name__ == "__main__":
             dnn_model_label, args.jj_eta_region,
         )
 
-        full_sample_dict = getStage1Samples(stage1_path, year, args.sample_config, data_samples=data_samples, sig_samples=sig_samples, bkg_samples=bkg_samples, do_vbf_filter_study=args.do_vbf_filter_study)
+        full_sample_dict = getStage1Samples(stage1_path, year, args.sample_config, data_samples=data_samples, sig_samples=sig_samples, bkg_samples=bkg_samples, do_vbf_filter_study=args.do_vbf_filter_study, alt_samples=args.alt_samples)
 
         sample_dict_by_year[year] = full_sample_dict
         logger.debug(f"{year} full_sample_dict: {full_sample_dict}")
@@ -1312,6 +1401,11 @@ if __name__ == "__main__":
                 if output_path.exists()
             ]
             if len(existing_output_paths) == len(output_pkl_paths):
+                expect_ps = (
+                    args.ps_weights and not args.no_variations
+                    and "data" not in sample_type and sample_type not in args.alt_samples
+                )
+                check_ps_weights_cached(existing_output_paths, sample_l, sample_type, year, args.ps_weights, expect_ps)
                 logger.warning(
                     f"Output pkl file(s) {output_pkl_paths} already exist. "
                     f"Skipping {year} {sample_type}."
@@ -1363,6 +1457,8 @@ if __name__ == "__main__":
                 jvm_event_veto=args.jvm_event_veto,
                 dump_scores=args.dump_scores,
                 binning=dnn_edges,
+                ps_weights=args.ps_weights,
+                alt_samples=args.alt_samples,
             ),
         )
         t5 = time.perf_counter()

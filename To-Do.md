@@ -144,6 +144,7 @@ Context: `MVA_training/VBF_run3/scan_bins_for_dnn.py --stage2-scores` on the
   2. Then remove `SIGNAL_XSEC_BR_RESCALE` / `--signal_xsec_rescale` and the `KNOWN_ISSUE` in `configs/trials.yml`.
   3. ~~Datacard: add `BR_hmm` lnN 0.983/1.017 (ggH+qqH) and `QCDscale_ggH` lnN 0.930/1.040, both correlated
      across years~~ done 2026-10-08 (`stage3/make_datacards.py` `signal_theory_lnN`).
+     `QCDscale_ggH` was replaced by `LHERen_ggH`/`LHEFac_ggH` on 2026-12-30.
 
 ## 7. Run-2 inputs still used in the Run-3 result (audit 2026-10-08)
 
@@ -171,7 +172,8 @@ Details: `.claude/reports/investigations/2026-10-08_final-datacard-missing-syste
 
 ## 8. Missing systematics from the 2026-10-24 review (user: keep as To-Do)
 
-1. **Parton shower ISR/FSR (`PSWeight`).** Not used anywhere in the repo, so signal, EWK and TT+ST have no PS uncertainty.
+1. **Parton shower ISR/FSR (`PSWeight`).** Update 2026-12-30: stage-1/2 now produce the variations (PR #238); whether to use them in the fit is section 10.
+   Original entry: not used anywhere in the repo, so signal, EWK and TT+ST have no PS uncertainty.
    The HERWIG skip does not cover this. The 2024 ggH v15 NanoAOD has `PSWeight[4]`
    (isr x2, fsr x2, isr x0.5, fsr x0.5).
    - **To do:** check that the v12 (2022-23) files and the EWK/TT/VV samples carry it. Then save the
@@ -203,3 +205,29 @@ no significant shape change). Current code: `fsr_recoveryV1` in `src/corrections
 - [ ] **Update the sync references.** Run `scripts/update_sync_references.sh`, or keep the switch off in
   `test/reference/switches_official.yaml`.
 - [ ] **Validate.** Compare round-1 and round-2 isolation and yields on the sync samples.
+
+## 10. ISR/FSR nuisances for the simulated backgrounds and ggH (suggestion, 2026-12-30)
+
+Decision for now: keep the Run-2 VBF setup (HIG-19-006), where only the VBF signal and EWK Zjj have a shower
+uncertainty. `ps_isr`/`ps_fsr` are therefore empty in `decorrelation_scheme` (`stage3/make_templates.py`).
+
+- **Suggestion:** add them for DY, TT+ST, VV and ggH. These processes enter the VBF fit from simulation, their
+  extra jets often come from the shower, and they have no Herwig comparison, so nothing would be counted twice.
+- **Not for** the VBF signal (`ps_herwig_VBF` covers it) or EWK (Herwig7 nominal, no ISR/FSR weights).
+- **Known size:** on the Nov21 Run-3 card, freezing FSR changes the expected Z by +0.007 and ISR by +0.005.
+- [ ] **Decide** whether Run 3 should go beyond Run 2 here.
+- [ ] **Check `ps_fsr_DY` first.** The Asimov fit constrains it to 0.54 of its prior: compare its template
+  shape with the DY MC statistics (`scripts/plot_template_systematics.py`).
+- [ ] **To enable:** set both lists to `["DY", "DYVBF", "ggH", "TT+ST", "VV"]`, run stage-2 with
+  `--ps_weights` under a new postfix, then stage-3.
+
+## 11. ggH theory uncertainty: STXS scheme (2026-12-30)
+
+The VBF cards use the ggH sample's own µR/µF weights (`LHERen_ggH`, `LHEFac_ggH`). Part of that is the generator's
+inclusive uncertainty, and it does not separate jet migration, m_jj and Higgs pT.
+
+- [ ] **Find the current scheme:** check the LHCHWG WG1 page for a 13.6 TeV ggH STXS uncertainty scheme.
+- [ ] **Stage-1:** add the ggH variations (`add_stxs_variations` in `src/corrections/evaluator.py` covers VBF only).
+  Do it with the stage-1 rerun for the b-tag SFs (PR #252).
+- [ ] **Stage-3:** then drop `LHERen_ggH`/`LHEFac_ggH`, and use the same names in the ggH-channel cards so the
+  combination correlates them.
