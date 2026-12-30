@@ -13,13 +13,6 @@ train_dnn.py --optuna-best-json, so stage-2 finds the models exactly as after ru
          trials once finished + running reaches that; two racing workers may add one extra).
          TPE runs with constant_liar=True so concurrent workers spread out.
   train  one GPU task per fold: train_dnn.py --folds <f> --optuna-best-json <out-dir>/optuna_best.json.
-  manifest  packed fixed-hyperparameter trainings: --manifest <json> lists units {name, config,
-         data_dir, out_dir, fold, seed[, epochs, config_name]} (scripts/make_newfeat_manifest.py;
-         units sharing an out_dir must share config/data_dir/seed). One GPU task per unit runs
-         train_dnn.py --folds <fold> --seed <seed> into a per-attempt <out_dir>/_staging_fold<fold>_<id>/
-         (the child dies with its Ray worker) and renames it to <out_dir>/fold<fold> with a unit.json
-         when done, so a resubmit skips finished units (same config/seed) and redoes the rest.
-         Per-unit OK/FAIL/SKIP lines go to <out-dir>/unit_status.log (--out-dir = study dir).
 Ray (global env) only schedules GPUs: every GPU task runs the training in a subprocess with
 --train-python, by default the repo's CVMFS pixi env (torch 2.5) that run_dnn.sh uses, so the
 saved torchscript loads in stage-2.
@@ -46,12 +39,6 @@ Example (25 trials on up to 15 GPUs, then the 4 folds; dirs as run_analysis_pipe
       --config configs/dnn_run3_vbf.yaml --data-dir $D \
       --out-dir $D/hpo_optuna/v1_multifold_025Trials --folds 0,1,2,3 --n-trials 25 \
       --stages hpo,train --train-out-dir $D/trained_best_optuna_v1_multifold_025Trials --max-workers 15
-
-Example (packed manifest; --config/--data-dir are only checked, every unit carries its own):
-    S=validation/vbf_dnn_new_features/2024_Oct26_newfeat_v1/ray_step123
-    /work/pixi/global/.pixi/envs/default/bin/python MVA_training/VBF_run3/hpo_ray.py submit \
-      --stages manifest --manifest $S/manifest.json --out-dir $S \
-      --config configs/dnn_run3_vbf.yaml --data-dir <a unit's data_dir> --max-workers 20
 """
 import argparse
 import asyncio
@@ -106,7 +93,6 @@ def add_hpo_args(p: argparse.ArgumentParser) -> None:
     )
     p.add_argument("--stages", default="hpo", help="Comma list of hpo,train.")
     p.add_argument("--train-out-dir", default=None, help="train_dnn.py --out-dir (train stage).")
-    p.add_argument("--manifest", default=None, help="Unit list JSON (manifest stage).")
     p.add_argument(
         "--train-python",
         default=DEFAULT_TRAIN_PYTHON,
@@ -139,12 +125,10 @@ def build_argparser() -> argparse.ArgumentParser:
 
 def _stages(args: argparse.Namespace) -> set:
     stages = {s.strip() for s in args.stages.split(",") if s.strip()}
-    if not stages or stages - {"hpo", "train", "manifest"}:
-        raise SystemExit(f"--stages must be a comma list of hpo,train or manifest, got {args.stages!r}")
+    if not stages or stages - {"hpo", "train"}:
+        raise SystemExit(f"--stages must be a comma list of hpo,train, got {args.stages!r}")
     if "train" in stages and not args.train_out_dir:
         raise SystemExit("--stages train needs --train-out-dir")
-    if "manifest" in stages and (stages != {"manifest"} or not args.manifest):
-        raise SystemExit("--stages manifest runs alone and needs --manifest")
     return stages
 
 
@@ -166,8 +150,6 @@ def _pass_through_args(args: argparse.Namespace) -> list:
         out += ["--folds", args.folds]
     if args.train_out_dir:
         out += ["--train-out-dir", args.train_out_dir]
-    if args.manifest:
-        out += ["--manifest", args.manifest]
     return out
 
 
@@ -231,13 +213,6 @@ def submit(args: argparse.Namespace) -> None:
         raise SystemExit(f"No fold parquets in {args.data_dir}; run preprocess_dnn.py first.")
     if stages == {"train"} and not (Path(args.out_dir) / "optuna_best.json").exists():
         raise SystemExit(f"--stages train without hpo needs {args.out_dir}/optuna_best.json")
-    if args.manifest:
-        args.manifest = _abs_on_cluster_storage(args.manifest, "--manifest")
-        for u in _load_manifest(args.manifest):
-            for key in ("config", "data_dir", "out_dir"):
-                _abs_on_cluster_storage(u[key], f"unit {u['name']} {key}")
-            if not (Path(u["data_dir"]) / f"data_df_train_{u['fold']}.parquet").exists():
-                raise SystemExit(f"unit {u['name']}: no fold parquets in {u['data_dir']}")
 
     # The cluster must run the submitter's Python + Ray, so use this interpreter, not PATH's python.
     python = _abs_on_cluster_storage(sys.executable, "interpreter")
@@ -486,132 +461,6 @@ def _wait_all(ray, refs: list, what: str, on_tick=None, finished=None) -> list:
     return errors
 
 
-def _load_manifest(path: str) -> list:
-    units = json.loads(Path(path).read_text())
-    names = [u["name"] for u in units]
-    if len(set(names)) != len(names):
-        raise SystemExit(f"duplicate unit names in {path}")
-    keys = [(os.path.realpath(u["out_dir"]), int(u["fold"])) for u in units]
-    if len(set(keys)) != len(keys):
-        raise SystemExit(f"two units write the same out_dir/fold in {path}")
-    owner = {}
-    for u in units:
-        sig = (os.path.realpath(u["config"]), os.path.realpath(u["data_dir"]), int(u["seed"]))
-        if owner.setdefault(os.path.realpath(u["out_dir"]), sig) != sig:
-            raise SystemExit(f"units sharing out_dir {u['out_dir']} differ in config/data_dir/seed")
-    return units
-
-
-def _unit_id(unit: dict) -> dict:
-    return {"config": os.path.realpath(unit["config"]), "data_dir": os.path.realpath(unit["data_dir"]),
-            "seed": int(unit["seed"]), "fold": int(unit["fold"]), "epochs": unit.get("epochs")}
-
-
-def _unit_done(unit: dict) -> bool:
-    fold_dir = Path(unit["out_dir"]) / f"fold{unit['fold']}"
-    if not (fold_dir / "best_torchscript.pt").exists():
-        return False
-    stamp = fold_dir / "unit.json"
-    if not stamp.exists() or json.loads(stamp.read_text()) != _unit_id(unit):
-        raise RuntimeError(f"{fold_dir} holds a different training (unit.json); move it aside first")
-    return True
-
-
-def _die_with_parent() -> None:
-    import ctypes
-
-    ctypes.CDLL("libc.so.6", use_errno=True).prctl(1, signal.SIGKILL)  # PR_SET_PDEATHSIG
-
-
-def run_manifest_unit(unit: dict, train_python: str) -> str:
-    """Ray task body: train one (config, seed, fold) into a staging dir, then rename it in place."""
-    import shutil
-
-    out, fold = Path(unit["out_dir"]), int(unit["fold"])
-    final = out / f"fold{fold}"
-    if _unit_done(unit):
-        return "SKIP"
-    # per-attempt dir: a leftover from a killed attempt is never reused or written twice
-    staging = out / f"_staging_fold{fold}_{os.getpid()}_{int(time.time())}"
-    staging.mkdir(parents=True)
-    cmd = [train_python, str(HERE / "train_dnn.py"), "--config", unit["config"],
-           "--data-dir", unit["data_dir"].rstrip("/") + "/", "--out-dir", str(staging),
-           "--folds", str(fold), "--seed", str(unit["seed"])]
-    if unit.get("epochs"):
-        cmd += ["--epochs", str(unit["epochs"])]
-    t0 = time.time()
-    env = dict(os.environ, PYTHONPATH=str(REPO))
-    env.pop("PYTHONHOME", None)
-    print(f"[gpu task] CUDA_VISIBLE_DEVICES={env.get('CUDA_VISIBLE_DEVICES')} {shlex.join(cmd)}", flush=True)
-    subprocess.run(cmd, check=True, env=env, cwd=str(REPO), preexec_fn=_die_with_parent)
-    train_min = (time.time() - t0) / 60.0
-    # run-level provenance (manifest.json with git state, git_diff.patch) travels with the fold
-    for name in ("manifest.json", "git_diff.patch"):
-        if (staging / name).exists():
-            os.replace(staging / name, staging / f"fold{fold}" / name)
-    (staging / f"fold{fold}" / "unit.json").write_text(json.dumps(_unit_id(unit), indent=1))
-    if final.exists():  # incomplete leftover: keep it aside, never delete
-        os.replace(final, out / f"fold{fold}.stale_{int(time.time())}")
-    os.replace(staging / f"fold{fold}", final)
-    shutil.rmtree(staging)
-    return f"OK gpu_min={train_min:.1f}"
-
-
-def run_manifest(args: argparse.Namespace, ray) -> None:
-    sys.path.insert(0, str(REPO))
-    from modules.git_utils import get_git_commit, get_git_state
-
-    out_dir = Path(args.out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    units = _load_manifest(args.manifest)
-    status_log = out_dir / "unit_status.log"
-
-    def _log(name: str, status: str, extra: str = "") -> None:
-        line = f"{time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime())} UTC {name} {status} {extra}".rstrip()
-        print(f"[driver] unit {line}", flush=True)
-        with open(status_log, "a") as f:
-            f.write(line + "\n")
-
-    cwd = os.getcwd()
-    os.chdir(REPO)  # git runs in the cwd
-    try:
-        (out_dir / "git_state.json").write_text(
-            json.dumps({"git_commit": get_git_commit(), "git_dirty": get_git_state(out_dir)}, indent=2))
-    finally:
-        os.chdir(cwd)
-
-    todo = []
-    for u in units:
-        if _unit_done(u):
-            _log(u["name"], "SKIP", "(already trained)")
-        else:
-            todo.append(u)
-    print(f"[driver] manifest: {len(units)} units, {len(todo)} to train, "
-          f"AF_MAX_WORKERS={os.environ.get('AF_MAX_WORKERS')}", flush=True)
-    task = ray.remote(max_retries=-1)(run_manifest_unit).options(
-        num_gpus=1, num_cpus=max(1, int(args.cpus_per_worker)))
-    ref_unit = {task.remote(u, args.train_python): u for u in todo}
-    pending, n_fail, t0 = list(ref_unit), 0, time.time()
-    while pending:
-        done, pending = ray.wait(pending, num_returns=1, timeout=60.0)
-        for ref in done:
-            u = ref_unit[ref]
-            try:
-                _log(u["name"], ray.get(ref), f"t={(time.time() - t0) / 60:.1f}min")
-            except Exception as e:
-                n_fail += 1
-                _log(u["name"], "FAIL", repr(e).splitlines()[0][:300])
-        try:
-            gpus = ray.cluster_resources().get("GPU", 0)
-        except Exception:
-            gpus = "?"
-        print(f"[driver] manifest: {len(ref_unit) - len(pending)}/{len(ref_unit)} done, "
-              f"{n_fail} failed, cluster GPUs now {gpus}", flush=True)
-    if n_fail:
-        raise SystemExit(f"[driver] {n_fail} unit(s) failed; resubmit to redo only those")
-    print("[driver] manifest: all units done", flush=True)
-
-
 def run_hpo(args: argparse.Namespace, ray, gpu_task, n_gpus: int) -> None:
     import optuna
     from hpo_optuna import make_pruner, summarize_study
@@ -710,9 +559,6 @@ def run(args: argparse.Namespace) -> None:
     n_gpus = int(os.environ.get("AF_MAX_WORKERS", "1"))
     # max_retries=-1: a task whose pod is reclaimed restarts when a GPU frees up.
     gpu_task = ray.remote(max_retries=-1)(run_on_gpu)
-    if "manifest" in stages:
-        run_manifest(args, ray)
-        return
     if "hpo" in stages:
         run_hpo(args, ray, gpu_task, n_gpus)
     if "train" in stages:

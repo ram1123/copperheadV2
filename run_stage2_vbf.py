@@ -39,7 +39,6 @@ from coffea.nanoevents import BaseSchema
 from modules import selection
 from modules.dask_utils import enable_safe_coffea_progress, get_dask_client
 from modules.utils import get_compacted_path, logger, fillEventNans
-from modules.vbf_dnn_features import STORED_EXTRA, compute_extra_features, is_extra_feature, required_columns
 from MVA_training.VBF_run3.utils.pre_scale_cleaning import pre_scaling_clean
 
 # Columns pre_scaling_clean reads (training applies it before scaling; inference must match)
@@ -490,30 +489,6 @@ class CoffeaStage2VBFProcessor(processor.ProcessorABC):
         }
         self.no_scale_features = NO_SCALE_FEATURES | self.year_onehot_features
 
-    def add_extra_features(self, events, syst_variations, year):
-        """Attach derived DNN inputs (modules/vbf_dnn_features.py) as {name}_{variation} fields."""
-        # stored extended jet columns: None (empty jet set) -> the training fill, for every variation present
-        for f in (f for f in self.training_features if f in STORED_EXTRA):
-            base = f[: -len("_nominal")] if f.endswith("_nominal") else f
-            for col in [c for c in events.fields if c == base or c.startswith(base + "_")]:
-                values = ak.to_numpy(ak.materialize(events[col]), allow_missing=True)
-                values = np.ma.filled(np.ma.asarray(values, dtype=np.float64), np.nan)
-                events = ak.with_field(events, np.where(np.isfinite(values), values, STORED_EXTRA[f][1]), col)
-        extra = [f for f in self.training_features if is_extra_feature(f)]
-        if not extra:
-            return events
-        feat_vars = ["nominal"] if self.use_nominal_dnn_features_for_systs else list(syst_variations)
-        arrays = {}
-        for col in required_columns(extra, feat_vars, events.fields, years=[year]):
-            values = ak.to_numpy(ak.materialize(events[col]), allow_missing=True)
-            if np.ma.isMaskedArray(values):
-                values = values.astype(np.float64).filled(np.nan)
-            arrays[col] = values
-        for var in dict.fromkeys(["nominal", *feat_vars]):
-            for name, values in compute_extra_features(arrays, extra, var, year=year).items():
-                events = ak.with_field(events, values, name)
-        return events
-
     def evaluate_scores(self, events, variation, year):
         fields = set(events.fields)
         event_numbers = ak.to_numpy(ak.materialize(events.event))
@@ -726,8 +701,6 @@ class CoffeaStage2VBFProcessor(processor.ProcessorABC):
             #         "mu_roccor_down",
             #     }
             # ]
-
-        events = self.add_extra_features(events, syst_variations, year)
 
         variations = []
         for weight_variation, syst_variation in itertools.product(
