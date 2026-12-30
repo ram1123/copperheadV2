@@ -145,10 +145,10 @@ lumi_syst = {
 }
 
 # Signal theory lnN from LHCHXSWG (13.6 TeV, mH = 125.38; stats skill signal-xsec-br.md), correlated
-# across years. QCDscale_ggH = R5 ggF Theory + PDF-TH (linear); BR_hmm = YR4 THU (+) PU(mq) (+) PU(alpha_s).
+# across years. BR_hmm = YR4 THU (+) PU(mq) (+) PU(alpha_s).
+# ggH scale: LHERen_ggH/LHEFac_ggH shapes (make_templates.py), not the inclusive QCDscale_ggH lnN.
 signal_theory_lnN = {
     "BR_hmm": {"ggH_hmm": "0.983/1.017", "qqH_hmm": "0.983/1.017"},
-    "QCDscale_ggH": {"ggH_hmm": "0.930/1.040"},
 }
 
 nuisance_titles = {
@@ -418,6 +418,12 @@ def print_mc(yield_df, var_name, region, channel, year, bin_name):
                 nuisance_lines[unc] = "{:<20} {:<9}".format(unc, "lnN")
             for group, value in apply_to.items():
                 mc_df.loc[mc_df.group == group, unc] = value
+
+    if "ggH_hmm" in groups and not {"LHERen_ggH", "LHEFac_ggH"}.issubset(all_nuisances):
+        logger.warning(
+            f"{year} {region}: no LHERen_ggH/LHEFac_ggH templates (no LHE scale variations in stage-2), "
+            "so ggH has no QCD-scale uncertainty in this datacard."
+        )
 
     mc_df = mc_df.fillna("-")
 

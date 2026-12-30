@@ -12,8 +12,8 @@ How to run (repo root, `default` pixi env; stage-2 must have run for the year, o
         [--alt_sample_systs]
 
 `--alt_sample_systs` (pipeline: ALT_SAMPLE_SYSTS=1) adds the Herwig/Pythia and CP5-tune two-point
-nuisances (needs stage-2 with STAGE2_ALT_SAMPLES); PS ISR/FSR nuisances appear by themselves when
-stage-2 ran with STAGE2_PS_WEIGHTS=1.
+nuisances (needs stage-2 with STAGE2_ALT_SAMPLES). No process gets PS ISR/FSR
+nuisances (Run-2 VBF setup; To-Do.md section 10), even if stage-2 ran with STAGE2_PS_WEIGHTS=1.
 
 `--signal_xsec_rescale` (pipeline: SIGNAL_XSEC_RESCALE=1) is the interim fix that rescales the
 signal for stage-1 made with BR(H->mumu) = 2.6e-4. Cards go to <postfix>_SigXS.
