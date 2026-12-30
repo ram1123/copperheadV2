@@ -241,8 +241,7 @@ D=/work/projects/hmm/$USER/hmm_ntuples/copperheadV1clean/$L/stage3_datacards_$T/
 `plot_template_systematics.py` saves one PNG+PDF per nuisance (nominal/Up/Down per process, with
 ratios) and `systematics_summary.csv`, and **exits non-zero** on non-finite or negative template bins.
 Its warnings (`missing Up/Down`, `up==down!=nominal`, `same-sign shift`, large yield shifts) need a
-look by eye. `scripts/run_jj_region_scan.sh` (step `validate`) and the Snakemake rule
-`stage3_validate` run this automatically after stage-3; see
+look by eye. The Snakemake rule `stage3_validate` runs this automatically after stage-3; see
 [docs/workflow_management.md](docs/workflow_management.md).
 
 ### Run the VBF stats pipeline
