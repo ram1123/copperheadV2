@@ -228,7 +228,7 @@ DNN_STATUS_RE = re.compile(r"^\[([^\]]+)\] (START|OK|FAIL) (\S+) (\S+) y=(\S+) h
 
 def dnn_progress(cfg, live_regions=frozenset()):
     """Per jj region of a dnn_chain run: HPO trials from the optuna journal, trained folds, and the
-    START/OK/FAIL lines of run_dnn_trainings.sh's status log. A START whose region has no running
+    START/OK/FAIL lines of rule dnn_region's status log. A START whose region has no running
     dnn_region job in this run is a killed run's leftover (it never wrote OK/FAIL): STOPPED."""
     if not cfg.get("dnn_chain"):
         return []
