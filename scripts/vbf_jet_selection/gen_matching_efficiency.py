@@ -27,7 +27,7 @@ How to run (repo root, default pixi env; reads parquet only, no proxy / Dask):
 
 Example:
     ./run_in_pixi.sh default python scripts/vbf_jet_selection/gen_matching_efficiency.py \
-        --input /work/projects/hmm/shar1172/hmm_ntuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Nov16_VBFPairStudy_Signal_LumiSplit/stage1_output \
+        --input /eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Nov16_VBFPairStudy_Signal_LumiSplit/stage1_output \
         --years 2024 --methods leadpt leadpt_maxmjj maxmjj maxdeta maxmjj_deta25 maxmjj_opphemi maxmjj_bothpt30 maxmjj_bothpt35 maxqvg maxqvg_deta25 --label Nov16_genmatch
 
         # maxdeta maxmjj_deta25 maxmjj_opphemi maxmjj_bothpt30 maxmjj_bothpt35 maxqvg maxqvg_deta25
@@ -42,7 +42,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from compare_pair_methods import TRUTH_SOURCES, method_columns, read_sample, regions, truth  # noqa: E402
+from compare_pair_methods import TRUTH_SOURCES, method_columns, read_sample, regions, sample_files, truth  # noqa: E402
 
 VBF_PREFIX = "vbf_"
 GGH_SAMPLE = "ggh_powhegPS"
@@ -309,22 +309,27 @@ def main():
     a = ap.parse_args()
     years = a.years or year_sorted(os.path.basename(d) for d in glob.glob(f"{a.input}/*") if os.path.isdir(f"{d}/f1_0"))
     outdir = f"validation/vbf_jet_selection/{a.label}"
-    os.makedirs(outdir, exist_ok=True)
     if a.replot:
         rd = lambda n: pd.read_csv(f"{outdir}/{n}") if os.path.exists(f"{outdir}/{n}") else pd.DataFrame()  # noqa: E731
         make_plots(rd("matching_eff_vs_njets.csv"), rd("pair_matching.csv"), rd("ggh_contamination.csv"), outdir, a.region,
                    a.methods)
         return
+    if not years:
+        raise SystemExit(f"no <year>/f1_0 directory in {a.input}")
     eff, pair, cont = [], [], []
     for year in years:
         inp = f"{a.input}/{year}"
         vbf_samples = sorted(os.path.basename(d) for d in glob.glob(f"{inp}/f1_0/{VBF_PREFIX}*"))
         vbf_samples = [s for s in vbf_samples if (a.samples is None or s in a.samples)
                        and not any(p in s for p in a.skip)]
+        vbf_samples = [s for s in vbf_samples if sample_files(inp, s)]
+        # stop before writing: empty tables would replace good ones of the same --label
+        if not vbf_samples:
+            raise SystemExit(f"[{year}] no parquet files for {a.samples or 'any VBF sample'} in {inp}/f1_0; nothing written")
+        for s in set(a.samples or []) - set(vbf_samples):
+            print(f"WARNING [{year}] {s}: no files (or dropped by --skip)")
         for s in vbf_samples:
             df = read_sample(inp, s)
-            if df is None:
-                continue
             reg = regions(df)[a.region]
             e, p = matching_tables(year, s, df, a.methods, reg)
             eff += e
@@ -333,10 +338,15 @@ def main():
         nominal_vbf = next((s for s in ("vbf_powheg", "vbf_powheg_dipole") if s in vbf_samples), None)
         if nominal_vbf:
             cont += contamination_rows(year, inp, nominal_vbf, a.methods, a.region)
+    os.makedirs(outdir, exist_ok=True)
     E, P, C = pd.DataFrame(eff), pd.DataFrame(pair), pd.DataFrame(cont)
-    E.to_csv(f"{outdir}/matching_eff_vs_njets.csv", index=False)
-    P.to_csv(f"{outdir}/pair_matching.csv", index=False)
-    C.to_csv(f"{outdir}/ggh_contamination.csv", index=False)
+    written = []
+    for name, tab in (("matching_eff_vs_njets.csv", E), ("pair_matching.csv", P), ("ggh_contamination.csv", C)):
+        if len(tab):
+            tab.to_csv(f"{outdir}/{name}", index=False)
+            written.append(name)
+        else:
+            print(f"WARNING {name}: no rows, not written")
     with pd.option_context("display.width", 250, "display.max_rows", 400, "display.float_format", "{:.3f}".format):
         if len(E):
             print("\n=== 1. VBF quarks matched to selected jets, by reco jet multiplicity (qq events)")
@@ -349,7 +359,7 @@ def main():
         if len(C):
             print("\n=== 3. ggH contamination in the VBF category")
             print(C.to_string(index=False))
-    print(f"\nwritten: {outdir}/matching_eff_vs_njets.csv, pair_matching.csv, ggh_contamination.csv")
+    print(f"\nwritten to {outdir}: {', '.join(written)}")
     if not a.no_plots:
         make_plots(E, P, C, outdir, a.region, a.methods)
 

@@ -12,7 +12,7 @@ Methods: leadpt (two leading-pT jets), maxmjj, maxdeta, maxmjj_deta25, maxmjj_op
 leadpt_maxmjj (leading jet + max-mjj partner), maxmjj_bothpt30/35, maxqvg (highest PNet QvG sum), maxqvg_deta25.
 jet1 is always the higher-pT jet of the pair.
 
-For each method the cut-based VBF category (b-veto & m_jj>400 & dEta_jj>2.5 [rounded 1e-4] & jet1 pT>35, as
+For each method the cut-based VBF category (Run-3 b-veto & m_jj>400 & dEta_jj>2.5 [rounded 1e-4] & jet1 pT>35, as
 modules/selection.applyRegionCatCuts) is applied to that method's pair; ggH = b-veto & !VBF. Outputs:
   1. Data/MC of jet1/jet2 pT and eta, m_jj, dEta_jj in z-peak and h-sidebands, for b-veto njets>=2 and the VBF
      category. Data h-peak (115-135) is dropped at read time.
@@ -36,6 +36,7 @@ Example:
 
 import argparse
 import glob
+import json
 import os
 import sys
 
@@ -104,6 +105,11 @@ def read_sample(inp, s):
 
 
 # ----------------------------------------------------------------------------- per-method columns
+def pass_bveto(df):
+    """Run-3 b-veto of modules/selection.py: the medium tag vetoes at any njets (Run 2 differs, not used here)."""
+    return ~((df.nBtagLoose_nominal >= 2) | (df.nBtagMedium_nominal >= 1)).to_numpy(dtype=bool)
+
+
 def method_columns(df, method):
     c = lambda f: df[f"vbf_{method}_{f}_nominal"].to_numpy(dtype=float)  # noqa: E731
     out = pd.DataFrame(index=df.index)
@@ -117,7 +123,7 @@ def method_columns(df, method):
         g2 = df[f"vbf_{method}_jet2_hasMatchedGenJet_nominal"].fillna(True).astype(bool).to_numpy()
         out["pu"] = (~g1 | ~g2) & out.has.to_numpy()  # >=1 tag jet without GenJet (PU proxy)
     nj = df.njets_nominal.fillna(0).to_numpy()
-    bveto = ~((df.nBtagLoose_nominal >= 2) | ((df.nBtagMedium_nominal >= 1) & (nj >= 2))).to_numpy()
+    bveto = pass_bveto(df)
     out["bveto_nj2"] = bveto & (nj >= 2)
     deta_r = np.rint(out.deta.to_numpy() * 10.0**ETA_CUT_DECIMALS) / 10.0**ETA_CUT_DECIMALS
     out["vbf"] = out.bveto_nj2 & out.has & (out.mjj > 400) & (deta_r > 2.5) & (out.j1_pt > 35)
@@ -147,8 +153,7 @@ def closure_lead(sample, df, mc):
             bad = ~np.isclose(mc[mine].to_numpy()[has], df[ref].to_numpy(dtype=float)[has], rtol=1e-5, atol=1e-3)
             if bad.any():
                 raise AssertionError(f"[closure] {sample}: leadpt {mine} != {ref} for {bad.sum()} events")
-    nj = df.njets_nominal.fillna(0)
-    bveto = ~((df.nBtagLoose_nominal >= 2) | ((df.nBtagMedium_nominal >= 1) & (nj >= 2)))
+    bveto = pass_bveto(df)
     deta_r = np.rint(df.jj_dEta_nominal * 1e4) / 1e4
     ref_vbf = (bveto & (df.jj_mass_nominal > 400) & (deta_r > 2.5) & (df.jet1_pt_nominal > 35)).fillna(False)
     nbad = int((ref_vbf.to_numpy() != mc.vbf.to_numpy()).sum())
@@ -217,8 +222,31 @@ def purity_rows(sample, df, T, mcols, bins, src="lhe"):
 
 
 # ----------------------------------------------------------------------------- steps
+def data_name(data_eras):
+    """Data cache name: holds the eras, because the MC is scaled to their luminosity."""
+    return "data_" + "".join(data_eras)
+
+
+def check_cache(inp, cache, data_eras, build):
+    """Stop if the cache of this label was made from another input, or (without the cache step) for other data eras."""
+    src = f"{cache}/source.json"
+    inp = os.path.realpath(inp)
+    if os.path.exists(src):
+        old = json.load(open(src))["input"]
+        if old != inp:
+            raise SystemExit(f"{cache} was made from {old}, not {inp}: use another --label")
+    elif glob.glob(f"{cache}/*.parquet"):
+        print(f"WARNING {cache}: older cache without source.json, cannot check that it was made from --input")
+    elif build:
+        os.makedirs(cache, exist_ok=True)
+        with open(src, "w") as f:
+            json.dump({"input": inp}, f)
+    others = glob.glob(f"{cache}/data*.parquet")
+    if not build and others and not os.path.exists(f"{cache}/{data_name(data_eras)}.parquet"):
+        raise SystemExit(f"no data cache for eras {data_eras} (found {others}): add 'cache' to --steps")
+
+
 def build_cache(inp, cache, samples, data_eras):
-    os.makedirs(cache, exist_ok=True)
     for s in samples:
         out = f"{cache}/{s}.parquet"
         if os.path.exists(out):
@@ -229,10 +257,15 @@ def build_cache(inp, cache, samples, data_eras):
             continue
         df.to_parquet(out)
         print(f"[cache] {s}: {len(df)} events")
-    if not os.path.exists(f"{cache}/data.parquet"):
-        eras = [d for d in (read_sample(inp, f"data_{e}") for e in data_eras) if d is not None]
-        if eras:
-            pd.concat(eras, ignore_index=True).to_parquet(f"{cache}/data.parquet")
+    out = f"{cache}/{data_name(data_eras)}.parquet"
+    if not os.path.exists(out):
+        found = [e for e in data_eras if sample_files(inp, f"data_{e}")]
+        if not found:
+            print("[cache] data: no files, skipped")
+        elif found != data_eras:
+            raise SystemExit(f"data eras {sorted(set(data_eras) - set(found))} not in {inp}, but the MC would be scaled to them")
+        else:
+            pd.concat([read_sample(inp, f"data_{e}") for e in data_eras], ignore_index=True).to_parquet(out)
 
 
 def load(cache, s):
@@ -268,7 +301,7 @@ def step_truth(cache, outdir):
     print(pd.DataFrame(mult).to_string(index=False))
 
 
-def step_yields(cache, outdir, lumi_scale):
+def step_yields(cache, outdir, lumi_scale, data_eras):
     rows = []
     for g, ss in {**GROUPS, **SIG}.items():
         for s in ss:
@@ -287,7 +320,7 @@ def step_yields(cache, outdir, lumi_scale):
                         rows.append(dict(group=g, sample=s, method=m, category=cat, region=reg, yield_full_lumi=W,
                                          sumw2=(w[sel] ** 2).sum(), n_raw=int(sel.sum()),
                                          pu_jet_frac=w[sel & mc.pu.to_numpy()].sum() / W if "pu" in mc and W else np.nan))
-    data = load(cache, "data")
+    data = load(cache, data_name(data_eras))
     if data is not None:
         R = regions(data)
         closure_lead("data", data, method_columns(data, "leadpt"))
@@ -322,7 +355,7 @@ def step_yields(cache, outdir, lumi_scale):
     return g
 
 
-def step_plots(cache, outroot, lumi_scale, lumi_label):
+def step_plots(cache, outroot, lumi_scale, lumi_label, data_eras):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -341,7 +374,7 @@ def step_plots(cache, outroot, lumi_scale, lumi_label):
          "deta": (np.linspace(0, 9, 37), "$|\\Delta\\eta_{jj}|$")}
     frames = {}
     for name in ["data"] + sum(mcs.values(), []) + list(sig.values()):
-        df = load(cache, name)
+        df = load(cache, data_name(data_eras) if name == "data" else name)
         if df is not None:
             frames[name] = (df, {m: method_columns(df, m) for m in METHODS}, regions(df, name))
     summary = []
@@ -395,6 +428,7 @@ if __name__ == "__main__":
     p.add_argument("--data-eras", nargs="*", default=["C", "D"])
     p.add_argument("--steps", default="cache,truth,yields,plots")
     a = p.parse_args()
+    a.data_eras = sorted(set(a.data_eras))
     import yaml
     ycfg = yaml.safe_load(open("configs/datasets/dataset_nanoAODv15_run3.yaml"))["years"]["2024"]["Data"]
     lumi = sum(ycfg[f"data_{e}"]["lumi_pb"] for e in a.data_eras)
@@ -403,12 +437,13 @@ if __name__ == "__main__":
     outroot = f"validation/vbf_jet_selection/{a.label}"
     steps = a.steps.split(",")
     samples = sorted(set(sum(GROUPS.values(), []) + sum(SIG.values(), []) + TRUTH_SAMPLES + ["ggh_amcatnlo"]))
+    check_cache(a.input, cache, a.data_eras, "cache" in steps)
     if "cache" in steps:
         build_cache(a.input, cache, samples, a.data_eras)
     print(f"data eras {a.data_eras}: {lumi / 1000:.2f} fb-1, MC scale {lumi_scale:.4f}")
     if "truth" in steps:
         step_truth(cache, outroot)
     if "yields" in steps:
-        step_yields(cache, outroot, lumi_scale)
+        step_yields(cache, outroot, lumi_scale, a.data_eras)
     if "plots" in steps:
-        step_plots(cache, outroot, lumi_scale, round(lumi / 1000, 2))
+        step_plots(cache, outroot, lumi_scale, round(lumi / 1000, 2), a.data_eras)

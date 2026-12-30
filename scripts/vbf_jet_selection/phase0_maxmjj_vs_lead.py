@@ -34,7 +34,7 @@ import pandas as pd
 import pyarrow.parquet as pq
 
 STAGE1 = (
-    "/work/projects/hmm/shar1172/hmm_ntuples/copperheadV1clean/"
+    "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/"
     "Run3_nanoAODv15_FilterEvents_Nov14_tightPassLepVeto_OfficialRecomendation_CommonVBFBaseline_"
     "FatJet_Systematics_LumiSplit/stage1_output/2024/compacted"
 )

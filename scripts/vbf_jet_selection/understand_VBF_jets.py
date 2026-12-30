@@ -19,7 +19,7 @@ Example (Run-2 2017 stage-1, leading-pair-only fallback):
         --out validation/vbf_jet_selection/2017_Run2NanoV15_sept29_leadpt
 Example (Run-3 2024, force the leading-pair-only tables on pair-study ntuples):
     ./run_in_pixi.sh default python scripts/vbf_jet_selection/understand_VBF_jets.py --year 2024 --leadpt-only \
-        --input "/work/projects/hmm/shar1172/hmm_ntuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Nov16_VBFPairStudy_Signal_LumiSplit/stage1_output/2024/f1_0/vbf_powheg/*/*.parquet" \
+        --input "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Nov16_VBFPairStudy_Signal_LumiSplit/stage1_output/2024/f1_0/vbf_powheg/*/*.parquet" \
         --out validation/vbf_jet_selection/2024_Run3NanoV15_Nov16_leadpt
 """
 import argparse
@@ -56,7 +56,7 @@ def fmt_pct(n, d):
 ROOT.EnableImplicitMT()
 
 DEFAULT_FILE = (
-    "/work/projects/hmm/shar1172/hmm_ntuples/copperheadV1clean/"
+    "/eos/purdue/store/user/rasharma/hmm/reducedNtuples/copperheadV1clean/"
     "Run3_nanoAODv15_FilterEvents_Nov16_VBFPairStudy_Signal_LumiSplit/"
     "stage1_output/2024/f1_0/vbf_powheg/0/"
     "*.parquet"
@@ -380,7 +380,7 @@ count_common = np.sum(common_mask)
 non_common_mask = ~common_mask
 
 # ==========================================
-# Gen matching of the selected pairs (same truth as simple_pair_genmatch.py: 2 GenPart hard-process quarks,
+# Gen matching of the selected pairs (genq truth, GenJet chain of gen_matching_efficiency.py: 2 GenPart hard-process quarks,
 # quark -> GenJet of a selected reco jet, dR < 0.4; jetidx_gen indexes the selected reco jets)
 # ==========================================
 def acol(name, fill=-1):
