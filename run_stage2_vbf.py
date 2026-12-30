@@ -192,6 +192,24 @@ def check_dy_scheme_not_mixed(hist_dir, dy_matched_jets):
             )
 
 
+def check_ps_weights_cached(pkl_paths, stage1_files, sample, year, ps_weights, expect_ps):
+    """Refuse to reuse histograms made with the other --ps_weights setting: skipping them would
+    silently drop (or keep) the PS nuisances in stage-3. `expect_ps`: this sample gets wgt_ps_* now."""
+    for path in pkl_paths:
+        with open(path, "rb") as handle:
+            variations = list(pickle.load(handle).axes["variation"])
+        has_ps = any(v.startswith("wgt_ps_") for v in variations)
+        if has_ps == expect_ps:
+            continue
+        if expect_ps and is_run2(year) and not set(PS_WEIGHT_COLUMNS) & set(pq.read_schema(stage1_files[0]).names):
+            continue  # Run-2 stage-1 without PS columns (warned in main): nothing to add
+        raise RuntimeError(
+            f"{path} ({year} {sample}) was made {'with' if has_ps else 'without'} wgt_ps_* variations, but this "
+            f"run has --ps_weights {'on' if ps_weights else 'off'}. Use a new --save_postfix, or move the old "
+            "histograms aside."
+        )
+
+
 def get_variation(wgt_variation, sys_variation):
     if "nominal" in wgt_variation:
         if "nominal" in sys_variation:
@@ -1018,9 +1036,11 @@ def getStage1Samples(stage1_path, year, sample_config, data_samples=[], sig_samp
             continue
         return_filelist_dict[sample] = sample_filelist
 
+    # every configured nominal, not only the groups of this run: the nominal-only pickle of an alt sample
+    # would be reused by a later run of its group, without systematics
+    nominal_samples = {s for group in combined_sample_dict.values() for s in group}
     for sample in alt_samples:
-        if sample in return_filelist_dict:
-            # alt samples are histogrammed nominal-only, which would drop this nominal's systematics
+        if sample in nominal_samples:
             raise ValueError(f"--alt_samples {sample} is a nominal sample of a process group in {year}")
         sample_filelist = glob.glob(str(stage1_path / sample / "*" / "*.parquet"))
         if len(sample_filelist) == 0:
@@ -1341,6 +1361,11 @@ if __name__ == "__main__":
                 if output_path.exists()
             ]
             if len(existing_output_paths) == len(output_pkl_paths):
+                expect_ps = (
+                    args.ps_weights and not args.no_variations
+                    and "data" not in sample_type and sample_type not in args.alt_samples
+                )
+                check_ps_weights_cached(existing_output_paths, sample_l, sample_type, year, args.ps_weights, expect_ps)
                 logger.warning(
                     f"Output pkl file(s) {output_pkl_paths} already exist. "
                     f"Skipping {year} {sample_type}."

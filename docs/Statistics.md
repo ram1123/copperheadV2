@@ -90,7 +90,9 @@ Stage-2 must histogram the alternative samples (nominal only) with `--alt_sample
 (Snakemake `alt_samples=...`, or `STAGE2_ALT_SAMPLES=a,b`); stage-3 needs `--alt_sample_systs`
 (Snakemake `alt_sample_systs=True`, or `ALT_SAMPLE_SYSTS=1`). A nuisance whose input histograms are
 missing is skipped with a warning. In Snakemake, `ps_weights`, `alt_samples` and `alt_sample_systs` are
-rule params: changing them reruns stage-2/stage-3 even for an existing `run_tag` and postfix.
+rule params: changing them reruns stage-2/stage-3 even for an existing `run_tag` and postfix. Stage-2
+only fills missing histograms, so adding `alt_samples` works in place, but changing `ps_weights` stops
+with an error if the postfix already has histograms made with the other setting: use a new postfix.
 
 ```bash
 snakemake -s workflow/Snakefile stage23_all -j 2 --resources gateway=1 --rerun-incomplete --restart-times 3 --latency-wait 60 \
