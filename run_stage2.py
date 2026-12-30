@@ -647,8 +647,11 @@ if __name__ == "__main__":
                      for part in split_into_n_parts(files, n_part_target) if part]
         else:
             dy_stitching = False
-            parts = [("", part) for part in split_into_n_parts(filelist_big, n_part_target)]
+            # drop empty parts (fewer files than parts, e.g. a single slim data file): dak.from_parquet([]) fails
+            parts = [("", part) for part in split_into_n_parts(filelist_big, n_part_target) if part]
         filelist_l = [part for _, part in parts]
+        if not filelist_l:
+            raise ValueError(f"[Sample] no parquet files for {sample}: {full_load_path}")
         logger.info(f"[Sample] sample: {sample}")
         logger.info(f"[Sample] len(filelist_l): {len(filelist_l)}")
         # logger.info(f"filelist_l: {filelist_l}")
