@@ -1,0 +1,64 @@
+# Label -> changed paths, read by .github/workflows/labeler.yml from the main branch.
+
+VBF:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "MVA_training/VBF_run3/**"
+          - "MVA_training/VBF_run2_legacy/**"
+          - "configs/MVA/VBF/**"
+          - "configs/dnn_run*_vbf*.yaml"
+          - "stage2/VBF/**"
+          - "stage3/VBF/**"
+          - "run_stage2_vbf.py"
+          - "run_stage3_vbf.py"
+          - "run_stats_pipeline_VBF.sh"
+
+ggh:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "MVA_training/ggH_BDT" # submodule: a bump shows up as this bare path
+          - "MVA_training/ggH_BDT/**"
+          - "stage2/ggH/**"
+          - "stage2/ggH_datacard/**"
+          - "run_stage2.py"
+          - "run_stage3.py"
+
+MVA:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "MVA_training/**"
+          - "configs/MVA/**"
+
+stats:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "stage3/**"
+          - "run_stage3*.py"
+          - "run_stats_pipeline_VBF.sh"
+
+stage1:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "run_stage1.py"
+          - "src/**"
+
+configs:
+  - changed-files:
+      - any-glob-to-any-file: "configs/**"
+
+plotting:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "plotter/**"
+          - "run_plotter*.py"
+
+documentation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "docs/**"
+          - "README.md"
+          - "mkdocs.yml"
+
+CI:
+  - changed-files:
+      - any-glob-to-any-file: ".github/**"

@@ -1,0 +1,44 @@
+name: PR assignee and reviewer
+
+# pull_request_target gives a write token on fork PRs too, so never add a step here
+# that checks out or runs the PR's code.
+on:
+  pull_request_target:
+    types: [opened, reopened, ready_for_review]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  assign:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Assign the author and request a review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+        run: |
+          set -euo pipefail
+          case "$AUTHOR" in
+            ram1123)       assignee=ram1123;       reviewer=green-cabbage ;;
+            green-cabbage) assignee=green-cabbage; reviewer=ram1123 ;;
+            *)             assignee=ram1123;       reviewer=ram1123 ;; # bots and outside authors
+          esac
+
+          gh api -X POST "repos/$REPO/issues/$PR/assignees" -f "assignees[]=$assignee" --silent
+
+          if [ "$DRAFT" = "true" ]; then
+            echo "Draft PR: the review is requested once it is marked ready."
+            exit 0
+          fi
+
+          # Reopening a PR must not notify someone who has already reviewed it.
+          reviewed=$(gh api --paginate "repos/$REPO/pulls/$PR/reviews" --jq '.[].user.login')
+          if grep -qx "$reviewer" <<< "$reviewed"; then
+            echo "$reviewer has already reviewed this PR."
+            exit 0
+          fi
+          gh api -X POST "repos/$REPO/pulls/$PR/requested_reviewers" -f "reviewers[]=$reviewer" --silent
