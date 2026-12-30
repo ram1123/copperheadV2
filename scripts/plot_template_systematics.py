@@ -8,8 +8,8 @@ and PDF. A CSV summary lists every (file, process, nuisance) with its yield shif
 warning flags: missing Up or Down, Up identical to Down but not to nominal, Up and Down
 shifting the same way, or a large yield shift.
 
-It is also the mandatory stage-3 -> stats gate (scripts/run_jj_region_scan.sh step
-"validate", Snakemake rule stage3_validate): it exits with status 1 if any template has a
+It is also the mandatory stage-3 -> stats gate (Snakemake rule stage3_validate):
+it exits with status 1 if any template has a
 hard error -- a non-finite bin, or a negative bin in a non-data template (stage-3 clips
 those, so one surviving means the templates are broken) -- and writes them to
 <output_dir>/validation_errors.txt. Warnings never fail it; review the CSV/plots.

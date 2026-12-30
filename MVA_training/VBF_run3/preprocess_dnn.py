@@ -13,7 +13,17 @@ Design goals:
 - Supports per-year process names (DY etc)
 - Produces ONE combined dataset across requested years
 
-Example:
+How to run (repo root, default pixi env; --use-dask-gateway needs a running Gateway cluster):
+    ./run_in_pixi.sh default python MVA_training/VBF_run3/preprocess_dnn.py --config <yaml> \\
+        --base-path <.../stage1_output> --tag <label> --years <years> [--use-dask-gateway]
+
+Example (2024):
+    ./run_in_pixi.sh default python MVA_training/VBF_run3/preprocess_dnn.py \\
+        --config configs/dnn_run3_vbf.yaml --use-dask-gateway --years 2024 \\
+        --base-path /work/projects/hmm/shar1172/hmm_ntuples/copperheadV1clean/Run3_nanoAODv15_FilterJets_Dec23_UsingBaseline_Syst/stage1_output \\
+        --tag Run3_nanoAODv15_FilterJets_Dec23_UsingBaseline_Syst
+
+Older example:
 python preprocess_dnn.py \
   --config configs/dnn_run3_vbf.yaml \
   --base-path /depot/cms/hmm/shar1172/hmm_ntuples/copperheadV1clean/Run3_nanoAODv12_23Jan_JVMFilterJets/stage1_output \
@@ -27,6 +37,8 @@ import glob as _glob
 import json
 import os
 import pickle
+import time
+from concurrent.futures import CancelledError
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
@@ -38,6 +50,7 @@ import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 import yaml
+from distributed.comm.core import CommClosedError
 from modules.dask_utils import close_dask_client, get_dask_client
 from modules.git_utils import get_git_commit, get_git_state
 from modules.selection import JVM_FIELDS, applyRegionCatCuts, check_jvm_label
@@ -238,6 +251,45 @@ class VariationPlan:
     nominal_of: Dict[str, str]
 
 
+# Connection drops to a Dask Gateway scheduler (via its proxy) seen in stage-1 and preprocessing.
+_TRANSIENT_DASK_ERRORS = (CancelledError, CommClosedError, TimeoutError)
+_RECONNECT = None  # set by main(): re-creates the Dask client after a dropped connection
+
+
+def _reconnect_if_needed() -> None:
+    """Re-create the Dask client if it is gone; without one, compute() would silently run in this process."""
+    if _RECONNECT is None:
+        return
+    from distributed import get_client
+
+    try:
+        alive = get_client().status == "running"
+    except ValueError:
+        alive = False
+    if not alive:
+        _RECONNECT()
+
+
+def _compute_with_retry(coll, what: str, tries: int = 4, wait_s: float = 60.0):
+    """coll.compute(), retried after a dropped scheduler connection (one chunk, not the run, is lost)."""
+    for attempt in range(1, tries + 1):
+        reconnecting = True
+        try:
+            _reconnect_if_needed()
+            reconnecting = False
+            return coll.compute()
+        except Exception as exc:
+            # any reconnect failure uses up a try (gateway still down); compute errors only if transient
+            if attempt == tries or not (reconnecting or isinstance(exc, _TRANSIENT_DASK_ERRORS)):
+                raise
+            logger.warning(
+                "[dask] %s: %s failed: %s -- retry %d/%d in %.0f s",
+                what, "reconnect" if reconnecting else "compute", repr(exc)[:200], attempt, tries - 1, wait_s,
+            )
+            time.sleep(wait_s)
+    raise AssertionError("unreachable")
+
+
 def plan_variations(
     example_file: str,
     physical_features: List[str],
@@ -272,6 +324,10 @@ def plan_variations(
             load_columns.append(col)
             rename[col] = aug
             nominal_of[aug] = feat
+        # varied njets gates the sentinels only (_clean_variation_columns); not in nominal_of = not a feature
+        if f"njets_{variation}" in fields:
+            load_columns.append(f"njets_{variation}")
+            rename[f"njets_{variation}"] = variation_column_name("njets_nominal", canon)
 
     return VariationPlan(
         variations=tuple(variations),
@@ -295,8 +351,8 @@ def _clean_variation_columns(
     variation shifts a feature, nominal values elsewhere), run the untouched
     cleaning function on it, and write the result back.  Reusing the function
     rather than reimplementing its sentinels is what keeps varied and nominal
-    inputs on the same footing -- a varied jet feature for an event with
-    ``njets_nominal < 2`` gets the identical sentinel its nominal sibling gets.
+    inputs on the same footing.  The sentinels are gated on the *varied* njets
+    (``njets_<variation>``), as stage-2 inference does, falling back to nominal njets.
     """
     for canon in canonical_variations:
         # Group by an EXACT separator split, matching
@@ -316,7 +372,13 @@ def _clean_variation_columns(
             {feat: df[feat].to_numpy(copy=True) for feat in physical_features},
             index=df.index,
         )
-        view["njets_nominal"] = df["njets_nominal"].to_numpy(copy=False)
+        # njets of this variation (rows/inputs without it keep nominal njets)
+        nj = df["njets_nominal"].to_numpy(dtype=np.float64, copy=True)
+        nj_aug = variation_column_name("njets_nominal", canon)
+        if nj_aug in df.columns:
+            nj_var = df[nj_aug].to_numpy(dtype=np.float64, copy=False)
+            nj = np.where(np.isfinite(nj_var), nj_var, nj)
+        view["njets_nominal"] = nj
         for aug, feat in cols_for_var.items():
             view[feat] = df[aug].to_numpy(copy=True)
         view = pre_scaling_clean(view)
@@ -471,9 +533,11 @@ def events_to_dataframe(
     group: str,
     year: str,
     variation_rename: Dict[str, str] | None = None,
+    stitch_dy_vbf_filter: bool = False,
 ) -> pd.DataFrame:
     """
     Apply selection, convert to pandas, attach label + group + process (+ year if requested).
+    stitch_dy_vbf_filter: GEN-mjj stitching of dy_VBF_filter with the other DY samples, as stage 2.
     """
     events = applyRegionCatCuts(
         events,
@@ -481,14 +545,14 @@ def events_to_dataframe(
         region_name=cfg.region,
         process=process,
         variation="nominal",
-        do_vbf_filter_study=False,
+        do_vbf_filter_study=stitch_dy_vbf_filter,
         do_VH_veto=False,
         jj_eta_region=cfg.jj_eta_region,
-        year=year,
+        year=year,  # sets the b-jet veto rule (Run 2 vs Run 3) and the stitching gjj threshold (Run 3: 300, Run 2: 350)
         jvm_event_veto=cfg.jvm_event_veto,
     )
 
-    arr = events.compute()
+    arr = _compute_with_retry(events, f"{year} {process}")
     arr = arr[~ak.is_none(arr)]
 
     present_cols = [c for c in keep_cols if c in arr.fields]
@@ -700,6 +764,12 @@ def preprocess(
             procs = procs_for_year(gspec, year)
             for p in procs:
                 all_bkg_procs.append((group_name, p))
+        # dy_VBF_filter in the training set -> stitch it with the other DY samples on gjj_mass
+        stitch_dy = any(p.lower().startswith("dy_vbf_filter") for _, p in all_bkg_procs)
+        # each stitched DY sample covers only its side of the gjj threshold: fail if any has no files
+        for _, p in all_bkg_procs:
+            if stitch_dy and p.lower().startswith("dy") and not resolve_glob(base_path, year, cfg.glob_template, p):
+                raise FileNotFoundError(f"[year {year}] no files for {p}: DY gjj_mass stitching would drop phase space")
 
         logger.info("------------------------------------------------------------")
         logger.info("[year %s] signal procs: %s", year, sig_procs)
@@ -708,6 +778,7 @@ def preprocess(
             year,
             {g: procs_for_year(s, year) for g, s in bkg_groups.items()},
         )
+        logger.info("[year %s] DY / dy_VBF_filter gjj_mass stitching: %s", year, stitch_dy)
 
         # signal
         for proc in sig_procs:
@@ -787,6 +858,7 @@ def preprocess(
             # frame is retained until the end either way). The augmented column
             # set is 2x (sweep) to 10x (full) wider per file, so the default
             # shrinks when augmentation is on; --files-per-chunk overrides it.
+            stitch_cols = ["gjj_mass"] if (stitch_dy and proc.lower().startswith("dy")) else []
             chunk_size = files_per_chunk if files_per_chunk else (25 if include_variations else 50)
             for ichunk, files_chunk in enumerate(chunk_list(files, chunk_size=chunk_size)):
                 logger.info(
@@ -798,7 +870,8 @@ def preprocess(
                     len(files_chunk),
                 )
                 events = dak.from_parquet(
-                    files_chunk, columns=features2load + cfg.required_columns + extra_cols + jvm_cols(files_chunk[0], cfg)
+                    files_chunk,
+                    columns=features2load + cfg.required_columns + extra_cols + stitch_cols + jvm_cols(files_chunk[0], cfg),
                 )
 
                 if cfg.required_columns:
@@ -819,6 +892,7 @@ def preprocess(
                     group=str(group_name).lower(),
                     year=year,
                     variation_rename=(plan.rename if plan else None),
+                    stitch_dy_vbf_filter=bool(stitch_cols),
                 )
                 dfs.append(df)
 
@@ -836,20 +910,20 @@ def preprocess(
             f"Weight column '{cfg.weight_col}' not found in merged dataframe."
         )
 
-    # numeric coercion check (training features only)
-    # print("df_total[year].head():")
-    # print(df_total["year"].head())
     for f in cfg.training_features:
         if f not in df_total.columns:
             raise KeyError(
                 f"Training feature '{f}' missing from merged dataframe. (Check year feature or parquet columns.)"
             )
-        non_numeric = pd.to_numeric(df_total[f], errors="coerce").isna().any()
-        if non_numeric:
-            raise ValueError(f"Non-numeric values found in feature column '{f}'.")
 
     logger.info("[preprocess] Running pre_scaling_clean...")
     df_total = pre_scaling_clean(df_total)
+
+    # numeric check AFTER cleaning: missing-jet nulls (njets<2 regions) get their sentinels first
+    for f in cfg.training_features:
+        non_numeric = pd.to_numeric(df_total[f], errors="coerce").isna().any()
+        if non_numeric:
+            raise ValueError(f"Non-numeric values found in feature column '{f}'.")
 
     # ---- systematic-variation columns: complete, clean, and register ----
     variation_columns: List[str] = []
@@ -1373,6 +1447,8 @@ def main() -> None:
         return
 
     client = get_dask_client(args.use_dask_gateway, cluster_index=args.cluster_index)
+    global _RECONNECT
+    _RECONNECT = lambda: get_dask_client(args.use_dask_gateway, cluster_index=args.cluster_index)  # noqa: E731
 
     if args.include_systematic_variations:
         existing = sorted(Path(out_dir).glob("data_df_train_*.parquet"))

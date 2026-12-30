@@ -39,6 +39,16 @@ from coffea.nanoevents import BaseSchema
 from modules import selection
 from modules.dask_utils import enable_safe_coffea_progress, get_dask_client
 from modules.utils import get_compacted_path, logger, fillEventNans
+from MVA_training.VBF_run3.utils.pre_scale_cleaning import pre_scaling_clean
+
+# Columns pre_scaling_clean reads (training applies it before scaling; inference must match)
+PRE_SCALING_COLUMNS = (
+    "dimuon_mass", "dimuon_pt", "dimuon_rapidity", "dimuon_ebe_mass_res", "dimuon_ebe_mass_res_rel",
+    "dimuon_cos_theta_cs", "dimuon_phi_cs", "jet1_pt_nominal", "jet1_eta_nominal", "jet1_phi_nominal",
+    "jet2_pt_nominal", "jet2_eta_nominal", "jet2_phi_nominal", "jj_mass_nominal", "jj_dEta_nominal",
+    "nsoftjets5_nominal", "htsoft2_nominal", "rpt_nominal", "ll_zstar_log_nominal",
+    "mmj_min_dEta_nominal", "pt_centrality_nominal",
+)
 from modules.sample_config import get_bkg_sig_dicts
 from modules.stage1_checks import check_stage1_dir
 from modules.systematics import (  # noqa: F401
@@ -519,6 +529,28 @@ class CoffeaStage2VBFProcessor(processor.ProcessorABC):
             values = ak.fill_none(values, fill_value)
             columns[feature] = ak.to_numpy(values)
 
+        # Same cleaning as training (keyed by nominal names): placeholders for njets<2 or non-finite
+        # inputs, and pt_centrality limited to +-200 (also for njets>=2).
+        # Gate on the njets of the same variation as the inputs (JES/JER move events across njets).
+        if "njets_nominal" in fields:
+            njets_src = feature_name_for_variation(
+                "njets_nominal", variation, fields,
+                allow_nominal_fallback=self.allow_nominal_feature_fallback, warn=False,  # muon-only systs: nominal
+            )
+            if njets_src != f"njets_{variation}" and f"jet1_pt_{variation}" in fields:
+                raise KeyError(f"[evaluate_scores] jet variation '{variation}' has no njets_{variation} column")
+            clean = pd.DataFrame({f: np.asarray(v, dtype=np.float64) for f, v in columns.items()})
+            for c in PRE_SCALING_COLUMNS:
+                if c not in clean.columns:  # non-feature input: only feeds other features' sentinels
+                    clean[c] = (ak.to_numpy(ak.fill_none(ak.materialize(events[c]), np.nan)).astype(np.float64)
+                                if c in fields else np.nan)
+            clean["njets_nominal"] = ak.to_numpy(ak.fill_none(ak.materialize(events[njets_src]), 0))
+            clean = pre_scaling_clean(clean)
+            for f in columns:
+                columns[f] = clean[f].to_numpy()
+        else:
+            logger.warning("[evaluate_scores] njets_nominal not loaded; training sentinels not applied.")
+
         if logger.isEnabledFor(logging.DEBUG):
             n_preview = min(5, n_events)
             preview_df = pd.DataFrame(
@@ -718,6 +750,14 @@ class CoffeaStage2VBFProcessor(processor.ProcessorABC):
             category= "vbf"
             sel_cols = columns_for_selection(category, variation, events.fields)
             needed_cols = set(sel_cols + [weight_variation])
+            # DNN-input sentinels key on njets (evaluate_scores); dimuon_rapidity feeds them
+            needed_cols.update(c for c in ("njets_nominal", "dimuon_rapidity") if c in events.fields)
+            if "njets_nominal" in events.fields:
+                needed_cols.add(feature_name_for_variation(
+                    "njets_nominal",
+                    "nominal" if self.use_nominal_dnn_features_for_systs else variation,
+                    events.fields, allow_nominal_fallback=self.allow_nominal_feature_fallback, warn=False,
+                ))
             if divide_dy_sample and self.dy_matched_jets == "reco_012":
                 needed_cols.update(RECO_MATCH_FIELDS)
             if self.use_transformer_vbf_channel:
