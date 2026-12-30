@@ -234,7 +234,6 @@ NOMINAL_SELECTION_VARIABLES = {
 #     never passes (applyRegionCatCuts defaults it to False)
 # Include them opportunistically instead of requiring them.
 OPTIONAL_SELECTION_VARIABLES = {
-    selection.VBF_TAG_FIELD,  # only in dedicated tagged ntuples (replaces the kinematic VBF cut)
     "gjj_mass",
     "nfatJets_drmuon",
     "MET_pt",
@@ -530,7 +529,8 @@ class CoffeaStage2VBFProcessor(processor.ProcessorABC):
             values = ak.fill_none(values, fill_value)
             columns[feature] = ak.to_numpy(values)
 
-        # Same sentinels as training (keyed by nominal names): no-op unless njets<2 or non-finite.
+        # Same cleaning as training (keyed by nominal names): placeholders for njets<2 or non-finite
+        # inputs, and pt_centrality limited to +-200 (also for njets>=2).
         # Gate on the njets of the same variation as the inputs (JES/JER move events across njets).
         if "njets_nominal" in fields:
             njets_src = feature_name_for_variation(
@@ -1153,7 +1153,10 @@ if __name__ == "__main__":
         "--jj_eta_region",
         dest="jj_eta_region",
         default="all",
-        # No SINGLE_JET_ETA_REGIONS: the kinematic vbf_cut needs >=2 jets.
+        # Only the two-jet (PAIR_JJ_ETA_REGIONS) options are offered here, not
+        # SINGLE_JET_ETA_REGIONS: this script's VBF category always requires >=2 real jets
+        # (jj_mass/jj_dEta in vbf_cut), so a njets==1 single-jet region would silently select
+        # zero events rather than doing anything useful.
         choices=["all"] + selection.PAIR_JJ_ETA_REGIONS,
         action="store",
         help=(
