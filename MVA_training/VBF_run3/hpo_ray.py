@@ -16,6 +16,8 @@ train_dnn.py --optuna-best-json, so stage-2 finds the models exactly as after ru
 Ray (global env) only schedules GPUs: every GPU task runs the training in a subprocess with
 --train-python, by default the repo's CVMFS pixi env (torch 2.5) that run_dnn.sh uses, so the
 saved torchscript loads in stage-2.
+Each GPU pod writes the cores, memory and GPU it really uses to <out-dir>/ray_usage/<pod>.json every
+30 s while a task runs (for the status page's used vs reserved charts).
 
 Sub-commands:
   submit  run in the AF session: submits "hpo_ray.py run ..." as a Ray job, then by default
@@ -48,6 +50,7 @@ import json
 import os
 import shlex
 import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -59,6 +62,7 @@ REPO = HERE.parents[1]
 
 JOURNAL_NAME = "optuna_journal.log"
 HEARTBEAT_ATTR = "ray_heartbeat"
+USAGE_DIR = "ray_usage"  # <out-dir>/ray_usage/<pod>.json, read by workflow/af_usage.py
 LOG_DRAIN_S = 30.0  # wait for the last log lines after the job ends
 FINISHED_STATES = ("COMPLETE", "PRUNED")
 DEFAULT_TRAIN_PYTHON = (
@@ -425,14 +429,88 @@ def worker(args: argparse.Namespace) -> None:
 # --------------------------------------------------------------------------------------
 # run (Ray driver)
 # --------------------------------------------------------------------------------------
-def run_on_gpu(cmd: list) -> None:
+def _gpu_usage() -> dict:
+    """Memory (GB) and load (%) of this pod's GPU; load is None on an A100 slice (NVML has none for MIG)."""
+    import pynvml as nv
+
+    nv.nvmlInit()
+    try:
+        gpu = nv.nvmlDeviceGetHandleByIndex(0)
+        name, load = nv.nvmlDeviceGetName(gpu), None
+        try:
+            mig = nv.nvmlDeviceGetMigMode(gpu)[0] == nv.NVML_DEVICE_MIG_ENABLE
+        except nv.NVMLError:  # GPUs without MIG, e.g. T4
+            mig = False
+        if mig:
+            for i in range(nv.nvmlDeviceGetMaxMigDeviceCount(gpu)):
+                try:
+                    gpu = nv.nvmlDeviceGetMigDeviceHandleByIndex(gpu, i)
+                    break
+                except nv.NVMLError:
+                    continue
+            else:
+                return {}
+        else:
+            load = nv.nvmlDeviceGetUtilizationRates(gpu).gpu
+        mem = nv.nvmlDeviceGetMemoryInfo(gpu)
+        return {"gpu": name.decode() if isinstance(name, bytes) else name, "mig": mig, "gpu_load": load,
+                "gpu_mem": mem.used / 1e9, "gpu_mem_total": mem.total / 1e9}
+    finally:
+        nv.nvmlShutdown()
+
+
+def _report_usage(usage_dir: str, stop: threading.Event, period_s: float = 30.0, cgroup: str = "/sys/fs/cgroup") -> None:
+    """Thread in the GPU pod: write what the pod uses (cores, memory without file cache, GPU) every period_s.
+    Monitoring only: every error is swallowed, a value that cannot be read is left out."""
+    cg, path = Path(cgroup), Path(usage_dir) / f"{socket.gethostname()}.json"
+
+    def _cpu_s() -> float:
+        return int((cg / "cpu.stat").read_text().split()[1]) / 1e6
+
+    last = None
+    while True:
+        rec = {"t": time.time()}
+        try:
+            now = (time.monotonic(), _cpu_s())
+            if last:
+                rec["cpu"] = (now[1] - last[1]) / (now[0] - last[0])
+            last = now
+            stat = dict(ln.split() for ln in (cg / "memory.stat").read_text().splitlines())
+            rec["mem"] = (int((cg / "memory.current").read_text()) - int(stat["inactive_file"])) / 1e9
+        except Exception:
+            pass
+        try:
+            rec.update(_gpu_usage())
+        except Exception:
+            pass
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix(f".tmp{os.getpid()}")
+            tmp.write_text(json.dumps(rec))
+            os.replace(tmp, path)
+        except Exception:
+            pass
+        if stop.wait(period_s):
+            break
+    try:
+        path.unlink(missing_ok=True)
+    except Exception:
+        pass
+
+
+def run_on_gpu(cmd: list, usage_dir: str) -> None:
     """Ray task body: run one training command; Ray has already pinned the GPU and thread count."""
     env = dict(os.environ)
     # Only the repo, never the global env's site-packages, on the training interpreter's path.
     env["PYTHONPATH"] = str(REPO)
     env.pop("PYTHONHOME", None)
     print(f"[gpu task] CUDA_VISIBLE_DEVICES={env.get('CUDA_VISIBLE_DEVICES')} {shlex.join(cmd)}", flush=True)
-    subprocess.run(cmd, check=True, env=env, cwd=str(REPO))
+    stop = threading.Event()
+    threading.Thread(target=_report_usage, args=(usage_dir, stop), daemon=True).start()
+    try:
+        subprocess.run(cmd, check=True, env=env, cwd=str(REPO))
+    finally:
+        stop.set()
 
 
 def _reap_stale_trials(study, storage, stale_s: float) -> int:
@@ -505,7 +583,7 @@ def run_hpo(args: argparse.Namespace, ray, gpu_task, n_gpus: int) -> None:
     for i in range(n_workers):
         cmd = [args.train_python, str(HERE / "hpo_ray.py"), "worker", *_pass_through_args(args),
                "--worker-idx", str(i), "--target-finished", str(target)]
-        refs.append(task.remote(cmd))
+        refs.append(task.remote(cmd, str(out_dir / USAGE_DIR)))
 
     def _tick(n_pending: int) -> None:
         n_reaped = _reap_stale_trials(study, storage, 60.0 * float(args.stale_min))
@@ -544,7 +622,7 @@ def run_train(args: argparse.Namespace, ray, gpu_task) -> None:
         cmd = [args.train_python, str(HERE / "train_dnn.py"), "--config", args.config, "--data-dir",
                args.data_dir + "/", "--out-dir", str(train_out), "--folds", str(f),
                "--optuna-best-json", str(best_json)]
-        refs.append(task.remote(cmd))
+        refs.append(task.remote(cmd, str(Path(args.out_dir) / USAGE_DIR)))
     errors = _wait_all(ray, refs, "train fold",
                        lambda n: print(f"[driver] train: {n_folds - n}/{n_folds} folds done", flush=True))
     if errors:
