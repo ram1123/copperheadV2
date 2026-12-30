@@ -78,11 +78,13 @@ export CONDA_OVERRIDE_CUDA=12.4
 L=Run3_nanoAODv15_FilterJets_Oct08_tightPassLepVeto_DefaultjetPt25GeV_PUDNN_Systematics_LumiSplit
 ln -s Run3_nanoAODv15_FilterJets_Sep22_tightPassLepVeto_DefaultjetPt25GeV_PUDNN dnn/trained_models/$L
 
-# score dump + bin scan; "all" can't share a run with the split regions, so run it separately
-MODEL_LABEL=self HPO_LABEL=v1_multifold_025Trials bash scripts/run_jj_region_scan.sh \
-    -l $L -y 2024 -o Oct12_2026 -s scoredump,binscan
-MODEL_LABEL=self HPO_LABEL=v1_multifold_025Trials bash scripts/run_jj_region_scan.sh \
-    -l $L -y 2024 -o Oct12_2026 -s scoredump,binscan -r all
+# score dump + bin scan of existing models, no training (dnn_hpo_trials=25 -> HPO label v1_multifold_025Trials)
+./run_in_pixi.sh default snakemake -s workflow/Snakefile \
+    state/Oct12_binscan/dnn_binscan{,_jj_both_central,_jj_one_fwd25_one_central,_jj_both_fwd25}.done \
+    -j 4 --resources gateway=1 --rerun-incomplete --latency-wait 60 \
+    --config run_tag=Oct12_binscan dnn_chain=True dnn_use_existing_models=True dnn_hpo_trials=25 \
+        dnn_model_label= stage23_label=$L save_postfix=Oct12_2026 'dnn_years=["2024"]' \
+        'jj_eta_regions=["all","jj_both_central","jj_one_fwd25_one_central","jj_both_fwd25"]'
 
 HPO_LABEL=v1_multifold_025Trials ./run_in_pixi.sh default snakemake -s workflow/Snakefile stats_all \
     -j 4 --resources gateway=1 --rerun-incomplete --restart-times 3 --latency-wait 60 \

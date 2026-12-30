@@ -162,10 +162,10 @@ need regenerating).
 
 ## VBF stage-3/stats problems found while running the jj-region scan (fixed 2026-10-04/05)
 
-Found while running `scripts/run_jj_region_scan.sh -o Oct04_2026_Syst` (label
+Found while running the per-region VBF chain with postfix `Oct04_2026_Syst` (label
 `Run3_nanoAODv15_FilterEvents_Sep22_tightPassLepVeto_OfficialRecomendation_Systematics_LumiSplit`).
 The template-level ones were caught by `scripts/plot_template_systematics.py`, now a mandatory
-gate after stage-3 (Snakemake `stage3_validate`, scan-script step `validate`). Open follow-ups
+gate after stage-3 (Snakemake `stage3_validate`). Open follow-ups
 are in `To-Do.md`.
 
 **1. One-sided shape nuisance breaks `text2workspace`.** `RuntimeError: Failed to find
