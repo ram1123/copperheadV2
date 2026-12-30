@@ -36,21 +36,21 @@ class Variable(object):
 decorrelation_scheme = {
     "LHERen": [
         "DY", "DYVBF", *ALL_MATCHED_DY_PROCESSES,
-        "EWK", "TT+ST", "VV",
+        "EWK", "TT+ST", "VV", "ggH",
     ],
     "LHEFac": [
         "DY", "DYVBF", *ALL_MATCHED_DY_PROCESSES,
-        "EWK", "TT+ST", "VV",
+        "EWK", "TT+ST", "VV", "ggH",
     ],
     "pdf_unc": [
         "DY", "DYVBF", *ALL_MATCHED_DY_PROCESSES,
         "EWK", "VBF", "ggH", "TT+ST", "VV",
     ],
     # "pdf_unc": ["DY", "qqH_hmm", "ggH_hmm"],
-    # PS ISR/FSR (stage-2 --ps_weights): one nuisance per process; DY matched components share "DY".
-    # No EWK: its nominal is Herwig7 (PSWeight == 1); EWK shower = ps_pythia_EWK two-point below.
-    "ps_isr": ["DY", "DYVBF", "VBF", "ggH", "TT+ST", "VV"],
-    "ps_fsr": ["DY", "DYVBF", "VBF", "ggH", "TT+ST", "VV"],
+    # PS ISR/FSR (stage-2 --ps_weights): no process gets them, as in the Run-2 VBF card; the shower
+    # uncertainties are ps_herwig_VBF and ps_pythia_EWK below. Processes to re-enable: To-Do.md section 10.
+    "ps_isr": [],
+    "ps_fsr": [],
 }
 PS_VARIATION_CORES = ("ps_isr", "ps_fsr")
 
@@ -119,13 +119,21 @@ def alt_sample_variations(group, nominal, hist_df, region, channel, var_name):
             continue
         shifted = {}
         for d, alt in alts.items():
-            if e["mode"] == "norm":
+            if not alt.sum() > 0:  # also catches NaN
+                # empty alternate in a low-stat channel carries no information; a zero template makes Combine abort
+                logger.warning(f"alt-sample syst {e['name']} ({group} {region} {channel}): {d} sample empty; ratio set to 1")
+                ratio = 1.0
+            elif e["mode"] == "norm":
                 ratio = alt.sum() / ref.sum() if ref.sum() > 0 else 1.0
             else:
                 ratio = np.divide(alt, ref, out=np.ones_like(ref), where=ref > 0)
             shifted[d] = np.clip(nominal * ratio, 0.0, None)
         if "down" not in shifted:
             shifted["down"] = np.clip(2.0 * nominal - shifted["up"], 0.0, None)
+        for d in ("up", "down"):
+            if nominal.sum() > 0 and not shifted[d].sum() > 0:
+                logger.warning(f"alt-sample syst {e['name']} ({group} {region} {channel}): {d} template empty; set to nominal")
+                shifted[d] = nominal.copy()
         logger.info(
             f"alt-sample syst {e['name']} {group} {region} {channel}: yield up/nom={shifted['up'].sum() / max(nominal.sum(), 1e-12):.4f} "
             f"down/nom={shifted['down'].sum() / max(nominal.sum(), 1e-12):.4f}"
@@ -153,7 +161,8 @@ ALPHA_S_UNC_SCALE = 1.0
 
 # Groups whose QCD-scale (LHERen/LHEFac) variation keeps its normalization: they have no free
 # rateParam, so it is their only normalization uncertainty. DY floats, so it stays shape-only.
-LHE_SCALE_NORM_GROUPS = ("EWK", "TT+ST", "VV")
+# ggH: replaces the inclusive QCDscale_ggH lnN, which is too small for the VBF region.
+LHE_SCALE_NORM_GROUPS = ("EWK", "TT+ST", "VV", "ggH_hmm")
 
 shape_only = [
     "wgt_LHERen_up",
