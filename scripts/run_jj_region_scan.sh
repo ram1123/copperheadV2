@@ -138,10 +138,11 @@ fi
 do_combine=1
 [[ ${#region_list[@]} -lt 2 ]] && do_combine=0
 
-model_label_for() {  # "self" -> <label>[_JVMEventVeto], = common_workflow.sh's dnn_tag
+model_label_for() {  # "self" -> <label>[_SystAware][_JVMEventVeto], = common_workflow.sh's dnn_tag
     local model="${model_label_mode}"
     if [[ "${model}" == "self" ]]; then
         model="$1"
+        [[ "${DNN_SYST_AWARE:-0}" == "1" ]] && model+="_SystAware"
     fi
     # a DNN trained without the veto would load silently, so always point to the one trained with it
     [[ "${jvm_event_veto}" == "1" && "${model}" != *JVMEventVeto* ]] && model+="_JVMEventVeto"
