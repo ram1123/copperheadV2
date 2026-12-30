@@ -19,7 +19,8 @@ saved torchscript loads in stage-2.
 
 Sub-commands:
   submit  run in the AF session: submits "hpo_ray.py run ..." as a Ray job, then by default
-          follows its logs into <out-dir>/ray_job_<id>.log until it ends. Ctrl-C stops following,
+          follows its logs into <out-dir>/ray_job_<id>.log until it ends (job status polled every
+          60 s, so a silent log stream cannot hang it). Ctrl-C stops following,
           not the job; SIGTERM/SIGHUP (e.g. the snakemake run is killed) stops the job too.
           The job runs this repo in place from /work (git provenance as in a local
           run), so don't edit train_dnn.py / hpo_optuna.py while it runs.
@@ -42,6 +43,7 @@ Example (25 trials on up to 15 GPUs, then the 4 folds; dirs as run_analysis_pipe
 """
 import argparse
 import asyncio
+import functools
 import json
 import os
 import shlex
@@ -57,6 +59,7 @@ REPO = HERE.parents[1]
 
 JOURNAL_NAME = "optuna_journal.log"
 HEARTBEAT_ATTR = "ray_heartbeat"
+LOG_DRAIN_S = 30.0  # wait for the last log lines after the job ends
 FINISHED_STATES = ("COMPLETE", "PRUNED")
 DEFAULT_TRAIN_PYTHON = (
     "/cvmfs/cms-af.opensciencegrid.org/paf/pixi/copperheadV2/.pixi/envs/default/bin/python"
@@ -255,29 +258,40 @@ def submit(args: argparse.Namespace) -> None:
     log_path = out_dir / f"ray_job_{job_id}.log"
     print(f"[hpo_ray] following logs -> {log_path} (Ctrl-C stops following, not the job)", flush=True)
 
+    # Ray sets no HTTP timeout: a status query on a dead connection would block forever.
+    client._do_request = functools.partial(client._do_request, timeout=60)
+
     async def _follow() -> None:
         with open(log_path, "a") as f:
             async for chunk in client.tail_job_logs(job_id):
                 sys.stdout.write(chunk)
+                sys.stdout.flush()
                 f.write(chunk)
                 f.flush()
+
+    def _follow_thread() -> None:
+        try:
+            asyncio.run(_follow())
+        except Exception as e:
+            # A dropped log stream (e.g. WebSocket 1006) does not end the job; the polling goes on.
+            print(f"\n[hpo_ray] log stream lost ({e}); still polling job {job_id}", flush=True)
 
     # Killing the submitter (e.g. kill -TERM of snakemake's process group) also stops the job, so an
     # orphaned job can't keep holding the GPUs (and the optuna journal) a rerun needs.
     for sig in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, _raise_terminated)
     try:
-        try:
-            asyncio.run(_follow())
-        except KeyboardInterrupt:
-            print(f"\n[hpo_ray] stopped following; job {job_id} keeps running.")
-            return
-        except _Terminated:
-            raise
-        except Exception as e:
-            # A dropped log stream (e.g. WebSocket 1006) does not end the job: wait for it by polling.
-            print(f"\n[hpo_ray] log stream lost ({e}); polling job {job_id} every 60 s", flush=True)
+        # The stream can go silent without closing (seen 2026-12-30), so only the status decides the end.
+        follower = threading.Thread(target=_follow_thread, daemon=True)
+        follower.start()
         status = _wait_for_end(client, job_id)
+        follower.join(timeout=LOG_DRAIN_S)
+        if follower.is_alive():
+            print(f"\n[hpo_ray] log stream still open {LOG_DRAIN_S:.0f} s after the job ended; "
+                  f"{log_path} may miss the last lines", flush=True)
+    except KeyboardInterrupt:
+        print(f"\n[hpo_ray] stopped following; job {job_id} keeps running.")
+        return
     except _Terminated as e:
         print(f"\n[hpo_ray] got {e}: stopping job {job_id}", flush=True)
         _stop_job(client, job_id)
