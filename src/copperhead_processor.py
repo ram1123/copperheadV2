@@ -742,7 +742,6 @@ MUON_PT_VARIATION_FIELDS = {
 
 
 # VBF-DNN derived features -> variation families that move them ("mu", "jet"); empty = nominal only.
-# Kept in sync by hand with EXTRA_FEATURES in modules/vbf_dnn_features.py (stage-2/DNN on-the-fly path).
 VBF_DNN_DERIVED_FEATURES = {
     "mm_pt_over_mass": ("mu",),
     "mm_pt_balance": ("mu",),
@@ -784,7 +783,7 @@ def build_vbf_dnn_derived_vars(dimuon, mu1, mu2, jet1, jet2, suffix, family, bta
     Missing jet / non-finite -> -1; njets_fwd25 and ht_jj -> 0.
     """
     names = [n for n, fams in VBF_DNN_DERIVED_FEATURES.items() if family == "nominal" or family in fams]
-    # float64 like compute_extra_features (NanoAOD float32 loses precision in cos_theta_star)
+    # float64: NanoAOD float32 loses precision in cos_theta_star
     dimuon, mu1, mu2, jet1, jet2 = (ak.values_astype(x, np.float64) for x in (dimuon, mu1, mu2, jet1, jet2))
     out = {}
     s = VBF_DNN_DERIVED_SENTINEL

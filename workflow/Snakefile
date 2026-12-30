@@ -726,14 +726,14 @@ rule vbf_dnn:
 
 
 # ---------------------------------------
-# 2c) Per-region VBF DNN chain (dnn_chain: true), the Snakemake form of scripts/run_dnn_trainings.sh +
+# 2c) Per-region VBF DNN chain (dnn_chain: true), run_analysis_pipeline.sh -m dnn +
 # run_jj_region_scan.sh -s scoredump,binscan: train each jj region's DNN on dnn_years under one label,
 # dump its nominal scores, scan its binning into configs/MVA/VBF/dnn_binning.yaml; stage2 of that
 # region then waits for the binning instead of dnn_train.done and loads these models.
 # ---------------------------------------
 DNN_CHAIN = bool(config.get("dnn_chain", False))
 DNN_TRIALS = int(config.get("dnn_hpo_trials", 50))
-DNN_HPO_LABEL = f"v1_multifold_{DNN_TRIALS:03d}Trials"  # = run_dnn_trainings.sh's -H default
+DNN_HPO_LABEL = f"v1_multifold_{DNN_TRIALS:03d}Trials"
 # "ray": HPO + final folds on the AF Ray GPU cluster (needs a session without a GPU); "" = local.
 DNN_HPO_BACKEND_ENV = (
     f"HPO_BACKEND={config['dnn_hpo_backend']} RAY_MAX_WORKERS={int(config.get('dnn_ray_max_workers', 15))} "
@@ -753,11 +753,10 @@ def dnn_chain_label():
 
 if DNN_CHAIN and DNN_MODEL_LABEL not in ("", with_jvm_tag(dnn_chain_label())):
     raise ValueError(f"dnn_chain trains under {dnn_chain_label()} but dnn_model_label={DNN_MODEL_LABEL}; set it to \"\"")
-# stage2 loads the chain's models: same HPO label and the dnn_years model dir.
-STAGE2_DNN_CHAIN_ENV = (
-    f"HPO_LABEL={DNN_HPO_LABEL} " + ("" if DNN_MODEL_YEARS else f"MODEL_YEARS={DNN_YEARS_CSV} ")
-    if DNN_CHAIN else ""
-)
+# stage2 loads the chain's models: same HPO label and the dnn_years model dir (dnn_model_years is ignored).
+if DNN_CHAIN:
+    DNN_MODEL_YEARS = DNN_YEARS_CSV
+STAGE2_DNN_CHAIN_ENV = f"HPO_LABEL={DNN_HPO_LABEL} " if DNN_CHAIN else ""
 
 DNN_CHAIN_PARAMS = dict(
     logdir=LOGDIR,
@@ -791,6 +790,7 @@ rule dnn_region:
         LOGDIR + "/dnn_region{jjtag}.log",
     params:
         **DNN_CHAIN_PARAMS,
+        config=DNN_CONFIG,
         status=LOGDIR + "/dnn_status.log",
         trials=DNN_TRIALS,
         store=DNN_MODEL_STORE,
@@ -809,11 +809,35 @@ rule dnn_region:
             ln -sfn {params.store}/{params.tag} dnn/trained_models/{params.tag}
         fi
         sleep {params.stagger}
-        {params.syst_env}{params.backend_env}bash scripts/run_dnn_trainings.sh -l {params.label} -y {params.years} \
-            -S {params.status} -r {params.region} -t {params.trials} -H {params.hpo} \
-            > {log} 2>&1 < /dev/null
-        # run_dnn_trainings.sh exits 0 on a failed model; its OK line means every stage-2 file exists
-        grep -qF "] OK {params.tag} {params.region} y={params.years} h={params.hpo} " {params.status}
+        # START|OK|FAIL lines in the status log are read by snakemake_status_page.py
+        id="{params.tag} {params.region} y={params.years} h={params.hpo}"
+        note() {{ echo "[$(date -u '+%F %T')] $1 $id${{2:-}}" >> {params.status}; }}
+        # Snakemake empties {log} at every start; the training log is kept and appended to
+        train_log="{params.logdir}/dnn_{params.tag}__{params.region}.log"
+        echo "training log: $train_log" > {log}
+        # Already trained: don't retrain when only the .done marker is missing or outdated (it would add HPO trials)
+        if ! grep -qF "] OK $id " {params.status} 2>/dev/null; then
+            t0=$(date +%s)
+            note START
+            echo "===== $(date -u '+%F %T') START $id" >> "$train_log"
+            # stale exports would redirect the model dirs
+            unset MODEL_YEARS MODEL_LABEL DNN_MODEL_REGION TRAIN_LABEL
+            ok=1
+            {params.syst_env}{params.backend_env}DNN_CONFIG={params.config} JJ_ETA_REGION={params.region} \
+                HPO_TRIALS={params.trials} HPO_LABEL={params.hpo} \
+                ./run_in_pixi.sh default bash run_analysis_pipeline.sh -m dnn -y {params.years} -l {params.label} \
+                >> "$train_log" 2>&1 < /dev/null || ok=0
+            # OK only if every file run_stage2_vbf.py loads exists
+            d="dnn/trained_models/{params.tag}/$(echo {params.years} | tr , -)_h-peak_vbf_{params.region}"
+            for f in "$d/training_features.pkl" \
+                "$d"/scalers_{{0,1,2,3}}.npz \
+                "$d/trained_best_optuna_{params.hpo}"/fold{{0,1,2,3}}/best_torchscript.pt; do
+                [[ -f "$f" ]] || {{ echo "[ERROR] missing $f" | tee -a "$train_log" >> {log}; ok=0; }}
+            done
+            wall=" wall=$(( $(date +%s) - t0 ))s"
+            if [[ "$ok" == 0 ]]; then note FAIL "$wall"; exit 1; fi
+            note OK "$wall"
+        fi
 
         echo "{rule} {wildcards} SUCCESS attempt=" >> {FAIL_LOG}
         touch {output.done}

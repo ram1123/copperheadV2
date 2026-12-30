@@ -6,10 +6,6 @@ meta:
 analysis:
   category: "vbf"
   region: "h-peak"
-  # cut: standard VBF category cuts
-  # score: use transf_vbf_score > transf_ggh_score for VBF assignment
-  # auto: use transformer scores when available, otherwise fall back to cuts
-  category_selection: "auto"
   # Jet-eta topology of the VBF dijet pair to train on, passed through to
   # applyRegionCatCuts (modules/selection.py). "all" (no restriction) or one of
   # PAIR_JJ_ETA_REGIONS: jj_both_central, jj_non_central, jj_one_fwd25_one_central,
@@ -22,8 +18,6 @@ analysis:
   jj_eta_region: "all"
 
 data:
-  mode: "glob"
-
   parquet:
     required_columns: ["wgt_nominal", "njets_nominal", "nBtagLoose_nominal", "nBtagMedium_nominal"]
     allow_missing_columns: false
@@ -57,15 +51,10 @@ samples:
     label: 0
     groups:
       DY:
-        processes: ["dyTo2Mu_MLL_10To50_powheg", "dyTo2Mu_MLL_50To120_powheg", "dyTo2Mu_MLL_120To200_powheg"]
+        # results DY (configs/samples/samples_DY105.yaml): M-105To160 + VBF filter, stitched on gjj_mass
+        # (gjj > 300 from dy_VBF_filter_aMCatNLO, else M-105To160) by preprocess_dnn.py, as in stage 2
+        processes: ["dyTo2Mu_M-105To160_aMCatNLO", "dy_VBF_filter_aMCatNLO"]
         processes_per_year:
-          2022preEE: ["dyTo2L_M-50_incl_aMCatNLO"]
-          2022postEE: ["dyTo2L_M-50_incl_aMCatNLO"]
-          '2023': ["dyTo2L_M-50_incl_aMCatNLO"]
-          2023BPix: ["dyTo2L_M-50_incl_aMCatNLO"]
-          '2026': ["dyTo2Mu_M-50_aMCatNLO"]
-          '2025': ["dyTo2Mu_M-50_aMCatNLO"]
-          '2024': ["dyTo2Mu_M-50_aMCatNLO"]
           '2017': ["dy_M-50_MiNNLO", "dy_M-100To200_MiNNLO"]
       TOP:
         processes: ["ttjets_dl", "ttjets_sl"]
@@ -74,9 +63,6 @@ samples:
       EWK:
         processes: ["ewk_mmjj_mll_105_160"]
         processes_per_year:
-          '2026': ["ewk_mmjj_mll_105_160"]
-          '2025': ["ewk_mmjj_mll_105_160"]
-          '2024': ["ewk_mmjj_mll_105_160"]
           '2017': ["ewk_lljj_mll50_mjj120"]
 
 features:
@@ -120,10 +106,6 @@ features:
     - "year_2024"
     - "year_2025"
     - "year_2026"  # NOTE: for future usage
-
-preprocessing:
-  scaler:
-    type: "standard"
 
 model:
   kind: "mlp"
@@ -179,18 +161,6 @@ early_stopping:
   warmup_epochs: 10
   restore_best: true
 
-metrics:
-  weighted:
-    auc: true
-    pr: true
-    ks_overtraining: true
-    calibration: true
-    threshold_scan: true
-    significance: true
-  significance:
-    definition: "S/sqrt(B)"
-    signal_processes: ["vbf_powheg_dipole"]
-
 plots:
   enable: true
   out_subdir: "plots"
@@ -209,7 +179,5 @@ plots:
 artifacts:
   save_best_model: true
   save_last_model: true
-  save_scaler: true
-  save_fold_npz: true
   save_history: true
   save_predictions: false
