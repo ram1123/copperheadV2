@@ -265,28 +265,37 @@ _TRANSIENT_DASK_ERRORS = (CancelledError, CommClosedError, TimeoutError)
 _RECONNECT = None  # set by main(): re-creates the Dask client after a dropped connection
 
 
+def _reconnect_if_needed() -> None:
+    """Re-create the Dask client if it is gone; without one, compute() would silently run in this process."""
+    if _RECONNECT is None:
+        return
+    from distributed import get_client
+
+    try:
+        alive = get_client().status == "running"
+    except ValueError:
+        alive = False
+    if not alive:
+        _RECONNECT()
+
+
 def _compute_with_retry(coll, what: str, tries: int = 4, wait_s: float = 60.0):
     """coll.compute(), retried after a dropped scheduler connection (one chunk, not the run, is lost)."""
     for attempt in range(1, tries + 1):
+        reconnecting = True
         try:
+            _reconnect_if_needed()
+            reconnecting = False
             return coll.compute()
-        except _TRANSIENT_DASK_ERRORS as exc:
-            if attempt == tries:
+        except Exception as exc:
+            # any reconnect failure uses up a try (gateway still down); compute errors only if transient
+            if attempt == tries or not (reconnecting or isinstance(exc, _TRANSIENT_DASK_ERRORS)):
                 raise
             logger.warning(
-                "[dask] %s: %s: %s -- retry %d/%d in %.0f s",
-                what, type(exc).__name__, str(exc).splitlines()[0][:200], attempt, tries - 1, wait_s,
+                "[dask] %s: %s failed: %s -- retry %d/%d in %.0f s",
+                what, "reconnect" if reconnecting else "compute", repr(exc)[:200], attempt, tries - 1, wait_s,
             )
             time.sleep(wait_s)
-            if _RECONNECT is not None:
-                try:
-                    from distributed import get_client
-
-                    alive = get_client().status == "running"
-                except ValueError:
-                    alive = False
-                if not alive:
-                    _RECONNECT()
     raise AssertionError("unreachable")
 
 
