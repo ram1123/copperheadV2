@@ -242,10 +242,12 @@ def dnn_progress(cfg, live_regions=frozenset()):
     if cfg.get("dnn_syst_aware") and cfg.get("dnn_adv_lambda") is not None:
         hpo += "_lam" + f"{float(cfg['dnn_adv_lambda']):g}".replace(".", "p")
         label += "_SystAware"
+    jvm_tag = "_JVMEventVeto" if cfg.get("jvm_event_veto") else ""  # = Snakefile's JVM_TAG
+    label += jvm_tag
     regions = cfg.get("jj_eta_regions") or [cfg.get("jj_eta_region") or "all"]
     status = {}
     try:
-        for ln in open(REPO / "logs" / cfg.get("run_tag", "default") / "dnn_status.log", errors="replace"):
+        for ln in open(REPO / "logs" / (cfg.get("run_tag", "default") + jvm_tag) / "dnn_status.log", errors="replace"):
             m = DNN_STATUS_RE.match(ln)
             if m and m.group(3) == label and m.group(6) == hpo:
                 status[m.group(4)] = {"state": m.group(2), "time": m.group(1), "wall": dur(int(m.group(7))) if m.group(7) else ""}
