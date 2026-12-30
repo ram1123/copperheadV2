@@ -56,15 +56,18 @@ demonstrates how to call it.
 
 Both are off by default. They need extra inputs at every stage, so they are switched on explicitly.
 
-**Parton-shower ISR/FSR weights** (`ps_isr`, `ps_fsr`; one nuisance per process, the matched DY
-components share one `DY` nuisance). They apply to DY, DYVBF, ggH, TT+ST and VV, not to:
+**Parton-shower ISR/FSR weights** (`ps_isr`, `ps_fsr`). **No process gets these nuisances at the moment**, to
+keep the Run-2 VBF setup (HIG-19-006): there, only the VBF signal and EWK Zjj have a shower uncertainty,
+the full Pythia8/Herwig7 difference (`ps_herwig_VBF` and `ps_pythia_EWK` below). So the cards have a shower
+uncertainty only when `--alt_sample_systs` is on.
 
-- **EWK**: its nominal sample is Herwig7, which has no ISR/FSR weights. Its shower uncertainty is `ps_pythia_EWK`.
-- **VBF signal**: its shower uncertainty is `ps_herwig_VBF`, the full Pythia8/Herwig7 difference, as in the
-  Run-2 VBF channel (AN-19-124). ISR/FSR variations on top would partly count the same effect twice. So the
-  VBF signal has a shower uncertainty only when `--alt_sample_systs` is on.
+Stage-1 and stage-2 can still produce the variations; stage-3 ignores them. To turn them on for a study, list
+the processes under `ps_isr`/`ps_fsr` in `decorrelation_scheme` (`stage3/make_templates.py`), which gives one
+nuisance per process (the matched DY components share `DY`). Don't add EWK (its Herwig7 nominal has no ISR/FSR
+weights) or the VBF signal (it would partly count the shower twice). The suggestion to add them for DY, top,
+diboson and ggH is in `To-Do.md` section 10.
 
-To use them:
+To produce the variations:
 
 1. The prestage JSON must carry `psSumwRatio`, the whole-sample mean of each PSWeight entry, so the
    weights only change acceptance and shape, not the normalization. `run_prestage.py` (mode `-m 0`)
@@ -80,8 +83,8 @@ To use them:
    `ps_{isr,fsr}_{up,down}`; samples with a dummy or absent PSWeight (e.g. Herwig7) get unity ratios,
    and a sample with a real PSWeight but no `psSumwRatio` stops stage-1 with an error.
 3. Stage-2 with `--ps_weights` (Snakemake `ps_weights=True`, or `STAGE2_PS_WEIGHTS=1`) turns them
-   into `wgt_ps_*` variations; stage-3 then adds the nuisances by itself. A Run-3 MC sample without the
-   four columns stops stage-2 with an error, because one such sample would drop its group's PS nuisances.
+   into `wgt_ps_*` variations. A Run-3 MC sample without the four columns stops stage-2 with an error,
+   because one such sample would drop its group's PS nuisances.
    Run-2 years only get a warning (`do_ps_wgt` is off for Run 2).
 
 **Alternative-sample two-point systematics** (`run_stage3_vbf.py --alt_sample_systs`):
@@ -103,7 +106,7 @@ with an error if the postfix already has histograms made with the other setting:
 
 ```bash
 snakemake -s workflow/Snakefile stage23_all -j 2 --resources gateway=1 --rerun-incomplete --restart-times 3 --latency-wait 60 \
-  --config ps_weights=True alt_sample_systs=True \
+  --config alt_sample_systs=True \
   alt_samples=vbf_powheg_herwig,vbf_aMCatNLO,vbf_aMCatNLO_TuneCP5Up,vbf_aMCatNLO_TuneCP5Down,ggh_amcatnlo,ggh_amcatnlo_TuneCP5Up,ggh_amcatnlo_TuneCP5Down,ewk_mmjj_mll_105_160_mjj120 \
   run_tag=<stage-1 label> 'years=["2024"]'
 ```

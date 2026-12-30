@@ -47,11 +47,10 @@ decorrelation_scheme = {
         "EWK", "VBF", "ggH", "TT+ST", "VV",
     ],
     # "pdf_unc": ["DY", "qqH_hmm", "ggH_hmm"],
-    # PS ISR/FSR (stage-2 --ps_weights): one nuisance per process; DY matched components share "DY".
-    # No EWK (nominal is Herwig7, PSWeight == 1) and no VBF signal: their shower uncertainty is the full
-    # Pythia8/Herwig7 difference (ps_pythia_EWK, ps_herwig_VBF below), as in AN-19-124 (VBF channel).
-    "ps_isr": ["DY", "DYVBF", "ggH", "TT+ST", "VV"],
-    "ps_fsr": ["DY", "DYVBF", "ggH", "TT+ST", "VV"],
+    # PS ISR/FSR (stage-2 --ps_weights): no process gets them, as in the Run-2 VBF card; the shower
+    # uncertainties are ps_herwig_VBF and ps_pythia_EWK below. Processes to re-enable: To-Do.md section 10.
+    "ps_isr": [],
+    "ps_fsr": [],
 }
 PS_VARIATION_CORES = ("ps_isr", "ps_fsr")
 
