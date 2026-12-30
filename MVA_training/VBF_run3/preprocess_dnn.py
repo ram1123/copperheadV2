@@ -12,18 +12,16 @@ Design goals:
 - Deterministic CV split based on event number (optionally hashed shuffle)
 - Supports per-year process names (DY etc)
 - Produces ONE combined dataset across requested years
-- Derived features listed in modules/vbf_dnn_features.py (e.g. mmj1_mass_nominal) are built
-  from their stored inputs by the same function stage-2 uses (nominal only here)
 
 How to run (repo root, default pixi env; --use-dask-gateway needs a running Gateway cluster):
     ./run_in_pixi.sh default python MVA_training/VBF_run3/preprocess_dnn.py --config <yaml> \\
         --base-path <.../stage1_output> --tag <label> --years <years> [--use-dask-gateway]
 
-Example (2024, new-feature superset):
+Example (2024):
     ./run_in_pixi.sh default python MVA_training/VBF_run3/preprocess_dnn.py \\
-        --config configs/dnn_run3_vbf_newfeat_superset.yaml --use-dask-gateway --years 2024 \\
-        --base-path /work/projects/hmm/shar1172/hmm_ntuples/copperheadV1clean/Run3_nanoAODv15_FilterEvents_Oct26_tightPassLepVeto_OfficialRecomendation_Systematics_LumiSplit/stage1_output \\
-        --tag Run3_nanoAODv15_FilterEvents_Oct26_tightPassLepVeto_OfficialRecomendation_Systematics_LumiSplit_DNN2024NewFeat
+        --config configs/dnn_run3_vbf.yaml --use-dask-gateway --years 2024 \\
+        --base-path /work/projects/hmm/shar1172/hmm_ntuples/copperheadV1clean/Run3_nanoAODv15_FilterJets_Dec23_UsingBaseline_Syst/stage1_output \\
+        --tag Run3_nanoAODv15_FilterJets_Dec23_UsingBaseline_Syst
 
 Older example:
 python preprocess_dnn.py \
@@ -68,13 +66,6 @@ from modules.systematics import (
     variation_column_name,
 )
 from modules.utils import logger
-from modules.vbf_dnn_features import (
-    STORED_EXTRA,
-    compute_extra_features,
-    fill_stored_extra,
-    is_extra_feature,
-    nominal_input_columns,
-)
 from MVA_training.VBF_run3.utils.pre_scale_cleaning import pre_scaling_clean
 
 # Optional: keep your existing diagnostic plots (safe to disable from CLI)
@@ -587,7 +578,6 @@ def events_to_dataframe(
     df["label"] = float(label_int)
     df["process"] = str(process)
     df["process_group"] = str(group)
-    df["_year"] = str(year)  # per-row year for derived features (jj_btag_* tagger); dropped after use
 
     # One-hot year encoding: `year` is exact for every row built in this call,
     # so it's set directly from the loop variable rather than round-tripped
@@ -739,17 +729,7 @@ def preprocess(
     physical_training_features = [
         f for f in cfg.training_features if not f.startswith("year_")
     ]
-    # derived features (modules/vbf_dnn_features.py) are built after loading, from their inputs
-    extra_features = [f for f in physical_training_features if is_extra_feature(f)]
-    if extra_features and include_variations:
-        raise NotImplementedError(
-            f"Derived features {extra_features} are nominal-only in preprocessing; "
-            "--include-systematic-variations does not build their shifted columns."
-        )
-    stored_features = [f for f in physical_training_features if f not in extra_features]
-    features2load = list(dict.fromkeys(
-        stored_features + nominal_input_columns(extra_features, years_list) + ["event", cfg.weight_col]
-    ))
+    features2load = physical_training_features + ["event", cfg.weight_col]
 
     logger.info("[preprocess] years: %s", years_list)
     logger.info("[preprocess] base_path: %s", base_path)
@@ -770,10 +750,6 @@ def preprocess(
     plans: List[VariationPlan] = []
 
     for year in years_list:
-        # per-year load list: jj_btag_* reads this year's b-score only (PNet 2022-23, UParT 2024-26)
-        year_load = list(dict.fromkeys(
-            stored_features + nominal_input_columns(extra_features, [year]) + ["event", cfg.weight_col]
-        ))
         for sub in ("compacted", "f1_0"):  # resolve_glob reads either
             check_dy_folder_names(Path(base_path) / year / sub)
         if cfg.jvm_event_veto:
@@ -790,9 +766,9 @@ def preprocess(
                 all_bkg_procs.append((group_name, p))
         # dy_VBF_filter in the training set -> stitch it with the other DY samples on gjj_mass
         stitch_dy = any(p.lower().startswith("dy_vbf_filter") for _, p in all_bkg_procs)
-        # without dy_VBF_filter files the other DY would still lose gjj > threshold: fail instead
+        # each stitched DY sample covers only its side of the gjj threshold: fail if any has no files
         for _, p in all_bkg_procs:
-            if stitch_dy and p.lower().startswith("dy_vbf_filter") and not resolve_glob(base_path, year, cfg.glob_template, p):
+            if stitch_dy and p.lower().startswith("dy") and not resolve_glob(base_path, year, cfg.glob_template, p):
                 raise FileNotFoundError(f"[year {year}] no files for {p}: DY gjj_mass stitching would drop phase space")
 
         logger.info("------------------------------------------------------------")
@@ -827,7 +803,7 @@ def preprocess(
                     len(extra_cols),
                 )
             events = dak.from_parquet(
-                files, columns=year_load + cfg.required_columns + extra_cols + jvm_cols(files[0], cfg)
+                files, columns=features2load + cfg.required_columns + extra_cols + jvm_cols(files[0], cfg)
             )
 
             # required columns check (best effort)
@@ -842,7 +818,7 @@ def preprocess(
 
             df = events_to_dataframe(
                 events=events,
-                keep_cols=year_load + cfg.required_columns + extra_cols,
+                keep_cols=features2load + cfg.required_columns + extra_cols,
                 cfg=cfg,
                 process=proc,
                 label_int=sig_label,
@@ -895,7 +871,7 @@ def preprocess(
                 )
                 events = dak.from_parquet(
                     files_chunk,
-                    columns=year_load + cfg.required_columns + extra_cols + stitch_cols + jvm_cols(files_chunk[0], cfg),
+                    columns=features2load + cfg.required_columns + extra_cols + stitch_cols + jvm_cols(files_chunk[0], cfg),
                 )
 
                 if cfg.required_columns:
@@ -909,7 +885,7 @@ def preprocess(
 
                 df = events_to_dataframe(
                     events=events,
-                    keep_cols=year_load + cfg.required_columns + extra_cols,
+                    keep_cols=features2load + cfg.required_columns + extra_cols,
                     cfg=cfg,
                     process=proc,
                     label_int=cfg.background_label,
@@ -933,15 +909,6 @@ def preprocess(
         raise KeyError(
             f"Weight column '{cfg.weight_col}' not found in merged dataframe."
         )
-
-    row_years = df_total.pop("_year").to_numpy()
-    if extra_features:
-        df_total = df_total.assign(**compute_extra_features(df_total, extra_features, "nominal", year=row_years))
-        logger.info("[preprocess] Built %d derived features: %s", len(extra_features), extra_features)
-    stored_extra = [f for f in physical_training_features if f in STORED_EXTRA]
-    if stored_extra:
-        # empty jet sets are None in stage-1; same fill as run_stage2_vbf.add_extra_features
-        df_total = df_total.assign(**fill_stored_extra(df_total, stored_extra))
 
     for f in cfg.training_features:
         if f not in df_total.columns:
