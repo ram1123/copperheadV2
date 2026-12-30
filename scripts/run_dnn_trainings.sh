@@ -29,8 +29,9 @@
 #   HPO_BACKEND=ray: HPO trials + the 4 final-training folds run in parallel on the AF Ray GPU cluster
 #   (MVA_training/VBF_run3/hpo_ray.py; RAY_MAX_WORKERS GPUs, default 15) instead of the local GPU;
 #   needs a session without a GPU. Same output files, so the OK check and stage-2 are unchanged.
-#   JVM_EVENT_VETO=1 (jet-veto-map event veto): models go to dnn/trained_models/<label>_JVMEventVeto/,
-#   which is also the label in the status log.
+#   DNN_SYST_AWARE=1 DNN_ADV_LAMBDA=<lambda>: systematic-aware DNN (docs/vbf_dnn_systematic_aware.md);
+#   models go to dnn/trained_models/<label>_SystAware/, which is also the label in the status log.
+#   JVM_EVENT_VETO=1 (jet-veto-map event veto) likewise adds _JVMEventVeto to that label.
 #
 # Example (full Run 3, one region, preprocessing on Dask Gateway, HPO+training on 15 Ray GPUs, detached):
 #   HPO_BACKEND=ray EXPECTED_H=6 bash .claude/skills/run-copperheadV2-develop/detach_job.sh dnn_ray_all \
@@ -74,7 +75,7 @@ hpo_label="${hpo_label:-v1_multifold_$(printf '%03d' "${trials}")Trials}"
 mkdir -p "$(dirname "${status}")"
 log_dir="$(dirname "${status}")"
 years_slug="${years//,/-}"
-dnn_sfx=""  # = common_workflow.sh's dnn_tag
+dnn_sfx=""; [[ "${DNN_SYST_AWARE:-0}" == "1" ]] && dnn_sfx="_SystAware"  # = common_workflow.sh's dnn_tag
 [[ "${JVM_EVENT_VETO:-0}" == "1" ]] && dnn_sfx+="_JVMEventVeto"
 
 unset MODEL_YEARS MODEL_LABEL DNN_MODEL_REGION TRAIN_LABEL JJ_COMBINE_REGIONS DUMP_SCORES ALLOW_DEFAULT_DNN_BINNING

@@ -126,8 +126,11 @@ except Exception:
     # trained) model than the years actually processed via -y; defaults to -y's years.
     dnn_model_years_csv="${MODEL_YEARS:-${dnn_years_csv}}"
     dnn_model_years_slug="${dnn_model_years_csv//,/-}"
-    # DNN dir name under dnn/trained_models
+    # DNN_SYST_AWARE=1: systematic-aware (adversarial) VBF DNN, docs/vbf_dnn_systematic_aware.md. Its
+    # variation-augmented fold parquets can't share the nominal ones' dir, so the DNN tag gets a suffix.
+    dnn_syst_aware="${DNN_SYST_AWARE:-0}"
     dnn_tag="${label}"
+    [[ "${dnn_syst_aware}" == "1" ]] && dnn_tag+="_SystAware"
     [[ "${jvm_event_veto}" == "1" ]] && dnn_tag+="_JVMEventVeto"
     dnn_base_dir="dnn/trained_models/${dnn_tag}/${dnn_model_years_slug}_${region}_${category}_${dnn_jj_eta_region}"
     dnn_hpo_dir="${dnn_base_dir}/hpo_optuna/${dnn_hpo_label}"
@@ -744,6 +747,19 @@ run_dnn_workflow_once() {
     if [[ "${jvm_event_veto}" == "1" ]]; then
         pre_cmd+=(--jvm-event-veto)
     fi
+    local -a adv_args=()
+    if [[ "${dnn_syst_aware}" == "1" ]]; then
+        pre_cmd+=(--include-systematic-variations --variation-set "${DNN_VARIATION_SET:-full}")
+        if [[ "${run_hpo}" == "1" || "${run_train}" == "1" ]]; then
+            # lambda=0 would silently train the nominal loss on the bigger inputs
+            [[ -n "${DNN_ADV_LAMBDA:-}" ]] || die "DNN_SYST_AWARE=1 needs DNN_ADV_LAMBDA (adversarial weight)"
+            adv_args=(--use_adversarial --adversarial-lambda "${DNN_ADV_LAMBDA}")
+            # DNN_ADV_EXTRA_ARGS: other adversarial_cli.py flags, e.g. "--adversarial-high-score-cut 2.0"
+            if [[ -n "${DNN_ADV_EXTRA_ARGS:-}" ]]; then
+                adv_args+=(${DNN_ADV_EXTRA_ARGS})
+            fi
+        fi
+    fi
     if [[ "${dask_gateway}" == "1" ]]; then
         pre_cmd+=(--use-dask-gateway)
         if [[ "${cluster_index}" != "0" ]]; then
@@ -758,6 +774,7 @@ run_dnn_workflow_once() {
         --out-dir "${dnn_hpo_dir}"
         --n-trials "${dnn_hpo_trials}"
         --folds "${dnn_hpo_folds}"
+        "${adv_args[@]}"
     )
     if [[ -n "${HPO_TIMEOUT_MIN:-}" ]]; then
         hpo_cmd+=(--timeout-min "${HPO_TIMEOUT_MIN}")
@@ -768,6 +785,7 @@ run_dnn_workflow_once() {
         --config "${dnn_config}"
         --data-dir "${dnn_base_dir}/"
         --out-dir "${dnn_base_dir}/${dnn_train_label}"
+        "${adv_args[@]}"
     )
 
     log "Running DNN workflow for years=${dnn_years_csv}"
@@ -776,6 +794,7 @@ run_dnn_workflow_once() {
     log "  DNN base dir: ${dnn_base_dir}"
     log "  DNN HPO dir: ${dnn_hpo_dir}"
     log "  DNN best json: ${dnn_best_json}"
+    log "  DNN systematic-aware: ${dnn_syst_aware}${adv_args[*]:+ (${adv_args[*]})}"
 
     # HPO_BACKEND=ray: HPO trials and the per-fold final trainings run in parallel on the AF Ray
     # GPU cluster (hpo_ray.py, same outputs); the submit blocks until the Ray job ends.
@@ -800,6 +819,7 @@ run_dnn_workflow_once() {
             --train-python "$(command -v python)"
             --max-workers "${RAY_MAX_WORKERS:-15}"
             --ram-per-worker-gb "${RAY_RAM_PER_WORKER_GB:-32}"
+            "${adv_args[@]}"
         )
         [[ "${run_preprocess}" == "1" ]] && run_cmd "${pre_cmd[@]}"
         run_cmd_timed "${ray_cmd[@]}"
