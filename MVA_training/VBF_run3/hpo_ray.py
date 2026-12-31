@@ -13,6 +13,10 @@ train_dnn.py --optuna-best-json, so stage-2 finds the models exactly as after ru
          trials once finished + running reaches that; two racing workers may add one extra).
          TPE runs with constant_liar=True so concurrent workers spread out.
   train  one GPU task per fold: train_dnn.py --folds <f> --optuna-best-json <out-dir>/optuna_best.json.
+         Each fold writes fold<f>/manifest.json; the driver merges them into <train-out-dir>/manifest.json.
+The job fails instead of holding GPUs forever: when trials run but none finishes for --stall-hours, when
+one fold trains longer than that, or when a task was restarted more than --max-restarts times. Waiting
+for a GPU does not count.
 Ray (global env) only schedules GPUs: every GPU task runs the training in a subprocess with
 --train-python, by default the repo's CVMFS pixi env (torch 2.5) that run_dnn.sh uses, so the
 saved torchscript loads in stage-2.
@@ -63,6 +67,7 @@ REPO = HERE.parents[1]
 JOURNAL_NAME = "optuna_journal.log"
 HEARTBEAT_ATTR = "ray_heartbeat"
 USAGE_DIR = "ray_usage"  # <out-dir>/ray_usage/<pod>.json, read by workflow/af_usage.py
+TICK_S = 60.0  # driver progress check
 LOG_DRAIN_S = 30.0  # wait for the last log lines after the job ends
 FINISHED_STATES = ("COMPLETE", "PRUNED")
 DEFAULT_TRAIN_PYTHON = (
@@ -97,6 +102,18 @@ def add_hpo_args(p: argparse.ArgumentParser) -> None:
         type=float,
         default=15.0,
         help="A RUNNING trial with no heartbeat for this long is marked FAIL (worker lost).",
+    )
+    p.add_argument(
+        "--stall-hours",
+        type=float,
+        default=6.0,
+        help="Fail if trials run but none finishes for this long, or if one fold trains longer.",
+    )
+    p.add_argument(
+        "--max-restarts",
+        type=int,
+        default=20,
+        help="Fail a GPU task after this many restarts (pod reclaimed or out of memory).",
     )
     p.add_argument("--stages", default="hpo", help="Comma list of hpo,train.")
     p.add_argument("--train-out-dir", default=None, help="train_dnn.py --out-dir (train stage).")
@@ -150,6 +167,8 @@ def _pass_through_args(args: argparse.Namespace) -> list:
         "--trials-per-gpu", str(args.trials_per_gpu),
         "--cpus-per-worker", str(args.cpus_per_worker),
         "--stale-min", str(args.stale_min),
+        "--stall-hours", str(args.stall_hours),
+        "--max-restarts", str(args.max_restarts),
         "--stages", args.stages,
         "--train-python", args.train_python,
     ]
@@ -498,8 +517,19 @@ def _report_usage(usage_dir: str, stop: threading.Event, period_s: float = 30.0,
         pass
 
 
-def run_on_gpu(cmd: list, usage_dir: str) -> None:
+def run_on_gpu(cmd: list, usage_dir: str, max_restarts: int, timeout_s: float = None) -> None:
     """Ray task body: run one training command; Ray has already pinned the GPU and thread count."""
+    import ray
+
+    # Counted here, not with max_retries: Ray's out-of-memory retries have a separate, unlimited count.
+    # The task id stays the same over restarts; the file is only left behind when the worker is killed.
+    starts = Path(usage_dir) / f"{ray.get_runtime_context().get_task_id()}.starts"
+    starts.parent.mkdir(parents=True, exist_ok=True)
+    with open(starts, "a") as f:
+        f.write("x")
+    restarts = starts.stat().st_size - 1
+    if restarts > max_restarts:
+        raise RuntimeError(f"task lost its worker {restarts} times (pod reclaimed or out of memory), giving up")
     env = dict(os.environ)
     # Only the repo, never the global env's site-packages, on the training interpreter's path.
     env["PYTHONPATH"] = str(REPO)
@@ -508,9 +538,10 @@ def run_on_gpu(cmd: list, usage_dir: str) -> None:
     stop = threading.Event()
     threading.Thread(target=_report_usage, args=(usage_dir, stop), daemon=True).start()
     try:
-        subprocess.run(cmd, check=True, env=env, cwd=str(REPO))
+        subprocess.run(cmd, check=True, env=env, cwd=str(REPO), timeout=timeout_s)
     finally:
         stop.set()
+        starts.unlink(missing_ok=True)
 
 
 def _reap_stale_trials(study, storage, stale_s: float) -> int:
@@ -535,7 +566,7 @@ def _wait_all(ray, refs: list, what: str, on_tick=None, finished=None) -> list:
     errors = []
     pending = list(refs)
     while pending:
-        done, pending = ray.wait(pending, num_returns=1, timeout=60.0)
+        done, pending = ray.wait(pending, num_returns=1, timeout=TICK_S)
         for ref in done:
             try:
                 ray.get(ref)
@@ -551,6 +582,23 @@ def _wait_all(ray, refs: list, what: str, on_tick=None, finished=None) -> list:
             print(f"[driver] {what}: target reached, cancelled {len(pending)} idle/queued task(s)", flush=True)
             break
     return errors
+
+
+class _StallGuard:
+    """Raises when trials have been running for limit_s in total since the last one finished."""
+
+    def __init__(self, limit_s: float):
+        self.limit_s, self.n_done, self.stalled_s, self.t = limit_s, None, 0.0, time.monotonic()
+
+    def check(self, n_done: int, n_running: int) -> None:
+        now = time.monotonic()
+        if n_done != self.n_done:
+            self.n_done, self.stalled_s = n_done, 0.0
+        elif n_running:  # nothing running = waiting for a GPU, which may take long
+            self.stalled_s += now - self.t
+        self.t = now
+        if self.stalled_s > self.limit_s:
+            raise SystemExit(f"[driver] stalled: no trial finished in {self.stalled_s / 3600:.1f} h of running")
 
 
 def run_hpo(args: argparse.Namespace, ray, gpu_task, n_gpus: int) -> None:
@@ -583,7 +631,9 @@ def run_hpo(args: argparse.Namespace, ray, gpu_task, n_gpus: int) -> None:
     for i in range(n_workers):
         cmd = [args.train_python, str(HERE / "hpo_ray.py"), "worker", *_pass_through_args(args),
                "--worker-idx", str(i), "--target-finished", str(target)]
-        refs.append(task.remote(cmd, str(out_dir / USAGE_DIR)))
+        refs.append(task.remote(cmd, str(out_dir / USAGE_DIR), int(args.max_restarts)))
+
+    guard = _StallGuard(3600.0 * float(args.stall_hours))
 
     def _tick(n_pending: int) -> None:
         n_reaped = _reap_stale_trials(study, storage, 60.0 * float(args.stale_min))
@@ -592,6 +642,7 @@ def run_hpo(args: argparse.Namespace, ray, gpu_task, n_gpus: int) -> None:
         n_running = len(study.get_trials(deepcopy=False, states=(optuna.trial.TrialState.RUNNING,)))
         print(f"[driver] hpo: {_n_finished(study)}/{target} trials finished, {n_running} running, "
               f"{n_pending} workers alive", flush=True)
+        guard.check(_n_finished(study), n_running)
 
     def _target_met() -> bool:
         return _n_finished(study) >= target and _n_running(study) == 0
@@ -602,8 +653,25 @@ def run_hpo(args: argparse.Namespace, ray, gpu_task, n_gpus: int) -> None:
         raise SystemExit("[driver] no finished trials")
     summarize_study(study, out_dir, args.seed)
     print(f"[driver] hpo: best value {study.best_value:.6f} (trial {study.best_trial.number})", flush=True)
-    if errors:
+    if errors and _n_finished(study) < target:
         raise SystemExit(f"[driver] {len(errors)} hpo worker(s) failed; summary written anyway")
+    if errors:
+        print(f"[driver] WARNING: {len(errors)} hpo worker(s) failed, but the trial target was reached", flush=True)
+
+
+def merge_manifests(train_out: Path, n_folds: int) -> None:
+    """<train_out>/manifest.json from the fold<f>/manifest.json: fold 0's, plus every fold's run record."""
+    folds = [json.loads((train_out / f"fold{f}" / "manifest.json").read_text()) for f in range(n_folds)]
+    m = dict(folds[0])
+    # Only run and cv may differ; anything else means the config or code changed between the folds.
+    differ = [k for k in m if k not in ("run", "cv") and any(x.get(k) != m[k] for x in folds)]
+    if differ:
+        print(f"[driver] WARNING: folds disagree on {differ}; see fold*/manifest.json", flush=True)
+    m["cv"] = {**m["cv"], "folds_run": "all", "parallel_folds_on_ray": True, "folds_disagree_on": differ}
+    m["run"] = {f"fold{f}": x["run"] for f, x in enumerate(folds)}
+    tmp = train_out / "manifest.json.tmp"
+    tmp.write_text(json.dumps(m, indent=2))
+    os.replace(tmp, train_out / "manifest.json")
 
 
 def run_train(args: argparse.Namespace, ray, gpu_task) -> None:
@@ -621,25 +689,18 @@ def run_train(args: argparse.Namespace, ray, gpu_task) -> None:
     for f in range(n_folds):
         cmd = [args.train_python, str(HERE / "train_dnn.py"), "--config", args.config, "--data-dir",
                args.data_dir + "/", "--out-dir", str(train_out), "--folds", str(f),
-               "--optuna-best-json", str(best_json)]
-        refs.append(task.remote(cmd, str(Path(args.out_dir) / USAGE_DIR)))
+               "--optuna-best-json", str(best_json), "--manifest", str(train_out / f"fold{f}" / "manifest.json")]
+        refs.append(task.remote(cmd, str(Path(args.out_dir) / USAGE_DIR), int(args.max_restarts),
+                                3600.0 * float(args.stall_hours)))
     errors = _wait_all(ray, refs, "train fold",
                        lambda n: print(f"[driver] train: {n_folds - n}/{n_folds} folds done", flush=True))
     if errors:
         raise SystemExit(f"[driver] {len(errors)} training fold(s) failed")
 
-    # Each fold process wrote manifest.json with only its own fold; record all of them.
-    manifest = train_out / "manifest.json"
-    if manifest.exists():
-        with open(manifest) as f:
-            m = json.load(f)
-        m.setdefault("cv", {})["folds_run"] = "all"
-        m["cv"]["parallel_folds_on_ray"] = True
-        with open(manifest, "w") as f:
-            json.dump(m, f, indent=2)
     missing = [f for f in range(n_folds) if not (train_out / f"fold{f}" / "best_torchscript.pt").exists()]
     if missing:
         raise SystemExit(f"[driver] train: no best_torchscript.pt for folds {missing}")
+    merge_manifests(train_out, n_folds)
     print("[driver] train: all folds done", flush=True)
 
 
@@ -649,7 +710,7 @@ def run(args: argparse.Namespace) -> None:
     stages = _stages(args)
     ray.init()
     n_gpus = int(os.environ.get("AF_MAX_WORKERS", "1"))
-    # max_retries=-1: a task whose pod is reclaimed restarts when a GPU frees up.
+    # max_retries=-1: a task whose pod is reclaimed restarts when a GPU frees up; run_on_gpu limits it.
     gpu_task = ray.remote(max_retries=-1)(run_on_gpu)
     if "hpo" in stages:
         run_hpo(args, ray, gpu_task, n_gpus)

@@ -112,6 +112,12 @@ The aggregate convenience targets are:
   binning into `configs/MVA/VBF/dnn_binning.yaml` (report in `validation/dnn_binning_scan/`). `stage2` then
   waits for the binning. `dnn_scoredump` refuses an existing dump directory: move it aside or change
   `save_postfix`. `dnn_binscan` refuses to replace a binning entry unless `FORCE_BINSCAN=1` is exported.
+  A region with an `OK` line in `logs/<run_tag>/dnn_status.log` is not trained again. The line also stores a hash
+  of the training YAML (`cfg=`): if the YAML has changed since, the rule stops instead of reusing the old model
+  (`workflow/dnn_config_check.py`; comments don't count, older lines without `cfg=` are accepted).
+  On Ray, the job fails if trials run but none finishes for 6 h, if one fold trains longer than 6 h, or if a
+  GPU task was restarted more than 20 times; waiting for a GPU does not count (`hpo_ray.py --stall-hours`,
+  `--max-restarts`).
 
 - `stage2`, `stage2_plot`, `stage3`
   Per-year stage-2 histograms (`-m 2`), stage-2 plots (`-m 2p`) and stage-3 datacards (`-m 3`). `stage2`

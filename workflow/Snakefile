@@ -1,5 +1,9 @@
 import os
+import sys
 from datetime import datetime
+
+sys.path.insert(0, workflow.basedir)
+from dnn_config_check import config_hash
 
 
 configfile: "workflow/config.yaml"
@@ -759,6 +763,8 @@ DNN_CHAIN_PARAMS = dict(
     model_files=dnn_model_files,
     syst_env=JVM_ENV,
 )
+# Also a param, so an edited DNN_CONFIG reruns the rules (which then stop) instead of passing on the old .done.
+DNN_CONFIG_HASH = config_hash(DNN_CONFIG) if DNN_CHAIN else ""
 
 
 def _dnn_region_prev(wc):
@@ -783,6 +789,7 @@ rule dnn_preprocess:
         config=DNN_CONFIG,
         status=LOGDIR + "/dnn_status.log",
         store=DNN_MODEL_STORE,
+        config_hash=DNN_CONFIG_HASH,
         gw=lambda wc: gw_flags(),
     resources:
         gateway=1,
@@ -797,10 +804,12 @@ rule dnn_preprocess:
             mkdir -p {params.store}/{params.tag} dnn/trained_models
             ln -sfn {params.store}/{params.tag} dnn/trained_models/{params.tag}
         fi
-        # Already trained: keep the scalers and tables that model was trained with
-        if grep -qF "] OK {params.tag} {params.region} y={params.years} h={params.hpo} " {params.status} 2>/dev/null; then
-            echo "already trained, see {params.status}" > {log}
-        else
+        # Already trained (0): keep the scalers and tables that model was trained with. 3 = not trained, else stop
+        rc=0
+        python3 workflow/dnn_config_check.py --config {params.config} --expect "{params.config_hash}" --status {params.status} \
+            --id "{params.tag} {params.region} y={params.years} h={params.hpo}" > {log} 2>&1 || rc=$?
+        if [[ "$rc" != 0 && "$rc" != 3 ]]; then cat {log} >&2; exit 1; fi
+        if [[ "$rc" == 3 ]]; then
             unset MODEL_YEARS MODEL_LABEL DNN_MODEL_REGION TRAIN_LABEL
             {params.syst_env}DNN_CONFIG={params.config} JJ_ETA_REGION={params.region} \
                 ./run_in_pixi.sh default bash run_analysis_pipeline.sh -m dnn_pre {params.gw} \
@@ -826,6 +835,7 @@ rule dnn_region:
         config=DNN_CONFIG,
         status=LOGDIR + "/dnn_status.log",
         trials=DNN_TRIALS,
+        config_hash=DNN_CONFIG_HASH,
         backend_env=DNN_HPO_BACKEND_ENV,
         # run_analysis_pipeline.sh log names have 1 s resolution: don't start the regions together
         stagger=lambda wc: 10 * STAGE23_JJ_TAGS.index(wc.jjtag) if wc.jjtag in STAGE23_JJ_TAGS else 0,
@@ -843,8 +853,13 @@ rule dnn_region:
         # Snakemake empties {log} at every start; the training log is kept and appended to
         train_log="{params.logdir}/dnn_{params.tag}__{params.region}.log"
         echo "training log: $train_log" > {log}
-        # Already trained: don't retrain when only the .done marker is missing or outdated (it would add HPO trials)
-        if ! grep -qF "] OK $id " {params.status} 2>/dev/null; then
+        # Already trained (0): don't retrain when only the .done marker is missing or outdated (it would add
+        # HPO trials). 3 = not trained, anything else (e.g. trained with another config) stops here
+        rc=0
+        python3 workflow/dnn_config_check.py --config {params.config} --expect "{params.config_hash}" \
+            --status {params.status} --id "$id" >> {log} 2>&1 || rc=$?
+        if [[ "$rc" != 0 && "$rc" != 3 ]]; then cat {log} >&2; exit 1; fi
+        if [[ "$rc" == 3 ]]; then
             t0=$(date +%s)
             note START
             echo "===== $(date -u '+%F %T') START $id" >> "$train_log"
@@ -858,7 +873,7 @@ rule dnn_region:
             for f in {params.model_files}; do
                 [[ -f "$f" ]] || {{ echo "[ERROR] missing $f" | tee -a "$train_log" >> {log}; ok=0; }}
             done
-            wall=" wall=$(( $(date +%s) - t0 ))s"
+            wall=" wall=$(( $(date +%s) - t0 ))s cfg={params.config_hash}"
             if [[ "$ok" == 0 ]]; then note FAIL "$wall"; exit 1; fi
             note OK "$wall"
         fi
