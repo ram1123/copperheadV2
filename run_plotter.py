@@ -101,7 +101,7 @@ njets_options = ["inclusive", "0", "1", "2"]
 # background/signal/data shorthand lists match validation_plotter_unified.py's
 # own CLI defaults -- run_plotter.py never overrode these via subprocess flags.
 BACKGROUND_SAMPLES = ["EWK", "VV", "TOP", "DY"]
-SIG_SAMPLES = ["VBF", "ggH"]
+SIG_SAMPLES = ["VBF", "ggH", "VH+ttH"]
 DATA_SAMPLES = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"]
 
 STATUS = "Preliminary"
