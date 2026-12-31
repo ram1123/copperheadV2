@@ -84,6 +84,7 @@ Env vars:
   dnn* modes:
   HPO_BACKEND=ray   HPO and final trainings on the AF Ray GPU cluster (MVA_training/VBF_run3/hpo_ray.py)
   RAY_RAM_PER_WORKER_GB  Ray GPU-worker RAM for HPO_BACKEND=ray (default 32)
+  RAY_CPUS_PER_WORKER    Ray GPU-worker CPUs for HPO_BACKEND=ray (default 8; 4 + 16 GB RAM gets more GPUs)
 
   pu_dnn_train mode (all optional, sensible defaults shown):
   PU_DNN_DY_GLOB       Compacted sample-name glob for the HS-jet proxy (default: dyTo2Mu_M-50_aMCatNLO)

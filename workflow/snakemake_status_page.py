@@ -29,6 +29,7 @@ How to run (repo root; stdlib only, global env interpreter, no pixi/proxy needed
     /work/pixi/global/.pixi/envs/default/bin/python workflow/snakemake_status_page.py [--ensure | --loop 15 | (once)]
   Page: https://cms.geddes.rcac.purdue.edu/user/<you>/proxy/8765/snakemake/ (JupyterHub login protects it)
   The header also links each running Dask Gateway cluster's dashboard (dask_gateway from the global env).
+  The "My resources" card (GPUs, CPU, memory, now and over time) comes from workflow/af_usage.py.
 
 Example (start page + server by hand and print the link; what onstart does):
     /work/pixi/global/.pixi/envs/default/bin/python workflow/snakemake_status_page.py --ensure
@@ -50,6 +51,7 @@ from zoneinfo import ZoneInfo
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "workflow"))
+from af_usage import Usage  # noqa: E402
 from summary_table import CHAIN_STEPS, GLOBAL_STEPS, PATTERNS, YEAR_STEPS, ordered_regions, short_region, year_key  # noqa: E402
 
 LOG_DIR = REPO / ".snakemake" / "log"
@@ -228,7 +230,7 @@ DNN_STATUS_RE = re.compile(r"^\[([^\]]+)\] (START|OK|FAIL) (\S+) (\S+) y=(\S+) h
 
 def dnn_progress(cfg, live_regions=frozenset()):
     """Per jj region of a dnn_chain run: HPO trials from the optuna journal, trained folds, and the
-    START/OK/FAIL lines of run_dnn_trainings.sh's status log. A START whose region has no running
+    START/OK/FAIL lines of rule dnn_region's status log. A START whose region has no running
     dnn_region job in this run is a killed run's leftover (it never wrote OK/FAIL): STOPPED."""
     if not cfg.get("dnn_chain"):
         return []
@@ -1268,9 +1270,11 @@ def main():
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     write_atomic(OUT_DIR / "index.html", (REPO / "workflow" / "snakemake_status_page.html").read_text())
+    usage = Usage(OUT_DIR)
     idle_since = time.time()
     while True:
         data = collect(args.max_runs, args.days)
+        data["usage"] = usage.update()
         write_atomic(OUT_DIR / "status.json", json.dumps(data, separators=(",", ":")))
         if data["n_running"]:
             idle_since = time.time()

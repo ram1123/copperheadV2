@@ -2142,6 +2142,7 @@ def build_argparser() -> argparse.ArgumentParser:
     p.add_argument("--data-dir", required=True, help="Directory with data_df_train_i.parquet etc.")
     p.add_argument("--out-dir", required=True, help="Output directory for trained_models/<tag>/<year_region_cat> (or any).")
     p.add_argument("--folds", default=None, help="Comma list of folds to train (e.g. 0,1,2,3). Default: all.")
+    p.add_argument("--manifest", default=None, help="Manifest path. Default: <out-dir>/manifest.json.")
     p.add_argument("--optuna-best-json",default=None,help="Path to optuna_best.json (will override config hyperparameters).")
     p.add_argument("--log-level", default="INFO", help="Logging level (INFO/DEBUG/...)")
     p.add_argument(
@@ -2453,7 +2454,7 @@ def main() -> None:
         },
     }
 
-    with open(Path(args.out_dir) / "manifest.json", "w") as f:
+    with open(args.manifest or Path(args.out_dir) / "manifest.json", "w") as f:
         json.dump(manifest, f, indent=2)
 
     logger.info("Done. Success.")

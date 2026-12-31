@@ -1,0 +1,129 @@
+# Label -> changed paths, read by .github/workflows/labeler.yml from the main branch.
+
+VBF:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "MVA_training/VBF_run3/**"
+          - "MVA_training/VBF_run2_legacy/**"
+          - "configs/MVA/VBF/**"
+          - "configs/dnn_run*_vbf*.yaml"
+          - "stage2/VBF/**"
+          - "stage3/VBF/**"
+          - "run_stage2_vbf.py"
+          - "run_stage3_vbf.py"
+          - "stage3/make_templates.py"
+          - "stage3/make_datacards.py"
+          - "run_stats_pipeline_VBF.sh"
+
+ggh:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "MVA_training/ggH_BDT" # submodule: a bump shows up as this bare path
+          - "MVA_training/ggH_BDT/**"
+          - "stage2/ggH/**"
+          - "stage2/ggH_datacard/**"
+          - "run_stage2.py"
+          - "stage2_sh.sh"
+          - "run_stage3.py"
+
+MVA:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "MVA_training/**"
+          - "configs/MVA/**"
+
+stage2_VBF:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "run_stage2_vbf.py"
+          - "stage2/VBF/**"
+
+stage2_ggH:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "run_stage2.py"
+          - "stage2_sh.sh"
+          - "stage2/ggH/**"
+          - "stage2/ggH_datacard/**"
+
+stage3_VBF:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "run_stage3_vbf.py"
+          - "stage3/VBF/**"
+          - "stage3/make_templates.py"
+          - "stage3/make_datacards.py"
+          - "stage3/edit_datacard4DY_matchedJets.py"
+
+stage3_ggH:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "run_stage3.py"
+          - "run_stage3_ucsd.py"
+          - "run_stage3_validation.py"
+          - "stage3/bkg_datacards_template/**"
+
+# Only the scripts that run Combine. The Combine functions in common_workflow.sh get "workflow",
+# because that file drives every stage.
+combine:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "run_stats_pipeline_VBF.sh"
+          - "scripts/produce_combine_cards.sh"
+          - "scripts/produce_significance.sh"
+          - "scripts/produce_postFitPlot.sh"
+          - "scripts/get_significance.sh"
+          - "scripts/get_impactPlots.sh"
+
+workflow:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "workflow/**"
+          - "common_workflow.sh"
+          - "run_analysis_pipeline.sh"
+
+corrections:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "src/corrections/**"
+          - "data/**"
+
+samples:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "configs/datasets/**"
+          - "configs/samples/**"
+          - "prestage_output/**"
+
+environment:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "pixi.toml"
+          - "pixi.lock"
+
+stage1:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "run_stage1.py"
+          - "src/**"
+
+configs:
+  - changed-files:
+      - any-glob-to-any-file: "configs/**"
+
+plotting:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "plotter/**"
+          - "run_plotter*.py"
+
+documentation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "docs/**"
+          - "README.md"
+          - "mkdocs.yml"
+
+CI:
+  - changed-files:
+      - any-glob-to-any-file: ".github/**"

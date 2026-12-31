@@ -20,6 +20,8 @@ Open it in a browser that is logged into the AF JupyterHub (the proxy uses the h
 - **Headline**: "Running …", "Everything ran" or "Stopped before everything ran", with progress per pipeline step.
 - **Needs attention**: only shown when there is a real problem (failed samples by error type, stalled log,
   lost cluster, expiring proxy). While a run is live, failures from earlier runs are "will be retried", not problems.
+- **My resources**: GPUs, CPU cores and memory your session, Ray job and Dask workers use and reserve,
+  with charts of the last 1 / 6 / 24 h. See [below](#my-resources).
 - **Stage-1 samples**: one row per year, one square per sample; hover a square for its events, time and tries,
   click a year for the table read from `<stage1_output>/<year>/_status/job_status.jsonl`.
 - **Results** (significance, limits, scans, impacts), once the run has statistics jobs.
@@ -39,6 +41,24 @@ from the run's command line, which the generator records in `validation/job_stat
 while the run is alive; for a run it never saw, they come from `workflow/config.yaml` and the card says so.
 
 The link at the top right opens the dashboard of each running Dask Gateway cluster (looked up every 60 s).
+
+### My resources
+
+`workflow/af_usage.py` samples every 15 s and keeps one row per minute for 7 days in
+`validation/job_status/snakemake/usage.jsonl`. It only records while the page generator runs; pauses and
+unknown values are gaps in the chart.
+
+Solid lines are what is really used, dashed lines what is reserved:
+
+- **This session**: cores used and memory without file cache of the whole AF session (not only snakemake), against
+  the cores and memory chosen at session start.
+- **Ray job**: GPUs in use come from the job log of `hpo_ray.py`, about a minute late. Each GPU pod writes its cores,
+  memory, GPU memory and GPU load to `<HPO dir>/ray_usage/<pod>.json` every 30 s; the page adds them up once every
+  GPU in use has reported. A100 slices (MIG) do not report GPU load, whole GPUs (T4) do. Jobs started before this
+  was added, and Ray jobs other than `hpo_ray.py`, show only what is reserved or "not reported".
+- **Dask workers**: cores and memory of the connected Gateway workers, from the scheduler. Hidden without workers.
+
+Print one sample: `/work/pixi/global/.pixi/envs/default/bin/python workflow/af_usage.py --out /tmp/af_usage_test`
 
 Start it by hand (e.g. to look at finished runs, or after the pod restarted), from the repo root:
 

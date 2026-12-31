@@ -106,6 +106,19 @@ The aggregate convenience targets are:
   `dnn_years` together (default: `years`), so these rules have no `{year}` wildcard. `dnn_pre` depends on
   `stage1Compact` for every year in `dnn_years`.
 
+- `dnn_preprocess`, `dnn_region`, `dnn_scoredump`, `dnn_binscan` (with `dnn_chain: true`, one job per `jj_eta_regions` entry)
+  Make the region's fold tables on Dask Gateway (`use_gateway`), run its HPO and final trainings (on Ray with
+  `dnn_hpo_backend: ray`), dump its nominal stage-2 scores under `<save_postfix>_ScoreDump`, and scan its
+  binning into `configs/MVA/VBF/dnn_binning.yaml` (report in `validation/dnn_binning_scan/`). `stage2` then
+  waits for the binning. `dnn_scoredump` refuses an existing dump directory: move it aside or change
+  `save_postfix`. `dnn_binscan` refuses to replace a binning entry unless `FORCE_BINSCAN=1` is exported.
+  A region with an `OK` line in `logs/<run_tag>/dnn_status.log` is not trained again. The line also stores a hash
+  of the training YAML (`cfg=`): if the YAML has changed since, the rule stops instead of reusing the old model
+  (`workflow/dnn_config_check.py`; comments don't count, older lines without `cfg=` are accepted).
+  On Ray, the job fails if trials run but none finishes for 6 h, if one fold trains longer than 6 h, or if a
+  GPU task was restarted more than 20 times; waiting for a GPU does not count (`hpo_ray.py --stall-hours`,
+  `--max-restarts`).
+
 - `stage2`, `stage2_plot`, `stage3`
   Per-year stage-2 histograms (`-m 2`), stage-2 plots (`-m 2p`) and stage-3 datacards (`-m 3`). `stage2`
   depends on `stage1Compact` for its year and on `dnn_train`, because it evaluates the VBF DNN.
@@ -132,8 +145,6 @@ The aggregate convenience targets are:
   the log, to review before trusting a fit: `missing Up/Down`, `up==down!=nominal` (a variation
   whose effect does not depend on its direction -- usually a bug, see
   [known issues](known_issues.md)), `same-sign shift`, and a yield shift above 50%.
-  [run_jj_region_scan.sh](../scripts/run_jj_region_scan.sh) runs the same check as its `validate`
-  step, always after stage-3 and before the stats step.
 
 - `summary`
   Prints the SUCCESS/FAILED counts from `logs/<run_tag>/failed_jobs.log` and fails if any job failed.
@@ -180,6 +191,13 @@ VBF DNN:
 
 - `dnn_config`, `dnn_years`, `dnn_jj_eta_region` -- VBF DNN training config, the years it is trained on,
   and an optional `JJ_ETA_REGION` override.
+- `dnn_chain`, `dnn_hpo_trials` -- per-region DNN chain (see `dnn_region` above) and its number of HPO trials
+  (default 50), which also sets the HPO label `v1_multifold_<trials>Trials`. Needs `dnn_model_label: ""`.
+- `dnn_hpo_backend: ray` -- HPO and final trainings on the AF Ray GPU cluster (session without a GPU), with up to
+  `dnn_ray_max_workers` (15) workers of `dnn_ray_cpus_per_worker` (8) CPUs and `dnn_ray_ram_per_worker_gb` (32) GB;
+  4 CPUs + 16 GB gets more GPUs.
+- `dnn_use_existing_models` -- with `dnn_chain`, skip training: `dnn_scoredump` uses the models already in
+  `dnn/trained_models/<label>/`, e.g. to scan the binning only by requesting `state/<run_tag>/dnn_binscan_<region>.done`.
 - `dnn_model_label` -- load the stage-2 VBF DNN from `dnn/trained_models/<dnn_model_label>/` instead of
   this `run_tag`'s label (passed to the pipeline as `MODEL_LABEL`). Training output is unaffected.
 - `dnn_model_years` -- years part of the model directory name to load (passed as `MODEL_YEARS`), e.g. all

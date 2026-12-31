@@ -13,11 +13,13 @@
   --bg: #f5f6f7; --card: #ffffff; --fg: #191919; --muted: #666666; --line: #e3e5e8; --track: #eceef0;
   --ok: #0aac23; --run: #2f6fde; --fail: #dc3c3d; --warn: #fbb315; --pend: #d3d7dc; --none: #eceef0;
   --oktext: #006c10; --failtext: #b3261e; --warntext: #8a5a00;
+  --session: #257de0; --ray: #f47230; --dask: #00b894;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #101112; --card: #191919; --fg: #efefef; --muted: #9c9c9c; --line: #2e3033; --track: #2a2c2f;
     --run: #5b93f5; --pend: #44484d; --none: #2a2c2f; --oktext: #53c556; --failtext: #ff8a80; --warntext: #fbb315;
+    --session: #338ced; --ray: #e76624; --dask: #00a888;
   }
 }
 * { box-sizing: border-box; }
@@ -99,12 +101,23 @@ code { font-size: 12px; word-break: break-all; }
 .plots { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 12px; margin: 6px 0 14px; }
 .plot { border: 1px solid var(--line); border-radius: 6px; padding: 8px; } .plot img { width: 100%; height: auto; display: block; background: #fff; }
 .plot iframe { width: 100%; height: 560px; border: 0; background: #fff; } .plot .ph { height: 120px; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+/* my resources */
+.uhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; } .uhead h2 { margin: 0; flex: 1; }
+.uhead .filters { margin: 0; }
+.charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 14px 20px; }
+.ugroup { margin: 18px 0 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+.unum { font-size: 20px; font-weight: 650; line-height: 1.3; } .unum small { font-size: 13px; font-weight: 400; color: var(--muted); }
+.unote { font-size: 12px; color: var(--muted); min-height: 18px; }
+.charts h3 { margin: 0; font-weight: 500; color: var(--muted); } .charts svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.charts svg text { font-size: 12.5px; fill: var(--muted); }
+.key { width: 18px; border-top: 2px solid var(--muted); display: inline-block; } .key.res { border-top-style: dashed; opacity: .7; }
 </style>
 </head>
 <body>
 <main>
   <div class="topbar" id="top">loading…</div>
   <div id="main"></div>
+  <div id="usage"></div>
   <div id="stats"></div>
   <div id="more"></div>
 </main>
@@ -154,7 +167,7 @@ function legend() {
 
 // Pipeline steps, in order: [title, rules].
 const PHASES = [["Stage-1", ["stage1"]], ["Compact", ["stage1Compact"]], ["Control plots", ["plots"]],
-  ["DNN training", ["dnn_region", "dnn_pre", "dnn_hpo", "dnn_train", "pu_dnn_train"]], ["DNN scores + bins", ["dnn_scoredump", "dnn_binscan"]],
+  ["DNN training", ["dnn_preprocess", "dnn_region", "dnn_pre", "dnn_hpo", "dnn_train", "pu_dnn_train"]], ["DNN scores + bins", ["dnn_scoredump", "dnn_binscan"]],
   ["Stage-2", ["stage2", "stage2_plot", "stage2_plot_run3"]], ["Stage-3", ["stage3", "stage3_validate"]],
   ["Statistics", ["stats", "stats_jj_combined", "impacts", "lhscan", "impacts_jj_combined", "lhscan_jj_combined"]]];
 
@@ -321,6 +334,7 @@ document.addEventListener("click", e => {
   const t = s => e.target.closest(s);
   let x;
   if ((x = t(".runrow")) || (x = t("a.runlink"))) { selected = x.dataset.run; render(); }
+  else if (x = t("#urange button")) { uRange = +x.dataset.h; renderUsage(); }
   else if (x = t("#jobfilters button")) { filter = x.dataset.f; render(); }
   else if (x = t(".year .filters button")) { s1Filter[x.dataset.d] = x.dataset.f; render(); }
   else if (x = t("tr.job")) { const id = +x.dataset.j; openJobs.has(id) ? openJobs.delete(id) : openJobs.add(id); render(); }
@@ -331,11 +345,95 @@ document.addEventListener("input", e => {
 });
 document.addEventListener("mousemove", e => {
   const x = e.target.closest && e.target.closest("[data-tip]"), tip = $("tip");
+  const chart = e.target.closest && e.target.closest("svg.uchart");
+  hoverCharts(chart, e);
+  if (chart) return;
   if (!x || !x.dataset.tip) { tip.style.display = "none"; return; }
   tip.textContent = x.dataset.tip; tip.style.display = "block";
   tip.style.left = Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8) + "px";
   tip.style.top = (e.clientY + 16 + tip.offsetHeight > innerHeight ? e.clientY - tip.offsetHeight - 10 : e.clientY + 16) + "px";
 });
+
+// --- My resources: used (solid) vs reserved (dashed) per source, from usage.json (a row per minute) ---
+let usage = null, uRange = 1, uDrawn = {};
+// [title, unit, smallest y range, used key, reserved key]; keys starting with "=" are constants of u.reserved
+const U_GROUPS = [
+  ["ray", "Ray job", [["GPUs in use", "", 4, "gpu", null], ["GPU load", "%", 100, "gpu_load", null], ["GPU memory", "GB", 4, "gpu_mem", "gpu_mem_total"],
+    ["CPU cores", "cores", 4, "cpu_ray_used", "cpu_ray"], ["Memory", "GB", 16, "mem_ray_used", "mem_ray"]]],
+  ["session", "This session", [["CPU cores", "cores", 4, "cpu_session", "=cpu"], ["Memory", "GB", 16, "mem_session", "=mem"]]],
+  ["dask", "Dask workers", [["CPU cores", "cores", 4, "cpu_dask_used", "cpu_dask"], ["Memory", "GB", 16, "mem_dask_used", "mem_dask"]]]];
+const uVal = v => v == null ? "–" : String(v >= 10 || Number.isInteger(v) ? Math.round(v) : v.toFixed(1));
+const uClock = t => new Date(t * 1000).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hour12: false });
+const uGet = (r, k) => !k ? null : k[0] === "=" ? data.usage.reserved[k.slice(1)] : r[k] ?? null;
+const uPct = (a, b) => a == null || !b ? "" : ` (${Math.round(100 * a / b)}%)`;
+function niceMax(v) { const p = 10 ** Math.floor(Math.log10(v)); return [1, 2, 4, 5, 8, 10].map(k => k * p).find(k => k >= v); }
+
+function usageRows() {
+  const rows = usage ? usage.rows.map(a => Object.fromEntries(usage.keys.map((k, i) => [k, a[i]]))) : [], now = data.usage.now;
+  if (!rows.length || now.t > rows[rows.length - 1].t) rows.push(now);
+  return rows.filter(x => x.t >= now.t - uRange * 3600);
+}
+function usageChart(id, col, [title, unit, min, used, res], rows, t1, note) {
+  const W = 300, H = 140, L = 32, R = 8, T = 8, B = 20, t0 = t1 - uRange * 3600, last = rows[rows.length - 1];
+  const max = niceMax(Math.max(min, ...rows.flatMap(r => [uGet(r, used) || 0, uGet(r, res) || 0])));
+  const X = t => L + (t - t0) / (t1 - t0) * (W - L - R), Y = v => H - B - v / max * (H - T - B);
+  const ticks = [0, max / 4, max / 2, 3 * max / 4, max].filter(Number.isInteger);
+  const line = (k, attrs) => {
+    let d = "", prev = null;
+    for (const r of rows) {  // unknown values and pauses of the page generator are gaps, not zeros
+      const v = uGet(r, k);
+      if (v == null) { prev = null; continue; }
+      d += `${prev && r.t - prev.t < 200 ? "L" : "M"}${X(r.t).toFixed(1)} ${Y(v).toFixed(1)}`;
+      prev = r;
+    }
+    return d ? `<path d="${d}" fill="none" stroke="var(--${col})" stroke-width="2" stroke-linejoin="round" ${attrs}/>` : "";
+  };
+  const u = uGet(last, used), rv = uGet(last, res);
+  const num = unit === "%" ? `${uVal(u)}${u == null ? "" : "%"}` : `${uVal(u)} <small>${res && rv != null ? `of ${uVal(rv)} ` : ""}${u == null && rv == null ? "" : unit}${uPct(u, rv)}</small>`;
+  if (!rows.some(r => uGet(r, used) != null || uGet(r, res) != null)) return `<div><h3>${title}</h3><div class="unum">–</div><div class="unote">${note}</div></div>`;
+  uDrawn[id] = { rows, X, Y, col, unit, used, res, W, box: [T, H - B] };
+  return `<div><h3>${title}</h3><div class="unum">${num}</div><div class="unote">${note}</div>
+    <svg class="uchart" data-c="${id}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}, last ${uRange} h"><rect width="${W}" height="${H}" fill="transparent"/>
+    ${ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join("")}
+    ${[0, 0.5, 1].map(f => `<text x="${L + f * (W - L - R)}" y="${H - 4}" text-anchor="${["start", "middle", "end"][f * 2]}">${uClock(t0 + f * (t1 - t0))}</text>`).join("")}
+    ${line(res, 'stroke-dasharray="4 4" opacity="0.7"')}${line(used, 'stroke-linecap="round"')}
+    ${u == null ? "" : `<circle cx="${X(last.t).toFixed(1)}" cy="${Y(u).toFixed(1)}" r="4" fill="var(--${col})" stroke="var(--card)" stroke-width="2"/>`}<g class="cross"></g></svg></div>`;
+}
+function renderUsage() {
+  const el = $("usage"), u = data && data.usage;
+  if (!u) { el.innerHTML = ""; return; }
+  const jobs = u.jobs, rows = usageRows(), asked = jobs && jobs.reduce((a, j) => a + (j.asked || 0), 0);
+  const pods = (jobs || []).flatMap(j => j.pods || []), some = k => rows.some(r => r[k]);
+  const jobTxt = jobs == null ? "the Ray gateway did not answer" : !jobs.length ? "no job running" : jobs.map(j => `${j.stage || j.status.toLowerCase()}${j.asked ? `, asked for ${j.asked} GPUs` : ""}`).join("; ");
+  const inUse = u.now.gpu > 0;
+  const note = k => k === "gpu_load" ? (inUse && pods.some(p => p.mig) ? "A100 slices do not report load" : inUse && !pods.length ? "not reported by this job" : "")
+    : ["gpu_mem", "cpu_ray_used", "mem_ray_used"].includes(k) && inUse && u.now[k] == null ? (pods.length ? "waiting for every GPU pod to report" : "use not reported by this job") : "";
+  const show = { ray: (jobs && jobs.length) || some("gpu"), session: true, dask: some("cpu_dask") };
+  const groups = U_GROUPS.filter(([col]) => show[col]);
+  const cols = groups.flatMap(([, name, ps]) => ps.map(([t, unit, , a, b]) => [`${name}: ${t}`, a, b]));
+  const step = Math.max(1, Math.ceil(rows.length / 12));
+  const table = `<details data-k="utable" ${isOpen("utable")}><summary class="muted">Table (used / reserved)</summary><table><tr><th>time (ET)</th>${cols.map(([t]) => `<th>${t}</th>`).join("")}</tr>` +
+    rows.filter((_, i) => (rows.length - 1 - i) % step === 0).reverse().map(r => `<tr><td>${uClock(r.t)}</td>${cols.map(([, a, b]) => `<td class="num">${uVal(uGet(r, a))}${b ? ` / ${uVal(uGet(r, b))}` : ""}</td>`).join("")}</tr>`).join("") + "</table></details>";
+  el.innerHTML = `<div class="card"><div class="uhead"><h2>My resources</h2>
+      <div class="legend" style="margin:0"><span><span class="key"></span>used</span><span><span class="key res"></span>reserved</span></div>
+      <div class="filters" id="urange">${[1, 6, 24].map(h => `<button class="${h === uRange ? "sel" : ""}" data-h="${h}">${h} h</button>`).join("")}</div></div>` +
+    groups.map(([col, name, ps]) => `<div class="ugroup"><b>${name}</b>${col === "ray" ? ` <span class="muted">${esc(jobTxt)}</span>` : ""}</div>
+      <div class="charts">${ps.map((p, i) => usageChart(col + i, col, p, rows, u.now.t, note(p[3]))).join("")}</div>`).join("") +
+    `${show.ray ? "" : `<p class="muted">Ray: ${esc(jobTxt)}.</p>`}${show.dask ? "" : '<p class="muted">Dask: no workers in this time range.</p>'}${table}</div>`;
+}
+function hoverCharts(svg, e) {
+  document.querySelectorAll("svg.uchart .cross").forEach(g => g.innerHTML = "");
+  if (!svg) return;
+  const { rows, X, Y, col, unit, used, res, W, box } = uDrawn[svg.dataset.c], r0 = svg.getBoundingClientRect(), tip = $("tip");
+  const x = (e.clientX - r0.left) / r0.width * W, r = rows.reduce((a, b) => Math.abs(X(b.t) - x) < Math.abs(X(a.t) - x) ? b : a);
+  const a = uGet(r, used), b = uGet(r, res);
+  svg.querySelector(".cross").innerHTML = `<line x1="${X(r.t)}" x2="${X(r.t)}" y1="${box[0]}" y2="${box[1]}" stroke="var(--muted)"/>` +
+    [a, b].filter(v => v != null).map(v => `<circle cx="${X(r.t)}" cy="${Y(v)}" r="4" fill="var(--${col})" stroke="var(--card)" stroke-width="2"/>`).join("");
+  tip.textContent = `${uClock(r.t)} ET\nused: ${a == null ? "unknown" : `${uVal(a)} ${unit}${uPct(a, b)}`}${res ? `\nreserved: ${uVal(b)} ${unit}` : ""}`;
+  tip.style.display = "block";
+  tip.style.left = Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8) + "px";
+  tip.style.top = (e.clientY + 16 + tip.offsetHeight > innerHeight ? e.clientY - tip.offsetHeight - 10 : e.clientY + 16) + "px";
+}
 
 function failureSummary(list) {
   const bad = list.flatMap(s => s.chunks.filter(x => x.status === "failed" || x.status === "killed").map(x => ({ ...x, year: s.year })));
@@ -488,8 +586,10 @@ async function poll() {
     const res = await fetch("status.json?t=" + Date.now(), { cache: "no-store" });
     if (res.ok) {
       data = await res.json();
+      const hist = await fetch("usage.json?t=" + Date.now(), { cache: "no-store" }).catch(() => null);
+      if (hist && hist.ok) usage = await hist.json();
       const sel = window.getSelection && String(window.getSelection());
-      if (!sel) render();  // re-rendering would drop a selection (copying a path / error); next poll catches up
+      if (!sel) { render(); renderUsage(); }  // re-rendering would drop a selection (copying a path / error); next poll catches up
     }
   } catch (e) {
     $("top").textContent = "could not load status.json: " + e;

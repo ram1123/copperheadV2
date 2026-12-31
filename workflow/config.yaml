@@ -44,6 +44,7 @@ dnn_model_label: "Run3_nanoAODv12_FilterEvents_Aug30_tightPassLepVeto_OfficialRe
 
 # Optional: years slug of the model dir to load, e.g. the combined-year model
 # (dnn/trained_models/<label>/2022preEE-...-2026_h-peak_vbf_all). Empty = each stage2 job's own year.
+# Ignored with dnn_chain: true, which loads the dnn_years model it trained.
 dnn_model_years: ["2022preEE", "2022postEE", "2023", "2023BPix", "2024", "2025", "2026"]
 # dnn_model_years: []
 

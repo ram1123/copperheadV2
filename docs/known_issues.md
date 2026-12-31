@@ -162,10 +162,10 @@ need regenerating).
 
 ## VBF stage-3/stats problems found while running the jj-region scan (fixed 2026-10-04/05)
 
-Found while running `scripts/run_jj_region_scan.sh -o Oct04_2026_Syst` (label
+Found while running the per-region VBF chain with postfix `Oct04_2026_Syst` (label
 `Run3_nanoAODv15_FilterEvents_Sep22_tightPassLepVeto_OfficialRecomendation_Systematics_LumiSplit`).
 The template-level ones were caught by `scripts/plot_template_systematics.py`, now a mandatory
-gate after stage-3 (Snakemake `stage3_validate`, scan-script step `validate`). Open follow-ups
+gate after stage-3 (Snakemake `stage3_validate`). Open follow-ups
 are in `To-Do.md`.
 
 **1. One-sided shape nuisance breaks `text2workspace`.** `RuntimeError: Failed to find
@@ -263,7 +263,7 @@ region).
 **Symptom.** In the `dnn_region` HPO, every `batch_norm=True` trial failed with
 `ValueError: Expected more than 1 value per channel when training, got input size torch.Size([1, N])`.
 The Ray HPO workers died one after the other (`6 hpo worker(s) failed`, 15/50 trials) and
-`run_dnn_trainings.sh` logged FAIL. Seen for `Run3_nanoAODv15_FilterJets_Oct29_..._PUDNNTrain1Oct29_Syst_LumiSplit`
+`dnn_region` logged FAIL. Seen for `Run3_nanoAODv15_FilterJets_Oct29_..._PUDNNTrain1Oct29_Syst_LumiSplit`
 2024 `jj_one_fwd25_one_central`; it depends only on the data, when a fold's training size % batch_size == 1.
 
 **Fix.** `InMemoryBatchLoader.__iter__` (`MVA_training/VBF_run3/train_dnn.py`) skips a trailing 1-row

@@ -13,20 +13,20 @@ train_dnn.py --optuna-best-json, so stage-2 finds the models exactly as after ru
          trials once finished + running reaches that; two racing workers may add one extra).
          TPE runs with constant_liar=True so concurrent workers spread out.
   train  one GPU task per fold: train_dnn.py --folds <f> --optuna-best-json <out-dir>/optuna_best.json.
-  manifest  packed fixed-hyperparameter trainings: --manifest <json> lists units {name, config,
-         data_dir, out_dir, fold, seed[, epochs, config_name]} (scripts/make_newfeat_manifest.py;
-         units sharing an out_dir must share config/data_dir/seed). One GPU task per unit runs
-         train_dnn.py --folds <fold> --seed <seed> into a per-attempt <out_dir>/_staging_fold<fold>_<id>/
-         (the child dies with its Ray worker) and renames it to <out_dir>/fold<fold> with a unit.json
-         when done, so a resubmit skips finished units (same config/seed) and redoes the rest.
-         Per-unit OK/FAIL/SKIP lines go to <out-dir>/unit_status.log (--out-dir = study dir).
+         Each fold writes fold<f>/manifest.json; the driver merges them into <train-out-dir>/manifest.json.
+The job fails instead of holding GPUs forever: when trials run but none finishes for --stall-hours, when
+one fold trains longer than that, or when a task was restarted more than --max-restarts times. Waiting
+for a GPU does not count.
 Ray (global env) only schedules GPUs: every GPU task runs the training in a subprocess with
 --train-python, by default the repo's CVMFS pixi env (torch 2.5) that run_dnn.sh uses, so the
 saved torchscript loads in stage-2.
+Each GPU pod writes the cores, memory and GPU it really uses to <out-dir>/ray_usage/<pod>.json every
+30 s while a task runs (for the status page's used vs reserved charts).
 
 Sub-commands:
   submit  run in the AF session: submits "hpo_ray.py run ..." as a Ray job, then by default
-          follows its logs into <out-dir>/ray_job_<id>.log until it ends. Ctrl-C stops following,
+          follows its logs into <out-dir>/ray_job_<id>.log until it ends (job status polled every
+          60 s, so a silent log stream cannot hang it). Ctrl-C stops following,
           not the job; SIGTERM/SIGHUP (e.g. the snakemake run is killed) stops the job too.
           The job runs this repo in place from /work (git provenance as in a local
           run), so don't edit train_dnn.py / hpo_optuna.py while it runs.
@@ -46,19 +46,15 @@ Example (25 trials on up to 15 GPUs, then the 4 folds; dirs as run_analysis_pipe
       --config configs/dnn_run3_vbf.yaml --data-dir $D \
       --out-dir $D/hpo_optuna/v1_multifold_025Trials --folds 0,1,2,3 --n-trials 25 \
       --stages hpo,train --train-out-dir $D/trained_best_optuna_v1_multifold_025Trials --max-workers 15
-
-Example (packed manifest; --config/--data-dir are only checked, every unit carries its own):
-    S=validation/vbf_dnn_new_features/2024_Oct26_newfeat_v1/ray_step123
-    /work/pixi/global/.pixi/envs/default/bin/python MVA_training/VBF_run3/hpo_ray.py submit \
-      --stages manifest --manifest $S/manifest.json --out-dir $S \
-      --config configs/dnn_run3_vbf.yaml --data-dir <a unit's data_dir> --max-workers 20
 """
 import argparse
 import asyncio
+import functools
 import json
 import os
 import shlex
 import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -70,6 +66,9 @@ REPO = HERE.parents[1]
 
 JOURNAL_NAME = "optuna_journal.log"
 HEARTBEAT_ATTR = "ray_heartbeat"
+USAGE_DIR = "ray_usage"  # <out-dir>/ray_usage/<pod>.json, read by workflow/af_usage.py
+TICK_S = 60.0  # driver progress check
+LOG_DRAIN_S = 30.0  # wait for the last log lines after the job ends
 FINISHED_STATES = ("COMPLETE", "PRUNED")
 DEFAULT_TRAIN_PYTHON = (
     "/cvmfs/cms-af.opensciencegrid.org/paf/pixi/copperheadV2/.pixi/envs/default/bin/python"
@@ -104,9 +103,20 @@ def add_hpo_args(p: argparse.ArgumentParser) -> None:
         default=15.0,
         help="A RUNNING trial with no heartbeat for this long is marked FAIL (worker lost).",
     )
+    p.add_argument(
+        "--stall-hours",
+        type=float,
+        default=6.0,
+        help="Fail if trials run but none finishes for this long, or if one fold trains longer.",
+    )
+    p.add_argument(
+        "--max-restarts",
+        type=int,
+        default=20,
+        help="Fail a GPU task after this many restarts (pod reclaimed or out of memory).",
+    )
     p.add_argument("--stages", default="hpo", help="Comma list of hpo,train.")
     p.add_argument("--train-out-dir", default=None, help="train_dnn.py --out-dir (train stage).")
-    p.add_argument("--manifest", default=None, help="Unit list JSON (manifest stage).")
     p.add_argument(
         "--train-python",
         default=DEFAULT_TRAIN_PYTHON,
@@ -139,12 +149,10 @@ def build_argparser() -> argparse.ArgumentParser:
 
 def _stages(args: argparse.Namespace) -> set:
     stages = {s.strip() for s in args.stages.split(",") if s.strip()}
-    if not stages or stages - {"hpo", "train", "manifest"}:
-        raise SystemExit(f"--stages must be a comma list of hpo,train or manifest, got {args.stages!r}")
+    if not stages or stages - {"hpo", "train"}:
+        raise SystemExit(f"--stages must be a comma list of hpo,train, got {args.stages!r}")
     if "train" in stages and not args.train_out_dir:
         raise SystemExit("--stages train needs --train-out-dir")
-    if "manifest" in stages and (stages != {"manifest"} or not args.manifest):
-        raise SystemExit("--stages manifest runs alone and needs --manifest")
     return stages
 
 
@@ -159,6 +167,8 @@ def _pass_through_args(args: argparse.Namespace) -> list:
         "--trials-per-gpu", str(args.trials_per_gpu),
         "--cpus-per-worker", str(args.cpus_per_worker),
         "--stale-min", str(args.stale_min),
+        "--stall-hours", str(args.stall_hours),
+        "--max-restarts", str(args.max_restarts),
         "--stages", args.stages,
         "--train-python", args.train_python,
     ]
@@ -166,8 +176,6 @@ def _pass_through_args(args: argparse.Namespace) -> list:
         out += ["--folds", args.folds]
     if args.train_out_dir:
         out += ["--train-out-dir", args.train_out_dir]
-    if args.manifest:
-        out += ["--manifest", args.manifest]
     return out
 
 
@@ -231,13 +239,6 @@ def submit(args: argparse.Namespace) -> None:
         raise SystemExit(f"No fold parquets in {args.data_dir}; run preprocess_dnn.py first.")
     if stages == {"train"} and not (Path(args.out_dir) / "optuna_best.json").exists():
         raise SystemExit(f"--stages train without hpo needs {args.out_dir}/optuna_best.json")
-    if args.manifest:
-        args.manifest = _abs_on_cluster_storage(args.manifest, "--manifest")
-        for u in _load_manifest(args.manifest):
-            for key in ("config", "data_dir", "out_dir"):
-                _abs_on_cluster_storage(u[key], f"unit {u['name']} {key}")
-            if not (Path(u["data_dir"]) / f"data_df_train_{u['fold']}.parquet").exists():
-                raise SystemExit(f"unit {u['name']}: no fold parquets in {u['data_dir']}")
 
     # The cluster must run the submitter's Python + Ray, so use this interpreter, not PATH's python.
     python = _abs_on_cluster_storage(sys.executable, "interpreter")
@@ -280,29 +281,40 @@ def submit(args: argparse.Namespace) -> None:
     log_path = out_dir / f"ray_job_{job_id}.log"
     print(f"[hpo_ray] following logs -> {log_path} (Ctrl-C stops following, not the job)", flush=True)
 
+    # Ray sets no HTTP timeout: a status query on a dead connection would block forever.
+    client._do_request = functools.partial(client._do_request, timeout=60)
+
     async def _follow() -> None:
         with open(log_path, "a") as f:
             async for chunk in client.tail_job_logs(job_id):
                 sys.stdout.write(chunk)
+                sys.stdout.flush()
                 f.write(chunk)
                 f.flush()
+
+    def _follow_thread() -> None:
+        try:
+            asyncio.run(_follow())
+        except Exception as e:
+            # A dropped log stream (e.g. WebSocket 1006) does not end the job; the polling goes on.
+            print(f"\n[hpo_ray] log stream lost ({e}); still polling job {job_id}", flush=True)
 
     # Killing the submitter (e.g. kill -TERM of snakemake's process group) also stops the job, so an
     # orphaned job can't keep holding the GPUs (and the optuna journal) a rerun needs.
     for sig in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, _raise_terminated)
     try:
-        try:
-            asyncio.run(_follow())
-        except KeyboardInterrupt:
-            print(f"\n[hpo_ray] stopped following; job {job_id} keeps running.")
-            return
-        except _Terminated:
-            raise
-        except Exception as e:
-            # A dropped log stream (e.g. WebSocket 1006) does not end the job: wait for it by polling.
-            print(f"\n[hpo_ray] log stream lost ({e}); polling job {job_id} every 60 s", flush=True)
+        # The stream can go silent without closing (seen 2026-12-30), so only the status decides the end.
+        follower = threading.Thread(target=_follow_thread, daemon=True)
+        follower.start()
         status = _wait_for_end(client, job_id)
+        follower.join(timeout=LOG_DRAIN_S)
+        if follower.is_alive():
+            print(f"\n[hpo_ray] log stream still open {LOG_DRAIN_S:.0f} s after the job ended; "
+                  f"{log_path} may miss the last lines", flush=True)
+    except KeyboardInterrupt:
+        print(f"\n[hpo_ray] stopped following; job {job_id} keeps running.")
+        return
     except _Terminated as e:
         print(f"\n[hpo_ray] got {e}: stopping job {job_id}", flush=True)
         _stop_job(client, job_id)
@@ -436,14 +448,100 @@ def worker(args: argparse.Namespace) -> None:
 # --------------------------------------------------------------------------------------
 # run (Ray driver)
 # --------------------------------------------------------------------------------------
-def run_on_gpu(cmd: list) -> None:
+def _gpu_usage() -> dict:
+    """Memory (GB) and load (%) of this pod's GPU; load is None on an A100 slice (NVML has none for MIG)."""
+    import pynvml as nv
+
+    nv.nvmlInit()
+    try:
+        gpu = nv.nvmlDeviceGetHandleByIndex(0)
+        name, load = nv.nvmlDeviceGetName(gpu), None
+        try:
+            mig = nv.nvmlDeviceGetMigMode(gpu)[0] == nv.NVML_DEVICE_MIG_ENABLE
+        except nv.NVMLError:  # GPUs without MIG, e.g. T4
+            mig = False
+        if mig:
+            for i in range(nv.nvmlDeviceGetMaxMigDeviceCount(gpu)):
+                try:
+                    gpu = nv.nvmlDeviceGetMigDeviceHandleByIndex(gpu, i)
+                    break
+                except nv.NVMLError:
+                    continue
+            else:
+                return {}
+        else:
+            load = nv.nvmlDeviceGetUtilizationRates(gpu).gpu
+        mem = nv.nvmlDeviceGetMemoryInfo(gpu)
+        return {"gpu": name.decode() if isinstance(name, bytes) else name, "mig": mig, "gpu_load": load,
+                "gpu_mem": mem.used / 1e9, "gpu_mem_total": mem.total / 1e9}
+    finally:
+        nv.nvmlShutdown()
+
+
+def _report_usage(usage_dir: str, stop: threading.Event, period_s: float = 30.0, cgroup: str = "/sys/fs/cgroup") -> None:
+    """Thread in the GPU pod: write what the pod uses (cores, memory without file cache, GPU) every period_s.
+    Monitoring only: every error is swallowed, a value that cannot be read is left out."""
+    cg, path = Path(cgroup), Path(usage_dir) / f"{socket.gethostname()}.json"
+
+    def _cpu_s() -> float:
+        return int((cg / "cpu.stat").read_text().split()[1]) / 1e6
+
+    last = None
+    while True:
+        rec = {"t": time.time()}
+        try:
+            now = (time.monotonic(), _cpu_s())
+            if last:
+                rec["cpu"] = (now[1] - last[1]) / (now[0] - last[0])
+            last = now
+            stat = dict(ln.split() for ln in (cg / "memory.stat").read_text().splitlines())
+            rec["mem"] = (int((cg / "memory.current").read_text()) - int(stat["inactive_file"])) / 1e9
+        except Exception:
+            pass
+        try:
+            rec.update(_gpu_usage())
+        except Exception:
+            pass
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix(f".tmp{os.getpid()}")
+            tmp.write_text(json.dumps(rec))
+            os.replace(tmp, path)
+        except Exception:
+            pass
+        if stop.wait(period_s):
+            break
+    try:
+        path.unlink(missing_ok=True)
+    except Exception:
+        pass
+
+
+def run_on_gpu(cmd: list, usage_dir: str, max_restarts: int, timeout_s: float = None) -> None:
     """Ray task body: run one training command; Ray has already pinned the GPU and thread count."""
+    import ray
+
+    # Counted here, not with max_retries: Ray's out-of-memory retries have a separate, unlimited count.
+    # The task id stays the same over restarts; the file is only left behind when the worker is killed.
+    starts = Path(usage_dir) / f"{ray.get_runtime_context().get_task_id()}.starts"
+    starts.parent.mkdir(parents=True, exist_ok=True)
+    with open(starts, "a") as f:
+        f.write("x")
+    restarts = starts.stat().st_size - 1
+    if restarts > max_restarts:
+        raise RuntimeError(f"task lost its worker {restarts} times (pod reclaimed or out of memory), giving up")
     env = dict(os.environ)
     # Only the repo, never the global env's site-packages, on the training interpreter's path.
     env["PYTHONPATH"] = str(REPO)
     env.pop("PYTHONHOME", None)
     print(f"[gpu task] CUDA_VISIBLE_DEVICES={env.get('CUDA_VISIBLE_DEVICES')} {shlex.join(cmd)}", flush=True)
-    subprocess.run(cmd, check=True, env=env, cwd=str(REPO))
+    stop = threading.Event()
+    threading.Thread(target=_report_usage, args=(usage_dir, stop), daemon=True).start()
+    try:
+        subprocess.run(cmd, check=True, env=env, cwd=str(REPO), timeout=timeout_s)
+    finally:
+        stop.set()
+        starts.unlink(missing_ok=True)
 
 
 def _reap_stale_trials(study, storage, stale_s: float) -> int:
@@ -468,7 +566,7 @@ def _wait_all(ray, refs: list, what: str, on_tick=None, finished=None) -> list:
     errors = []
     pending = list(refs)
     while pending:
-        done, pending = ray.wait(pending, num_returns=1, timeout=60.0)
+        done, pending = ray.wait(pending, num_returns=1, timeout=TICK_S)
         for ref in done:
             try:
                 ray.get(ref)
@@ -486,130 +584,21 @@ def _wait_all(ray, refs: list, what: str, on_tick=None, finished=None) -> list:
     return errors
 
 
-def _load_manifest(path: str) -> list:
-    units = json.loads(Path(path).read_text())
-    names = [u["name"] for u in units]
-    if len(set(names)) != len(names):
-        raise SystemExit(f"duplicate unit names in {path}")
-    keys = [(os.path.realpath(u["out_dir"]), int(u["fold"])) for u in units]
-    if len(set(keys)) != len(keys):
-        raise SystemExit(f"two units write the same out_dir/fold in {path}")
-    owner = {}
-    for u in units:
-        sig = (os.path.realpath(u["config"]), os.path.realpath(u["data_dir"]), int(u["seed"]))
-        if owner.setdefault(os.path.realpath(u["out_dir"]), sig) != sig:
-            raise SystemExit(f"units sharing out_dir {u['out_dir']} differ in config/data_dir/seed")
-    return units
+class _StallGuard:
+    """Raises when trials have been running for limit_s in total since the last one finished."""
 
+    def __init__(self, limit_s: float):
+        self.limit_s, self.n_done, self.stalled_s, self.t = limit_s, None, 0.0, time.monotonic()
 
-def _unit_id(unit: dict) -> dict:
-    return {"config": os.path.realpath(unit["config"]), "data_dir": os.path.realpath(unit["data_dir"]),
-            "seed": int(unit["seed"]), "fold": int(unit["fold"]), "epochs": unit.get("epochs")}
-
-
-def _unit_done(unit: dict) -> bool:
-    fold_dir = Path(unit["out_dir"]) / f"fold{unit['fold']}"
-    if not (fold_dir / "best_torchscript.pt").exists():
-        return False
-    stamp = fold_dir / "unit.json"
-    if not stamp.exists() or json.loads(stamp.read_text()) != _unit_id(unit):
-        raise RuntimeError(f"{fold_dir} holds a different training (unit.json); move it aside first")
-    return True
-
-
-def _die_with_parent() -> None:
-    import ctypes
-
-    ctypes.CDLL("libc.so.6", use_errno=True).prctl(1, signal.SIGKILL)  # PR_SET_PDEATHSIG
-
-
-def run_manifest_unit(unit: dict, train_python: str) -> str:
-    """Ray task body: train one (config, seed, fold) into a staging dir, then rename it in place."""
-    import shutil
-
-    out, fold = Path(unit["out_dir"]), int(unit["fold"])
-    final = out / f"fold{fold}"
-    if _unit_done(unit):
-        return "SKIP"
-    # per-attempt dir: a leftover from a killed attempt is never reused or written twice
-    staging = out / f"_staging_fold{fold}_{os.getpid()}_{int(time.time())}"
-    staging.mkdir(parents=True)
-    cmd = [train_python, str(HERE / "train_dnn.py"), "--config", unit["config"],
-           "--data-dir", unit["data_dir"].rstrip("/") + "/", "--out-dir", str(staging),
-           "--folds", str(fold), "--seed", str(unit["seed"])]
-    if unit.get("epochs"):
-        cmd += ["--epochs", str(unit["epochs"])]
-    t0 = time.time()
-    env = dict(os.environ, PYTHONPATH=str(REPO))
-    env.pop("PYTHONHOME", None)
-    print(f"[gpu task] CUDA_VISIBLE_DEVICES={env.get('CUDA_VISIBLE_DEVICES')} {shlex.join(cmd)}", flush=True)
-    subprocess.run(cmd, check=True, env=env, cwd=str(REPO), preexec_fn=_die_with_parent)
-    train_min = (time.time() - t0) / 60.0
-    # run-level provenance (manifest.json with git state, git_diff.patch) travels with the fold
-    for name in ("manifest.json", "git_diff.patch"):
-        if (staging / name).exists():
-            os.replace(staging / name, staging / f"fold{fold}" / name)
-    (staging / f"fold{fold}" / "unit.json").write_text(json.dumps(_unit_id(unit), indent=1))
-    if final.exists():  # incomplete leftover: keep it aside, never delete
-        os.replace(final, out / f"fold{fold}.stale_{int(time.time())}")
-    os.replace(staging / f"fold{fold}", final)
-    shutil.rmtree(staging)
-    return f"OK gpu_min={train_min:.1f}"
-
-
-def run_manifest(args: argparse.Namespace, ray) -> None:
-    sys.path.insert(0, str(REPO))
-    from modules.git_utils import get_git_commit, get_git_state
-
-    out_dir = Path(args.out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    units = _load_manifest(args.manifest)
-    status_log = out_dir / "unit_status.log"
-
-    def _log(name: str, status: str, extra: str = "") -> None:
-        line = f"{time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime())} UTC {name} {status} {extra}".rstrip()
-        print(f"[driver] unit {line}", flush=True)
-        with open(status_log, "a") as f:
-            f.write(line + "\n")
-
-    cwd = os.getcwd()
-    os.chdir(REPO)  # git runs in the cwd
-    try:
-        (out_dir / "git_state.json").write_text(
-            json.dumps({"git_commit": get_git_commit(), "git_dirty": get_git_state(out_dir)}, indent=2))
-    finally:
-        os.chdir(cwd)
-
-    todo = []
-    for u in units:
-        if _unit_done(u):
-            _log(u["name"], "SKIP", "(already trained)")
-        else:
-            todo.append(u)
-    print(f"[driver] manifest: {len(units)} units, {len(todo)} to train, "
-          f"AF_MAX_WORKERS={os.environ.get('AF_MAX_WORKERS')}", flush=True)
-    task = ray.remote(max_retries=-1)(run_manifest_unit).options(
-        num_gpus=1, num_cpus=max(1, int(args.cpus_per_worker)))
-    ref_unit = {task.remote(u, args.train_python): u for u in todo}
-    pending, n_fail, t0 = list(ref_unit), 0, time.time()
-    while pending:
-        done, pending = ray.wait(pending, num_returns=1, timeout=60.0)
-        for ref in done:
-            u = ref_unit[ref]
-            try:
-                _log(u["name"], ray.get(ref), f"t={(time.time() - t0) / 60:.1f}min")
-            except Exception as e:
-                n_fail += 1
-                _log(u["name"], "FAIL", repr(e).splitlines()[0][:300])
-        try:
-            gpus = ray.cluster_resources().get("GPU", 0)
-        except Exception:
-            gpus = "?"
-        print(f"[driver] manifest: {len(ref_unit) - len(pending)}/{len(ref_unit)} done, "
-              f"{n_fail} failed, cluster GPUs now {gpus}", flush=True)
-    if n_fail:
-        raise SystemExit(f"[driver] {n_fail} unit(s) failed; resubmit to redo only those")
-    print("[driver] manifest: all units done", flush=True)
+    def check(self, n_done: int, n_running: int) -> None:
+        now = time.monotonic()
+        if n_done != self.n_done:
+            self.n_done, self.stalled_s = n_done, 0.0
+        elif n_running:  # nothing running = waiting for a GPU, which may take long
+            self.stalled_s += now - self.t
+        self.t = now
+        if self.stalled_s > self.limit_s:
+            raise SystemExit(f"[driver] stalled: no trial finished in {self.stalled_s / 3600:.1f} h of running")
 
 
 def run_hpo(args: argparse.Namespace, ray, gpu_task, n_gpus: int) -> None:
@@ -642,7 +631,9 @@ def run_hpo(args: argparse.Namespace, ray, gpu_task, n_gpus: int) -> None:
     for i in range(n_workers):
         cmd = [args.train_python, str(HERE / "hpo_ray.py"), "worker", *_pass_through_args(args),
                "--worker-idx", str(i), "--target-finished", str(target)]
-        refs.append(task.remote(cmd))
+        refs.append(task.remote(cmd, str(out_dir / USAGE_DIR), int(args.max_restarts)))
+
+    guard = _StallGuard(3600.0 * float(args.stall_hours))
 
     def _tick(n_pending: int) -> None:
         n_reaped = _reap_stale_trials(study, storage, 60.0 * float(args.stale_min))
@@ -651,6 +642,7 @@ def run_hpo(args: argparse.Namespace, ray, gpu_task, n_gpus: int) -> None:
         n_running = len(study.get_trials(deepcopy=False, states=(optuna.trial.TrialState.RUNNING,)))
         print(f"[driver] hpo: {_n_finished(study)}/{target} trials finished, {n_running} running, "
               f"{n_pending} workers alive", flush=True)
+        guard.check(_n_finished(study), n_running)
 
     def _target_met() -> bool:
         return _n_finished(study) >= target and _n_running(study) == 0
@@ -661,8 +653,25 @@ def run_hpo(args: argparse.Namespace, ray, gpu_task, n_gpus: int) -> None:
         raise SystemExit("[driver] no finished trials")
     summarize_study(study, out_dir, args.seed)
     print(f"[driver] hpo: best value {study.best_value:.6f} (trial {study.best_trial.number})", flush=True)
-    if errors:
+    if errors and _n_finished(study) < target:
         raise SystemExit(f"[driver] {len(errors)} hpo worker(s) failed; summary written anyway")
+    if errors:
+        print(f"[driver] WARNING: {len(errors)} hpo worker(s) failed, but the trial target was reached", flush=True)
+
+
+def merge_manifests(train_out: Path, n_folds: int) -> None:
+    """<train_out>/manifest.json from the fold<f>/manifest.json: fold 0's, plus every fold's run record."""
+    folds = [json.loads((train_out / f"fold{f}" / "manifest.json").read_text()) for f in range(n_folds)]
+    m = dict(folds[0])
+    # Only run and cv may differ; anything else means the config or code changed between the folds.
+    differ = [k for k in m if k not in ("run", "cv") and any(x.get(k) != m[k] for x in folds)]
+    if differ:
+        print(f"[driver] WARNING: folds disagree on {differ}; see fold*/manifest.json", flush=True)
+    m["cv"] = {**m["cv"], "folds_run": "all", "parallel_folds_on_ray": True, "folds_disagree_on": differ}
+    m["run"] = {f"fold{f}": x["run"] for f, x in enumerate(folds)}
+    tmp = train_out / "manifest.json.tmp"
+    tmp.write_text(json.dumps(m, indent=2))
+    os.replace(tmp, train_out / "manifest.json")
 
 
 def run_train(args: argparse.Namespace, ray, gpu_task) -> None:
@@ -680,25 +689,18 @@ def run_train(args: argparse.Namespace, ray, gpu_task) -> None:
     for f in range(n_folds):
         cmd = [args.train_python, str(HERE / "train_dnn.py"), "--config", args.config, "--data-dir",
                args.data_dir + "/", "--out-dir", str(train_out), "--folds", str(f),
-               "--optuna-best-json", str(best_json)]
-        refs.append(task.remote(cmd))
+               "--optuna-best-json", str(best_json), "--manifest", str(train_out / f"fold{f}" / "manifest.json")]
+        refs.append(task.remote(cmd, str(Path(args.out_dir) / USAGE_DIR), int(args.max_restarts),
+                                3600.0 * float(args.stall_hours)))
     errors = _wait_all(ray, refs, "train fold",
                        lambda n: print(f"[driver] train: {n_folds - n}/{n_folds} folds done", flush=True))
     if errors:
         raise SystemExit(f"[driver] {len(errors)} training fold(s) failed")
 
-    # Each fold process wrote manifest.json with only its own fold; record all of them.
-    manifest = train_out / "manifest.json"
-    if manifest.exists():
-        with open(manifest) as f:
-            m = json.load(f)
-        m.setdefault("cv", {})["folds_run"] = "all"
-        m["cv"]["parallel_folds_on_ray"] = True
-        with open(manifest, "w") as f:
-            json.dump(m, f, indent=2)
     missing = [f for f in range(n_folds) if not (train_out / f"fold{f}" / "best_torchscript.pt").exists()]
     if missing:
         raise SystemExit(f"[driver] train: no best_torchscript.pt for folds {missing}")
+    merge_manifests(train_out, n_folds)
     print("[driver] train: all folds done", flush=True)
 
 
@@ -708,11 +710,8 @@ def run(args: argparse.Namespace) -> None:
     stages = _stages(args)
     ray.init()
     n_gpus = int(os.environ.get("AF_MAX_WORKERS", "1"))
-    # max_retries=-1: a task whose pod is reclaimed restarts when a GPU frees up.
+    # max_retries=-1: a task whose pod is reclaimed restarts when a GPU frees up; run_on_gpu limits it.
     gpu_task = ray.remote(max_retries=-1)(run_on_gpu)
-    if "manifest" in stages:
-        run_manifest(args, ray)
-        return
     if "hpo" in stages:
         run_hpo(args, ray, gpu_task, n_gpus)
     if "train" in stages:
