@@ -1,0 +1,20 @@
+name: PR labeler
+
+# pull_request_target lets PRs from forks be labelled too. It runs with a write token,
+# so never add a step here that checks out or runs the PR's code.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write # to create a label that does not exist yet
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/labeler@v7
+        with:
+          sync-labels: false # only add: true would also remove labels set by hand
