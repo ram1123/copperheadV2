@@ -564,7 +564,7 @@ def lhe_weights(events, dataset, year):
 
 # PS ISR/FSR SF------------------------------------------------------------------
 
-# Whole-sample mean of PSWeight[i] (Runs/PSSumw), filled by scripts/add_ps_sumw_to_prestage.py.
+# Whole-sample mean of PSWeight[i] (Runs/PSSumw), written by run_prestage.py.
 PS_SUMW_METADATA_KEY = "psSumwRatio"
 PS_N_WEIGHTS = 4
 # NanoAOD PSWeight layout: [0] isr x2, [1] fsr x2, [2] isr x0.5, [3] fsr x0.5
@@ -623,8 +623,8 @@ def ps_weights(events, dataset, year):
     if ratio is None or len(ratio) != PS_N_WEIGHTS:
         raise ValueError(
             f"ps_weights: '{dataset}' ({year}) has a {PS_N_WEIGHTS}-entry PSWeight but "
-            f"'{PS_SUMW_METADATA_KEY}' in its dataset metadata is {ratio!r}. Add it to the "
-            f"prestage JSON with scripts/add_ps_sumw_to_prestage.py."
+            f"'{PS_SUMW_METADATA_KEY}' in its dataset metadata is {ratio!r}. Rerun the prestage "
+            f"(run_prestage.py / scripts/split_prestage_by_year_lumi.py), which writes it."
         )
     ratio = np.asarray(ratio, dtype=np.float64)
     if not np.all(np.isfinite(ratio)) or np.any(ratio <= 0):

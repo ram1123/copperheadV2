@@ -31,6 +31,7 @@ import yaml
 from collections import OrderedDict
 from modules.selection import filterRegion
 from modules.get_sample_info import find_total_lumi
+from modules.sample_config import get_bkg_sig_dicts
 import glob
 import pickle
 
@@ -177,53 +178,35 @@ def getPickledHist_byFname(pickled_filelist, load_path):
 
     return return_dict
 
-def load_group_process_indicators(sample_config_path):
+def load_group_process_indicators(sample_config_path, years):
     """
-    Build {plot_group_name: [process_name, ...]} indicators from a
-    samples.yaml-style config (see configs/samples/samples.yaml), instead of
-    a hardcoded list that silently drops any process added/renamed later
-    (e.g. MiNNLO DY: dyTo2Mu_M-50_MiNNLO, dyTo2Mu_M-100to200_MiNNLO).
-
-    Indicators are the union of a group's default `processes` and every
-    year's `processes_per_year` override, across ALL years in the file --
-    not just one requested year -- since a stage2 histogram directory can
-    mix multiple years (e.g. --year run2 globs 2016preVFP/2016postVFP/2017/
-    2018 together) and a process name means the same sample in any year.
+    {plot_group_name: ["<year>/<process>", ...]} from a samples.yaml-style config, with each
+    year's own processes: another year's nominal can be an alternate sample in this one
+    (vbf_powheg_dipole is nominal in 2022, vbf_powheg from 2023 on).
     """
-    with open(sample_config_path, "r") as f:
-        cfg = yaml.safe_load(f)
-
-    def _union_group_processes(section):
-        groups = (cfg.get(section) or {}).get("groups", {}) or {}
-        out = {}
-        for group_name, gcfg in groups.items():
-            procs = set(gcfg.get("processes") or [])
-            for year_procs in (gcfg.get("processes_per_year") or {}).values():
-                procs.update(year_procs or [])
-            out[group_name] = sorted(procs)
-        return out
-
-    bkg = _union_group_processes("background")
-    sig = _union_group_processes("signal")
-
-    return {
-        # "data" isn't an MC sample in samples.yaml -- stage2 combines all
-        # data-era files into one "data" histogram, so this stays literal.
-        "data": ["data"],
-        "ggH": sig.get("GGH", []),
-        "VBF": sig.get("VBF", []),
-        "DYVBF": bkg.get("DYVBF", []),
-        "DY": bkg.get("DY", []),
-        "Top": bkg.get("TT", []) + bkg.get("ST", []),
-        "Ewk": bkg.get("EWK", []),
-        "VV": bkg.get("VV", []),
-        "VVV": bkg.get("VVV", []),
+    plot_groups = {
+        "data": None,  # not in samples.yaml: stage-2 combines all eras into one "data" histogram
+        "ggH": ["GGH"], "VBF": ["VBF"], "DYVBF": ["DYVBF"], "DY": ["DY"], "Top": ["TT", "ST"],
+        "Ewk": ["EWK"], "VV": ["VV"], "VVV": ["VVV"],
     }
+    out = {name: [] for name in plot_groups}
+    for year in years:
+        _, _, processes = get_bkg_sig_dicts(sample_config_path, year)
+        for name, groups in plot_groups.items():
+            names = ["data"] if groups is None else sorted({p for g in groups for p in processes.get(g, [])})
+            out[name] += [f"{year}/{p}" for p in names]
+    return out
+
+
+def _is_process_hist(hist_name, process):
+    """Whether hist "<year>/<sample>[_matched01J|_matched2J]" is `process` ("<year>/<sample>"). Exact, not
+    substring: the dir also holds alternate samples (vbf_powheg_herwig), not part of the prediction."""
+    return hist_name in (process, f"{process}_matched01J", f"{process}_matched2J")
 
 
 def arrangeHist_bySampleGroup(pickled_hist_dict, sample_group_dict):
     """
-    sample_group_dict: {plot_group_name: [process_name, ...]}, as built by
+    sample_group_dict: {plot_group_name: ["<year>/<process>", ...]}, as built by
     load_group_process_indicators().
     """
     # reco_012 DY split (<proc>_recoMatched{0,1,2}J): plot DY0/DY1/DY2 (incl. + VBF-filter DY) instead of DY/DYVBF
@@ -236,10 +219,8 @@ def arrangeHist_bySampleGroup(pickled_hist_dict, sample_group_dict):
     for hist_name, hist_instance in pickled_hist_dict.items():
         # loop over hist_name and add them to the appropriate sample group
         for sample_group, name_indicators in sample_group_dict.items():
-            for name_indicator in name_indicators:
-                if name_indicator in hist_name:
-                    hist_bySampleGroup[sample_group].append(hist_instance)
-                    continue
+            if any(_is_process_hist(hist_name, process) for process in name_indicators):
+                hist_bySampleGroup[sample_group].append(hist_instance)
 
     for sample_group, hist_l in hist_bySampleGroup.items():
         logger.info(f"{sample_group}, len:{len(hist_l)}")
@@ -364,7 +345,7 @@ if __name__ == "__main__":
         for key, hist in getPickledHist_byFname(pickled_filelist, load_path).items():
             pickled_hist_dict[f"{comp_year}{key}"] = hist
     logger.info(f"pickled_hist_dict.keys() : {pickled_hist_dict.keys()}")
-    sample_group_dict = load_group_process_indicators(args.sample_config)
+    sample_group_dict = load_group_process_indicators(args.sample_config, component_years)
     logger.info(f"sample_group_dict (from {args.sample_config}) : {sample_group_dict}")
     hist_dict_bySampleGroup = arrangeHist_bySampleGroup(pickled_hist_dict, sample_group_dict)
     logger.info(f"hist_dict_bySampleGroup.keys() : {hist_dict_bySampleGroup.keys()}")
