@@ -1,5 +1,9 @@
 import os
+import sys
 from datetime import datetime
+
+sys.path.insert(0, workflow.basedir)
+from dnn_config_check import config_hash
 
 
 configfile: "workflow/config.yaml"
@@ -17,7 +21,7 @@ STAGE23_STANDALONE = config.get("stage23_standalone", False)
 PLOTS_STANDALONE = config.get("plots_standalone", False)
 
 # Load the stage-2 VBF DNN from dnn/trained_models/<dnn_model_label>/ instead of this run_tag's label.
-DNN_MODEL_LABEL = config.get("dnn_model_label", "")
+DNN_MODEL_LABEL = config.get("dnn_model_label") or ""  # --config dnn_model_label= gives None
 
 # Years slug of the model dir to load (e.g. a combined-year model); "" = the stage2 job's own year.
 DNN_MODEL_YEARS = ",".join(config.get("dnn_model_years", []) or [])
@@ -697,6 +701,284 @@ rule vbf_dnn:
 
 
 # ---------------------------------------
+# 2c) Per-region VBF DNN chain (dnn_chain: true): preprocess and train each jj region's DNN on dnn_years under one label,
+# dump its nominal scores, scan its binning into configs/MVA/VBF/dnn_binning.yaml; stage2 of that
+# region then waits for the binning instead of dnn_train.done and loads these models.
+# ---------------------------------------
+DNN_CHAIN = bool(config.get("dnn_chain", False))
+DNN_TRIALS = int(config.get("dnn_hpo_trials", 50))
+DNN_HPO_LABEL = f"v1_multifold_{DNN_TRIALS:03d}Trials"
+# "ray": HPO + final folds on the AF Ray GPU cluster (needs a session without a GPU); "" = local.
+DNN_HPO_BACKEND_ENV = (
+    f"HPO_BACKEND={config['dnn_hpo_backend']} RAY_MAX_WORKERS={int(config.get('dnn_ray_max_workers', 15))} "
+    f"RAY_RAM_PER_WORKER_GB={int(config.get('dnn_ray_ram_per_worker_gb', 32))} "
+    f"RAY_CPUS_PER_WORKER={int(config.get('dnn_ray_cpus_per_worker', 8))} "
+    if config.get("dnn_hpo_backend") else ""
+)
+# Model dirs go to /work/projects (dnn/trained_models/<label> is a symlink; /work/users is too small).
+DNN_MODEL_STORE = f"{HMM_BASE}/{HMM_USER}/dnn_trained_models"
+
+
+def dnn_chain_label():
+    labels = {stage23_label(y) for y in DNN_YEARS}
+    if len(labels) != 1:
+        raise ValueError(f"dnn_chain needs one label for all dnn_years, got {sorted(labels)}; set stage23_label")
+    return labels.pop()
+
+
+if DNN_CHAIN and DNN_MODEL_LABEL not in ("", with_jvm_tag(dnn_chain_label())):
+    raise ValueError(f"dnn_chain trains under {dnn_chain_label()} but dnn_model_label={DNN_MODEL_LABEL}; set it to \"\"")
+# stage2 loads the chain's models: same HPO label and the dnn_years model dir (dnn_model_years is ignored).
+if DNN_CHAIN:
+    DNN_MODEL_YEARS = DNN_YEARS_CSV
+STAGE2_DNN_CHAIN_ENV = f"HPO_LABEL={DNN_HPO_LABEL} " if DNN_CHAIN else ""
+
+# Bin existing models: dnn_scoredump doesn't wait for dnn_region (it still checks that the model files exist).
+DNN_USE_EXISTING_MODELS = bool(config.get("dnn_use_existing_models", False))
+
+
+def dnn_model_files(wc):  # the files run_stage2_vbf.py loads
+    d = f"dnn/trained_models/{dnn_chain_label()}{JVM_TAG}/{'-'.join(DNN_YEARS)}_h-peak_vbf_{wc.jjtag[1:] or 'all'}"
+    return [f"{d}/training_features.pkl"] + [
+        p for f in range(4)
+        for p in (f"{d}/scalers_{f}.npz", f"{d}/trained_best_optuna_{DNN_HPO_LABEL}/fold{f}/best_torchscript.pt")
+    ]
+
+
+def dnn_scoredump_dir(wc):  # /work/projects/hmm = common_workflow.sh's fixed save_root, not hmm_base
+    label = dnn_chain_label()
+    return (f"/work/projects/hmm/{HMM_USER}/hmm_ntuples/copperheadV1clean/{label}/stage2_histograms/"
+            f"score_{label}_{SAVE_POSTFIX}_ScoreDump{wc.jjtag}_NoSyst")
+
+
+DNN_CHAIN_PARAMS = dict(
+    logdir=LOGDIR,
+    statedir=STATEDIR,
+    years=DNN_YEARS_CSV,
+    hpo=DNN_HPO_LABEL,
+    label=lambda wc: dnn_chain_label(),
+    # model dir name under dnn/trained_models (= common_workflow.sh's dnn_tag)
+    tag=lambda wc: dnn_chain_label() + JVM_TAG,
+    region=lambda wc: wc.jjtag[1:] or "all",
+    model_files=dnn_model_files,
+    syst_env=JVM_ENV,
+)
+# Also a param, so an edited DNN_CONFIG reruns the rules (which then stop) instead of passing on the old .done.
+DNN_CONFIG_HASH = config_hash(DNN_CONFIG) if DNN_CHAIN else ""
+
+
+def _dnn_region_prev(wc):
+    # Ray: one region at a time. Parallel regions share one Ray cluster, the first grabs most GPUs and
+    # the rest stay queued; the cluster does not hand its GPUs on when that region ends.
+    if config.get("dnn_hpo_backend") != "ray" or wc.jjtag not in STAGE23_JJ_TAGS:
+        return []
+    i = STAGE23_JJ_TAGS.index(wc.jjtag)
+    return [STATEDIR + f"/dnn_region{STAGE23_JJ_TAGS[i - 1]}.done"] if i > 0 else []
+
+
+# Fold tables + scalers of one region, on the Dask Gateway cluster (use_gateway).
+rule dnn_preprocess:
+    input:
+        [] if USE_EXISTING_STAGE1 else expand(STAGE1_STATEDIR + "/stage1_compact_{year}.done", year=DNN_YEARS),
+    output:
+        done=STATEDIR + "/dnn_preprocess{jjtag}.done",
+    log:
+        LOGDIR + "/dnn_preprocess{jjtag}.log",
+    params:
+        **DNN_CHAIN_PARAMS,
+        config=DNN_CONFIG,
+        status=LOGDIR + "/dnn_status.log",
+        store=DNN_MODEL_STORE,
+        config_hash=DNN_CONFIG_HASH,
+        gw=lambda wc: gw_flags(),
+    resources:
+        gateway=1,
+    # all regions first, so the gateway cluster is free during the long trainings
+    priority: 10
+    shell:
+        r"""
+        set -euo pipefail
+        set -x
+        mkdir -p {params.logdir} {params.statedir}
+        if [[ ! -e dnn/trained_models/{params.tag} ]]; then
+            mkdir -p {params.store}/{params.tag} dnn/trained_models
+            ln -sfn {params.store}/{params.tag} dnn/trained_models/{params.tag}
+        fi
+        # Already trained (0): keep the scalers and tables that model was trained with. 3 = not trained, else stop
+        rc=0
+        python3 workflow/dnn_config_check.py --config {params.config} --expect "{params.config_hash}" --status {params.status} \
+            --id "{params.tag} {params.region} y={params.years} h={params.hpo}" > {log} 2>&1 || rc=$?
+        if [[ "$rc" != 0 && "$rc" != 3 ]]; then cat {log} >&2; exit 1; fi
+        if [[ "$rc" == 3 ]]; then
+            unset MODEL_YEARS MODEL_LABEL DNN_MODEL_REGION TRAIN_LABEL
+            {params.syst_env}DNN_CONFIG={params.config} JJ_ETA_REGION={params.region} \
+                ./run_in_pixi.sh default bash run_analysis_pipeline.sh -m dnn_pre {params.gw} \
+                -y {params.years} -l {params.label} > {log} 2>&1 < /dev/null
+        fi
+
+        echo "{rule} {wildcards} SUCCESS attempt=" >> {FAIL_LOG}
+        touch {output.done}
+        """
+
+
+# HPO and the final fold trainings of one region, on Ray (dnn_hpo_backend: ray) or in the session.
+rule dnn_region:
+    input:
+        STATEDIR + "/dnn_preprocess{jjtag}.done",
+        _dnn_region_prev,
+    output:
+        done=STATEDIR + "/dnn_region{jjtag}.done",
+    log:
+        LOGDIR + "/dnn_region{jjtag}.log",
+    params:
+        **DNN_CHAIN_PARAMS,
+        config=DNN_CONFIG,
+        status=LOGDIR + "/dnn_status.log",
+        trials=DNN_TRIALS,
+        config_hash=DNN_CONFIG_HASH,
+        backend_env=DNN_HPO_BACKEND_ENV,
+        # run_analysis_pipeline.sh log names have 1 s resolution: don't start the regions together
+        stagger=lambda wc: 10 * STAGE23_JJ_TAGS.index(wc.jjtag) if wc.jjtag in STAGE23_JJ_TAGS else 0,
+    # A rerun would resume the stored optuna study and add trials: move hpo_optuna/<hpo> aside by hand first.
+    retries: 0
+    shell:
+        r"""
+        set -euo pipefail
+        set -x
+        mkdir -p {params.logdir} {params.statedir}
+        sleep {params.stagger}
+        # START|OK|FAIL lines in the status log are read by snakemake_status_page.py
+        id="{params.tag} {params.region} y={params.years} h={params.hpo}"
+        note() {{ echo "[$(date -u '+%F %T')] $1 $id${{2:-}}" >> {params.status}; }}
+        # Snakemake empties {log} at every start; the training log is kept and appended to
+        train_log="{params.logdir}/dnn_{params.tag}__{params.region}.log"
+        echo "training log: $train_log" > {log}
+        # Already trained (0): don't retrain when only the .done marker is missing or outdated (it would add
+        # HPO trials). 3 = not trained, anything else (e.g. trained with another config) stops here
+        rc=0
+        python3 workflow/dnn_config_check.py --config {params.config} --expect "{params.config_hash}" \
+            --status {params.status} --id "$id" >> {log} 2>&1 || rc=$?
+        if [[ "$rc" != 0 && "$rc" != 3 ]]; then cat {log} >&2; exit 1; fi
+        if [[ "$rc" == 3 ]]; then
+            t0=$(date +%s)
+            note START
+            echo "===== $(date -u '+%F %T') START $id" >> "$train_log"
+            # stale exports would redirect the model dirs
+            unset MODEL_YEARS MODEL_LABEL DNN_MODEL_REGION TRAIN_LABEL
+            ok=1
+            {params.syst_env}{params.backend_env}DNN_CONFIG={params.config} JJ_ETA_REGION={params.region} \
+                HPO_TRIALS={params.trials} HPO_LABEL={params.hpo} \
+                ./run_in_pixi.sh default bash run_analysis_pipeline.sh -m dnn_hpo -y {params.years} -l {params.label} \
+                >> "$train_log" 2>&1 < /dev/null || ok=0
+            for f in {params.model_files}; do
+                [[ -f "$f" ]] || {{ echo "[ERROR] missing $f" | tee -a "$train_log" >> {log}; ok=0; }}
+            done
+            wall=" wall=$(( $(date +%s) - t0 ))s cfg={params.config_hash}"
+            if [[ "$ok" == 0 ]]; then note FAIL "$wall"; exit 1; fi
+            note OK "$wall"
+        fi
+
+        echo "{rule} {wildcards} SUCCESS attempt=" >> {FAIL_LOG}
+        touch {output.done}
+        """
+
+
+# Nominal-only stage-2 score dump (<save_postfix>_ScoreDump, 'default' binning) for the bin scan.
+rule dnn_scoredump:
+    input:
+        [] if DNN_USE_EXISTING_MODELS else STATEDIR + "/dnn_region{jjtag}.done",
+    output:
+        done=STATEDIR + "/dnn_scoredump{jjtag}.done",
+    log:
+        LOGDIR + "/dnn_scoredump{jjtag}.log",
+    params:
+        **DNN_CHAIN_PARAMS,
+        dump_dir=dnn_scoredump_dir,
+        postfix=SAVE_POSTFIX,
+        gw=lambda wc: gw_flags(),
+    resources:
+        gateway=1,
+    shell:
+        r"""
+        set -euo pipefail
+        set -x
+        mkdir -p {params.logdir} {params.statedir}
+        {{
+        # stage-2 skips samples already done, so a reused partial dump would scan a sample subset
+        if [[ -e {params.dump_dir} ]]; then
+            echo "[ERROR] {params.dump_dir} already exists; move it aside or use a new save_postfix"; exit 1
+        fi
+        for f in {params.model_files}; do
+            [[ -f "$f" ]] || {{ echo "[ERROR] incomplete DNN model, missing $f"; exit 1; }}
+        done
+        # run_in_pixi.sh would ask for a password otherwise
+        voms-proxy-info -file voms_proxy.txt -exists -valid 12:00 \
+            || {{ echo "[ERROR] voms_proxy.txt missing or valid < 12 h; renew it first"; exit 1; }}
+        unset DNN_MODEL_REGION TRAIN_LABEL
+        {params.syst_env}MODEL_LABEL={params.tag} MODEL_YEARS={params.years} HPO_LABEL={params.hpo} \
+            JJ_ETA_REGION={params.region} WITH_VARIATIONS=0 DUMP_SCORES=1 ALLOW_DEFAULT_DNN_BINNING=1 \
+            ./run_in_pixi.sh default bash run_analysis_pipeline.sh -m 2 {params.gw} \
+            -y {params.years} -l {params.label} -o {params.postfix}_ScoreDump
+        }} > {log} 2>&1 < /dev/null
+
+        echo "{rule} {wildcards} SUCCESS attempt=" >> {FAIL_LOG}
+        touch {output.done}
+        """
+
+
+# Writes models.<model label>.<region> into dnn_binning.yaml; FORCE_BINSCAN=1 (env) replaces an existing entry.
+rule dnn_binscan:
+    input:
+        STATEDIR + "/dnn_scoredump{jjtag}.done",
+    output:
+        done=STATEDIR + "/dnn_binscan{jjtag}.done",
+    log:
+        LOGDIR + "/dnn_binscan{jjtag}.log",
+    params:
+        **DNN_CHAIN_PARAMS,
+        dump_dir=dnn_scoredump_dir,
+        scan_dir=lambda wc: "validation/dnn_binning_scan/" + os.path.basename(dnn_scoredump_dir(wc)),
+    shell:
+        r"""
+        set -euo pipefail
+        set -x
+        mkdir -p {params.logdir} {params.statedir}
+        {{
+        # every region rewrites configs/MVA/VBF/dnn_binning.yaml: one scan at a time
+        exec 9> configs/MVA/VBF/.dnn_binning.lock
+        flock 9
+        # 0 = entry exists, 2 = absent, anything else (no yaml, parse error) stops here
+        rc=0
+        python3 -c '
+import sys, yaml
+cfg = yaml.safe_load(open("configs/MVA/VBF/dnn_binning.yaml")) or dict()
+models = cfg.get("models") or dict()
+sys.exit(0 if (models.get(sys.argv[1]) or dict()).get(sys.argv[2]) is not None else 2)
+' {params.tag} {params.region} || rc=$?
+        if [[ "$rc" == 0 && "${{FORCE_BINSCAN:-0}}" != 1 ]]; then
+            echo "[ERROR] dnn_binning.yaml already has models/{params.tag}/{params.region}; set FORCE_BINSCAN=1 to replace it"; exit 1
+        elif [[ "$rc" != 0 && "$rc" != 2 ]]; then
+            echo "[ERROR] could not read configs/MVA/VBF/dnn_binning.yaml (exit $rc); not scanning"; exit 1
+        fi
+        ./run_in_pixi.sh default python MVA_training/VBF_run3/scan_bins_for_dnn.py \
+            --stage2-scores {params.dump_dir} --years {params.years} \
+            --model-label {params.tag} --jj-region {params.region} \
+            --output-dir "$PWD/{params.scan_dir}" --write-config
+        # the binning is keyed by label+region only, so confirm the entry is from these years
+        python3 -c '
+import sys, yaml
+e = yaml.safe_load(open("configs/MVA/VBF/dnn_binning.yaml"))["models"][sys.argv[1]][sys.argv[2]]
+got, want = sorted(str(y) for y in e["metadata"]["years"]), sorted(sys.argv[3].split(","))
+sys.exit(0 if got == want else "[ERROR] binning entry years %s != %s" % (got, want))
+' {params.tag} {params.region} {params.years}
+        }} > {log} 2>&1 < /dev/null
+
+        echo "{rule} {wildcards} SUCCESS attempt=" >> {FAIL_LOG}
+        touch {output.done}
+        """
+
+
+# ---------------------------------------
 # 2d) Stage-2 / Stage-3 (per year, after stage1Compact). stage2 always loads
 # the VBF DNN model (see build_stage2_cmd's --model_tag/--model_path in
 # common_workflow.sh), so it depends on dnn_train having produced one -- not
@@ -706,10 +988,9 @@ rule vbf_dnn:
 # ---------------------------------------
 rule stage2:
     input:
-        lambda wc: [] if STAGE23_STANDALONE else [
-            STAGE1_STATEDIR + f"/stage1_compact_{wc.year}.done",
-            STATEDIR + "/dnn_train.done",
-        ],
+        lambda wc: [] if STAGE23_STANDALONE else (
+            [] if USE_EXISTING_STAGE1 else [STAGE1_STATEDIR + f"/stage1_compact_{wc.year}.done"]
+        ) + [STATEDIR + (f"/dnn_binscan{wc.jjtag}.done" if DNN_CHAIN else "/dnn_train.done")],
     output:
         done=STATEDIR + "/stage2_{year}{jjtag}.done",
     log:
@@ -722,7 +1003,8 @@ rule stage2:
         label=lambda wc: stage23_label(wc.year),
         gw=lambda wc: gw_flags(),
         model_env=(f"MODEL_LABEL={DNN_MODEL_LABEL} " if DNN_MODEL_LABEL else "")
-        + (f"MODEL_YEARS={DNN_MODEL_YEARS} " if DNN_MODEL_YEARS else ""),
+        + (f"MODEL_YEARS={DNN_MODEL_YEARS} " if DNN_MODEL_YEARS else "")
+        + STAGE2_DNN_CHAIN_ENV,
         var_env=JVM_ENV + VARIATIONS_ENV,
         postfix=SAVE_POSTFIX,
         jj_env=lambda wc: jj_env(wc.jjtag),
@@ -918,7 +1200,7 @@ rule stage23_all:
 
 
 # ---------------------------------------
-# Stats on the validated stage-3 cards (same steps as scripts/run_jj_region_scan.sh), run in the
+# Stats on the validated stage-3 cards, run in the
 # `combine` pixi env through ./run_in_pixi.sh while snakemake itself stays in `default`:
 #   stats             run_stats_pipeline_VBF.sh -m 11 (card+workspace+significance+expected limit), per region
 #   stats_jj_combined -m 12, jj_combine_regions combined into one multi-channel card

@@ -16,7 +16,7 @@ Outputs (per fold i):
 
 Notes:
 - Uses BCEWithLogitsLoss (returns_logits=true).
-- Supports weighted loss if cfg.data.weights.use_in_loss=true.
+- data.weights.use_in_loss=true: training loss weighted by |w|, each class summing to half; false: unweighted mean.
 - Weighted metrics via sklearn sample_weight where available.
 - Calibration/KS implemented manually (weighted).
 
@@ -28,7 +28,9 @@ python train_dnn.py \
 """
 
 import argparse
+import contextlib
 import copy
+import io
 import json
 import math
 import os
@@ -194,6 +196,13 @@ class TrainConfig:
     save_predictions: bool
     save_torchscript: bool
 
+    # options for es_monitor == "val_asimov_z" (see asimov_z_monitor)
+    es_asimov: Optional[Dict[str, Any]] = None
+    # metric ReduceLROnPlateau steps on; None -> es_monitor
+    rop_monitor: Optional[str] = None
+    # hpo_optuna search range of label_smoothing (yaml hpo.label_smoothing_range)
+    hpo_label_smoothing_range: Tuple[float, float] = (0.01, 0.20)
+
 
 def _load_yaml(path: str) -> Dict[str, Any]:
     with open(path, "r") as f:
@@ -244,6 +253,7 @@ def load_config(cfg_path: str) -> TrainConfig:
     rop_patience = int(rop.get("patience", 2))
     rop_min_lr = float(rop.get("min_lr", 1e-6))
     rop_threshold = float(rop.get("threshold", 1e-4))
+    rop_monitor = rop.get("monitor")
 
     loss = train.get("loss", {"name": "bce_logits"})
     loss_name = str(loss.get("name", "bce_logits"))
@@ -267,6 +277,10 @@ def load_config(cfg_path: str) -> TrainConfig:
     es_min_delta = float(es.get("min_delta", 1e-4))
     es_warmup_epochs = int(es.get("warmup_epochs", 0))
     es_restore_best = bool(es.get("restore_best", True))
+    es_asimov = dict(ASIMOV_MONITOR_DEFAULTS, **(es.get("asimov") or {}))
+    ls_lo, ls_hi = (float(x) for x in (cfg.get("hpo") or {}).get("label_smoothing_range", [0.01, 0.20]))
+    if not 0.0 <= ls_lo < ls_hi < 1.0:
+        raise ValueError(f"hpo.label_smoothing_range must be [lo, hi] with 0 <= lo < hi < 1, got {[ls_lo, ls_hi]}")
 
     plots = cfg.get("plots", {})
     plots_enable = bool(plots.get("enable", True))
@@ -351,6 +365,9 @@ def load_config(cfg_path: str) -> TrainConfig:
         save_history=save_history,
         save_predictions=save_predictions,
         save_torchscript=save_torchscript,
+        es_asimov=es_asimov,
+        rop_monitor=None if rop_monitor is None else str(rop_monitor),
+        hpo_label_smoothing_range=(ls_lo, ls_hi),
     )
 
 
@@ -551,6 +568,9 @@ class InMemoryBatchLoader:
         perm = torch.randperm(n) if self.shuffle else torch.arange(n)
         for start in range(0, n, self.batch_size):
             idx = perm[start : start + self.batch_size]
+            # BatchNorm can't train on a 1-row batch (n % batch_size == 1); drop it, training loader only
+            if self.shuffle and idx.numel() == 1:
+                break
             xb, yb, wb = self.x[idx], self.y[idx], self.w[idx]
             if self.n_variations > 0:
                 # xb.repeat() (not .expand()) so the result is a real, writable
@@ -737,34 +757,20 @@ def training_loop_loss(
     label_smoothing: float,
     normalize_in_batch: bool,
 ) -> torch.Tensor:
-    """`original_loss` as the training loop has always computed it.
-
-    This is a verbatim extraction of the inline block that used to sit in
-    `train_one_fold`'s batch loop -- same calls, same operand order -- so the
-    non-adversarial path stays bit-for-bit identical while the adversarial terms
-    reuse exactly the same functional form.
-
-    NOTE (pre-existing behaviour, deliberately preserved): `bce_with_logits_loss`
-    with `weights=None` already returns the *scalar* mean BCE, so multiplying by
-    `loss_w` and dividing by `sum|loss_w|` cancels and this reduces to the
-    unweighted mean. The per-event weights therefore do not currently reach the
-    training loss (they do reach `evaluate()`). Changing that would move the
-    baseline and is out of scope here; see assumptions.md.
     """
-    loss_raw = bce_with_logits_loss(
+    Used by the nominal training loop and by the adversarial terms. The loop passes
+    class-balanced |w| when data.weights.use_in_loss=true, and ones otherwise (plain mean).
+    Ported from green-cabbage 7114566 (ram1123#232): the old form applied the weights after
+    the batch mean, so they cancelled and training was always unweighted.
+    """
+    return bce_with_logits_loss(
         logits=logits,
         targets=targets,
-        weights=None,
+        weights=wb,
         pos_weight=pos_weight,
         label_smoothing=label_smoothing,
-        normalize_in_batch=False,
-    )
-    loss_w = make_loss_weights(
-        w=wb,
         normalize_in_batch=normalize_in_batch,
-        clip_abs_max=None,
     )
-    return torch.sum(loss_raw * loss_w) / (torch.sum(torch.abs(loss_w)) + 1e-12)
 
 
 @dataclass(frozen=True)
@@ -1238,6 +1244,142 @@ class EarlyStopping:
 
 
 # --------------------------------------------------------------------------------------
+# Binned-AMS monitors (es_monitor: "val_ams_absWgt" / "val_ams"), as used by a colleague
+# --------------------------------------------------------------------------------------
+def binned_ams(
+    y_true: np.ndarray,
+    y_score: np.ndarray,
+    weights: np.ndarray,
+    n_bins: int = 20,
+    bmin: float = 0.25,
+    relmax: float = 0.3,
+    signed: bool = False,
+) -> float:
+    """
+    Binned AMS sqrt(sum 2((s+b)ln(1+s/b)-s)), as the ggH channel's calculate_AMS. n_bins equal-signal bins,
+    merged from the top until B >= bmin and MC rel. error <= relmax (bmin 0.25 per fold ~ B >= 1 in total).
+    Merging uses |w|; s, b use |w| (val_ams_absWgt) or signed weights if signed (val_ams, b <= 0 bins skipped).
+    """
+    y = np.asarray(y_true, dtype=np.int64)
+    w_signed = np.asarray(weights, dtype=np.float64)
+    w = np.abs(w_signed)
+    if len(np.unique(y)) < 2:
+        return float("nan")
+    order = np.argsort(-np.asarray(y_score, dtype=np.float64), kind="stable")
+    y, w, w_signed = y[order], w[order], w_signed[order]
+    s_cum = np.cumsum(np.where(y == 1, w, 0.0))
+    edges = np.searchsorted(s_cum, s_cum[-1] * np.arange(1, n_bins) / n_bins)
+    merged: List[List[float]] = []  # [s, b, signed s, signed b]
+    s = b = v = ss = bs = 0.0
+    for chunk in np.split(np.arange(len(y)), edges):
+        sig = y[chunk] == 1
+        s += w[chunk][sig].sum()
+        b += w[chunk][~sig].sum()
+        v += (w[chunk][~sig] ** 2).sum()
+        ss += w_signed[chunk][sig].sum()
+        bs += w_signed[chunk][~sig].sum()
+        if b >= bmin and np.sqrt(v) <= relmax * b:
+            merged.append([s, b, ss, bs])
+            s = b = v = ss = bs = 0.0
+    if s > 0 or b > 0:  # low-stat leftover at the bottom joins the last bin
+        if merged:
+            for k, x in enumerate((s, b, ss, bs)):
+                merged[-1][k] += x
+        else:
+            merged.append([s, b, ss, bs])
+    if signed:
+        merged = [m[2:] for m in merged]
+    z2 = sum(2.0 * ((sm + bm) * np.log1p(sm / bm) - sm) for sm, bm, *_ in merged if bm > 0)
+    return float(np.sqrt(z2))
+
+
+AMS_MONITORS = ("val_ams_absWgt", "val_ams")
+
+
+# --------------------------------------------------------------------------------------
+# Asimov-Z monitor (es_monitor: "val_asimov_z")
+# --------------------------------------------------------------------------------------
+# Same guards as scan_bins_for_dnn's CLI / the stage-2 binning scan.
+ASIMOV_MONITOR_DEFAULTS: Dict[str, Any] = {
+    "nbins_min": 3,
+    "nbins_max": 70,
+    "min_total_events_per_bin": 15.0,
+    "min_signal_per_bin": 0.05,
+    "min_background_per_bin": 0.05,
+    "frac_tol": 0.01,
+    "per_jj_region": True,
+    # validation fold holds ~1/n_folds of the sample; null -> n_folds, so the weighted
+    # S/B guards match the full sample (the raw-count guard stays at 1/n_folds of the events)
+    "weight_scale": None,
+}
+
+
+def asimov_z_monitor(
+    prob: np.ndarray,
+    y: np.ndarray,
+    w: np.ndarray,
+    abs_eta: Optional[np.ndarray],
+    opts: Dict[str, Any],
+) -> float:
+    """Best-binned Asimov Z of arctanh(score), per jj region, combined in quadrature."""
+    import logging
+
+    from scan_bins_for_dnn import make_significance_binning
+
+    logging.getLogger("scan_bins_for_dnn").setLevel(logging.WARNING)
+    # non-finite outputs -> score 0, as eval_vbf_dnn_newfeat.atanh_score does
+    score = np.arctanh(np.clip(np.where(np.isfinite(prob), prob, 0.0), 0.0, 0.999999))
+    w = np.asarray(w, np.float64) * float(opts["weight_scale"])
+    sig = y == 1
+    if opts["per_jj_region"]:
+        if abs_eta is None:
+            raise ValueError("asimov_z_monitor: per_jj_region needs abs_eta")
+        c1, c2 = abs_eta[:, 0] <= 2.5, abs_eta[:, 1] <= 2.5
+        masks = [c1 & c2, c1 ^ c2, ~c1 & ~c2]
+    else:
+        masks = [np.ones(len(score), bool)]
+    z2 = 0.0
+    for m in masks:
+        s, b = m & sig, m & ~sig
+        if not s.any() or not b.any():
+            continue
+        lo, hi = float(score[m].min()), float(score[m].max())
+        best = 0.0
+        for nb in range(int(opts["nbins_min"]), int(opts["nbins_max"]) + 1):
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    z = make_significance_binning(
+                        score[s], score[b], sig_w=w[s], bkg_w=w[b], fine_bins=nb,
+                        score_min=lo, score_max=hi,
+                        min_total_events_per_bin=opts["min_total_events_per_bin"],
+                        min_signal_per_bin=opts["min_signal_per_bin"],
+                        min_background_per_bin=opts["min_background_per_bin"],
+                        tol_frac=opts["frac_tol"], clamp_edges=True,
+                    )[-1]
+            except (ValueError, IndexError):  # guards unsatisfiable at this nb
+                continue
+            if z is not None and np.isfinite(z):
+                best = max(best, float(z))
+        if best == 0.0:
+            logger.warning("asimov_z_monitor: no valid binning in a region with S and B; it adds 0")
+        z2 += best**2
+    return float(np.sqrt(z2))
+
+
+def jet_eta_unscaler(
+    data_dir: str, fold_idx: int, features: List[str]
+) -> Tuple[List[int], np.ndarray, np.ndarray]:
+    """Column indices + per-fold scaler of jet1/jet2 eta, to recover |eta| for the jj regions."""
+    names = ["jet1_eta_nominal", "jet2_eta_nominal"]
+    missing = [n for n in names if n not in features]
+    if missing:
+        raise ValueError(f"val_asimov_z per_jj_region needs {missing} among the training features")
+    with np.load(Path(data_dir) / f"scalers_{fold_idx}.npz", allow_pickle=True) as z:
+        sc = {str(f): (float(m), float(s)) for f, m, s in zip(z["features"], z["mean"], z["std"])}
+    return [features.index(n) for n in names], np.array([sc[n][0] for n in names]), np.array([sc[n][1] for n in names])
+
+
+# --------------------------------------------------------------------------------------
 # Train / Eval loops
 # --------------------------------------------------------------------------------------
 @torch.no_grad()
@@ -1247,9 +1389,11 @@ def evaluate(
     device: torch.device,
     cfg: TrainConfig,
     pos_weight_t: Optional[torch.Tensor],
+    eta_unscale: Optional[Tuple[List[int], np.ndarray, np.ndarray]] = None,
 ) -> Dict[str, Any]:
     model.eval()
     losses = []
+    eta_all = []
     logits_all = []
     y_all = []
     w_all = []
@@ -1278,6 +1422,9 @@ def evaluate(
         logits_all.append(logits.detach().cpu().numpy())
         y_all.append(yb.detach().cpu().numpy())
         w_all.append(wb.detach().cpu().numpy())
+        if eta_unscale is not None:
+            idx, mu, sd = eta_unscale
+            eta_all.append(np.abs(xb[:, idx].detach().cpu().numpy() * sd + mu))
 
     logits_np = np.concatenate(logits_all, axis=0)
     y_np = np.concatenate(y_all, axis=0).astype(np.int64)
@@ -1302,6 +1449,7 @@ def evaluate(
     out["y"] = y_np
     out["p"] = prob_np
     out["w"] = w_np
+    out["abs_eta"] = np.concatenate(eta_all, axis=0) if eta_all else None
     return out
 
 
@@ -1460,11 +1608,14 @@ def train_one_fold(
 
     # scheduler
     scheduler = None
+    rop_monitor = cfg.rop_monitor or cfg.es_monitor
+    if rop_monitor in ("val_asimov_z", *AMS_MONITORS) and rop_monitor != cfg.es_monitor:
+        raise ValueError(f"scheduler monitor {rop_monitor} requires early_stopping.monitor {rop_monitor}")
     if cfg.scheduler_name.lower() == "reduce_on_plateau":
         scheduler_mode = cfg.rop_mode
-        if cfg.es_monitor == "val_auc_weighted":
+        if rop_monitor in ("val_auc_weighted", "val_asimov_z", *AMS_MONITORS):
             scheduler_mode = "max"
-        elif cfg.es_monitor == "val_loss":
+        elif rop_monitor == "val_loss":
             scheduler_mode = "min"
 
         if scheduler_mode != cfg.rop_mode:
@@ -1473,7 +1624,7 @@ def train_one_fold(
                 fold_idx,
                 cfg.rop_mode,
                 scheduler_mode,
-                cfg.es_monitor,
+                rop_monitor,
             )
         scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
             optimizer,
@@ -1484,7 +1635,14 @@ def train_one_fold(
             threshold=cfg.rop_threshold,
         )
 
-    # pos_weight for BCE (optional)
+    # use_in_loss: training loss weighted by |w|, scaled so signal and background each sum to half the total
+    abs_wgts, is_sig = np.abs(ds_train.w), ds_train.y > 0.5
+    if cfg.use_weight_in_loss and not (abs_wgts[is_sig].sum() > 0 and abs_wgts[~is_sig].sum() > 0):
+        raise ValueError(f"[fold {fold_idx}] a class has zero total |w| in the training set: cannot class-balance")
+    class_scale_t = torch.tensor([abs_wgts.sum() / (2 * abs_wgts[~is_sig].sum()), abs_wgts.sum() / (2 * abs_wgts[is_sig].sum())],
+                                 dtype=torch.float32, device=device)  # [background, signal]
+
+    # pos_weight for BCE (optional), applied on top of the class balance
     pos_weight_t = None
     if cfg.pos_weight is not None:
         pos_weight_t = torch.tensor([cfg.pos_weight], dtype=torch.float32, device=device)
@@ -1509,6 +1667,18 @@ def train_one_fold(
         "lr": [],
     }
 
+    eta_unscale = None
+    z_opts = None
+    if cfg.es_monitor == "val_asimov_z":
+        z_opts = dict(ASIMOV_MONITOR_DEFAULTS, **(cfg.es_asimov or {}))
+        if z_opts["weight_scale"] is None:
+            z_opts["weight_scale"] = cfg.n_folds
+        import scan_bins_for_dnn  # noqa: F401  # fail at setup, not at epoch 0
+
+        if z_opts["per_jj_region"]:
+            eta_unscale = jet_eta_unscaler(data_dir, fold_idx, list(cfg.training_features))
+        logger.info("[fold %d] monitor val_asimov_z opts=%s", fold_idx, z_opts)
+
     best_metric = None
     best_epoch = None
     best_path = fold_dir / "best.pt"
@@ -1528,6 +1698,12 @@ def train_one_fold(
             xb = xb.to(device)
             yb = yb.to(device)
             wb = wb.to(device)
+            # loss weights: class-balanced |w| (use_in_loss) or 1 (unweighted mean)
+            if cfg.use_weight_in_loss:
+                is_signal = (yb > 0.5).long()  # index into class_scale_t: 0 = background, 1 = signal
+                wb = torch.abs(wb) * class_scale_t[is_signal]
+            else:
+                wb = torch.ones_like(wb)
 
             optimizer.zero_grad(set_to_none=True)
 
@@ -1618,7 +1794,17 @@ def train_one_fold(
             train_eval = None
             train_loss = float(np.mean(running)) if running else float("nan")
             train_auc_w = float("nan")
-        val_eval = evaluate(model, loader_val, device, cfg, pos_weight_t)
+        val_eval = evaluate(model, loader_val, device, cfg, pos_weight_t, eta_unscale=eta_unscale)
+        val_z = float("nan")
+        val_ams = float("nan")
+        if cfg.es_monitor in AMS_MONITORS:
+            val_ams = binned_ams(val_eval["y"], val_eval["p"], val_eval["w"], signed=cfg.es_monitor == "val_ams")
+            history.setdefault(cfg.es_monitor, []).append(val_ams)
+            logger.info("[fold %d] epoch %d  %s=%.4f", fold_idx, epoch, cfg.es_monitor, val_ams)
+        if z_opts is not None:
+            val_z = asimov_z_monitor(val_eval["p"], val_eval["y"], val_eval["w"], val_eval["abs_eta"], z_opts)
+            history.setdefault("val_asimov_z", []).append(val_z)
+            logger.info("[fold %d] epoch %d  val_asimov_z=%.4f", fold_idx, epoch, val_z)
 
         val_loss = float(val_eval["loss"])
         val_auc_w = float(val_eval["auc_w"])
@@ -1678,12 +1864,17 @@ def train_one_fold(
             monitor_val = val_loss
         elif cfg.es_monitor == "val_auc_weighted":
             monitor_val = val_auc_w
+        elif cfg.es_monitor == "val_asimov_z":
+            monitor_val = val_z
+        elif cfg.es_monitor in AMS_MONITORS:
+            monitor_val = val_ams
         else:
             monitor_val = val_loss
 
-        # scheduler step
+        # scheduler step (may follow a different metric than early stopping)
         if scheduler is not None:
-            scheduler.step(monitor_val)
+            scheduler.step({"val_loss": val_loss, "val_auc_weighted": val_auc_w, "val_asimov_z": val_z,
+                            "val_ams_absWgt": val_ams, "val_ams": val_ams}.get(rop_monitor, val_loss))
 
         # ---------------------------
         # Optuna report + prune (NEW)
@@ -1951,6 +2142,7 @@ def build_argparser() -> argparse.ArgumentParser:
     p.add_argument("--data-dir", required=True, help="Directory with data_df_train_i.parquet etc.")
     p.add_argument("--out-dir", required=True, help="Output directory for trained_models/<tag>/<year_region_cat> (or any).")
     p.add_argument("--folds", default=None, help="Comma list of folds to train (e.g. 0,1,2,3). Default: all.")
+    p.add_argument("--manifest", default=None, help="Manifest path. Default: <out-dir>/manifest.json.")
     p.add_argument("--optuna-best-json",default=None,help="Path to optuna_best.json (will override config hyperparameters).")
     p.add_argument("--log-level", default="INFO", help="Logging level (INFO/DEBUG/...)")
     p.add_argument(
@@ -2262,7 +2454,7 @@ def main() -> None:
         },
     }
 
-    with open(Path(args.out_dir) / "manifest.json", "w") as f:
+    with open(args.manifest or Path(args.out_dir) / "manifest.json", "w") as f:
         json.dump(manifest, f, indent=2)
 
     logger.info("Done. Success.")
